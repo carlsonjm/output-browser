@@ -324,6 +324,15 @@
     // out of the strip to make it its own window, as the mouse does.
     const strip = gBrowser.tabContainer;
     let hold = null;
+    // When a finger last went down, while it stays down (0 when none is).
+    let fingerDown = 0;
+    window.addEventListener("pointerdown", e => { if (e.pointerType === "touch") fingerDown = Date.now(); }, true);
+    for (const ev of ["pointerup", "pointercancel"])
+      window.addEventListener(ev, e => { if (e.pointerType === "touch") fingerDown = 0; }, true);
+    window.addEventListener("touchend", e => { if (!e.touches?.length) fingerDown = 0; }, { passive: true, capture: true });
+    window.addEventListener("mousedown", e => {
+      if (!e.mozInputSource || e.mozInputSource === 1) fingerDown = 0;
+    }, true);
     strip.addEventListener("pointerdown", e => {
       if (e.pointerType !== "touch") return;
       const tab = e.target.closest?.(".tabbrowser-tab");
@@ -395,7 +404,9 @@
       log("drag start: " + (src === 5 ? "touch" : src === 1 ? "mouse" : "source " + src) +
           (tab ? "" : " (not a tab)") + " at " + Math.round(e.screenX) + "," + Math.round(e.screenY));
       // A finger on a tab is ours, whatever source Firefox reports for it.
-      if (tab && (src === 5 || hold || (start && start.tab))) {
+      // (Only while a finger is actually down: a stale touch record must
+      // never stop a mouse drag.)
+      if (tab && (src === 5 || (fingerDown && Date.now() - fingerDown < 5000))) {
         e.preventDefault(); e.stopPropagation(); log("drag start: touch left to our pull");
       }
     }, true);
