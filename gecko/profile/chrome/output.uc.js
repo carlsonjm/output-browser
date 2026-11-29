@@ -107,9 +107,29 @@
       b.addEventListener("command", () => b.setAttribute("ob-tapped", "true"));
       b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") b.removeAttribute("ob-tapped"); });
       b.addEventListener("command", () => {
-        if (b.hasAttribute("ob-single")) { mergeBack(); return; }
+        if (b.hasAttribute("ob-single")) { if (b.obCarried) { b.obCarried = false; return; } mergeBack(); return; }
         setFolded(!folded()); log("tab button: strip " + (folded() ? "out" : "in"));
       });
+      // In a pulled-out tab's window, its one card is that tab: pulled by the
+      // mouse, the window itself is carried as by its bar, with the placement
+      // map; a tap still merges it back.
+      let press = null;
+      b.addEventListener("pointerdown", e => {
+        press = e.pointerType === "mouse" && e.button === 0 && b.hasAttribute("ob-single")
+          ? { x: e.screenX, y: e.screenY, id: e.pointerId } : null;
+      });
+      window.addEventListener("pointermove", e => {
+        if (!press || e.pointerId !== press.id || Math.hypot(e.screenX - press.x, e.screenY - press.y) < 12) return;
+        press = null; b.obCarried = true;
+        log("mouse: the window's one card pulled, so the window itself is carried");
+        window.obCarryWhole?.({ x: e.clientX, y: e.clientY });
+      }, true);
+      for (const ev of ["pointerup", "pointercancel"])
+        window.addEventListener(ev, e => {
+          if (press && e.pointerId === press.id) press = null;
+          // The tap after a carry is not a tap.
+          if (b.obCarried) setTimeout(() => { b.obCarried = false; }, 400);
+        }, true);
       nav.insertBefore(b, nav.firstChild);
     }
 
@@ -338,6 +358,7 @@
       // takes over, the same as a finger's.
       hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false, mouse, ours: !mouse, native: false,
                bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom,
+               tabBottom: (tab.querySelector(".tab-background") || tab).getBoundingClientRect().bottom,
                timer: mouse ? 0 : setTimeout(() => {
                  if (!hold || hold.moved) return;
                  openHoldMenu(hold.tab, hold.x, hold.y, "pointer");
@@ -354,23 +375,34 @@
         hold.ours = true; log("mouse: no drag from Firefox, the tab follows the mouse");
       }
       if (Math.hypot(dx, dy) > 10) { hold.moved = true; clearTimeout(hold.timer); }
+      // The mouse's tab leaves the row as a piece once the pointer is below
+      // the tab's own bottom edge, and is a tab again back up in the row.
+      if (hold.mouse && hold.moved) {
+        if (!piece && e.clientY > hold.tabBottom) { letGo(hold.tab); liftTab(hold.tab, e.clientX, e.clientY); }
+        else if (piece && !piece.pulled && e.clientY < piece.backAbove) dropPiece(true, "back in the row");
+      }
       // The tab stays its full size under the finger until it leaves the strip.
-      if (hold.moved) {
+      if (hold.moved && !piece) {
         if (!hold.tab.hasAttribute("ob-held")) log((hold.mouse ? "mouse" : "touch") + ": tab follows");
         hold.tab.setAttribute("ob-held", "true");
         hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
       }
-      // Pulled down past the strip's bottom edge by a finger's width.
-      if (e.clientY > hold.bottom + 8 && dy > 24) {
+      // Pulled down past the strip's bottom edge: by a finger's width for a
+      // finger, by 24 px for the mouse, whose tab rides there as a piece.
+      if (e.clientY > hold.bottom + (hold.mouse ? 24 : 8) && dy > 24) {
         const tab = hold.tab, how = hold.mouse ? "mouse" : "pointer", at = { x: e.clientX, y: e.clientY };
         hold = null;
-        if (how === "mouse") liftTab(tab, at.x, at.y);
+        if (how === "mouse" && !piece) liftTab(tab, at.x, at.y);
         letGo(tab);
         pullOut(tab, how, how === "mouse" ? at : undefined);
       }
     }, true);
     const letGo = tab => { tab.removeAttribute("ob-held"); tab.style.transform = ""; };
-    const end = e => { if (hold && e.pointerId === hold.id) { clearTimeout(hold.timer); letGo(hold.tab); hold = null; } };
+    const end = e => {
+      if (!hold || e.pointerId !== hold.id) return;
+      clearTimeout(hold.timer); letGo(hold.tab); hold = null;
+      if (piece && !piece.pulled) dropPiece(true, "let go before it was out");
+    };
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
 
@@ -465,9 +497,15 @@
     function carryWithMouse(own, at) {
       const token = "ob-" + Services.appinfo.processID + "-" + Date.now() + "-" + (++carries);
       const gx = own && at ? Math.max(0, at.x) : 60, gy = own && at ? Math.max(0, at.y) : 22;
+      askCards(own ? "carryActiveWindow" : "carryOpenedWindow",
+               [token, "uint32 " + Services.appinfo.processID, "output-browser-gecko", gx.toFixed(1), gy.toFixed(1)], token);
+      return token;
+    }
+    window.obCarryWhole = at => carryWithMouse(true, at);
+    function askCards(method, rest, token) {
       const args = ["call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Kadunce",
-                    "--method", "co.goodinput.Kadunce." + (own ? "carryActiveWindow" : "carryOpenedWindow"),
-                    token, "uint32 " + Services.appinfo.processID, "output-browser-gecko", gx.toFixed(1), gy.toFixed(1)];
+                    "--method", "co.goodinput.Kadunce." + method, ...rest];
+      const carry = method !== "carryCardReady";
       for (const path of ["/usr/bin/gdbus", "/bin/gdbus"]) {
         try {
           const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
@@ -476,9 +514,11 @@
           const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
           proc.init(f);
           proc.runAsync(args, args.length, { observe(subject, topic) {
-            log("carry: Cards " + (topic === "process-finished" && proc.exitValue === 0 ? "took" : "did not take (" + topic + " " + proc.exitValue + ")") + " " + token);
+            const ok = topic === "process-finished" && proc.exitValue === 0;
+            if (carry) log("carry: Cards " + (ok ? "took" : "did not take (" + topic + " " + proc.exitValue + ")") + " " + token);
+            else if (!ok) log("carry: Cards did not hear the page was drawn (" + topic + " " + proc.exitValue + ")");
           } });
-          log("carry: asked Cards to carry " + token);
+          if (carry) log("carry: asked Cards to carry " + token);
           return;
         } catch (e) { log("carry: " + e); return; }
       }
@@ -521,6 +561,9 @@
     const HTML = "http://www.w3.org/1999/xhtml";
     function liftTab(tab, x, y) {
       if (piece || !tab?.isConnected || gBrowser.visibleTabs.length <= 1) return;
+      // Pictured where it stands in the row: riding below it, the strip
+      // clips it, and the page under it (drawn by another process) is no picture.
+      tab.style.transform = "";
       const face = tab.querySelector(".tab-background") || tab;
       const r = face.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) return;
@@ -536,8 +579,12 @@
         const ctx = c.getContext("2d");
         ctx.scale(dpr, dpr);
         ctx.drawWindow(window, r.left, r.top, r.width, r.height, "transparent");
-        // An empty picture is no picture.
-        if (!ctx.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]) throw new Error("empty");
+        // A picture of one flat colour (no icon, no label) is no picture.
+        const px = ctx.getImageData(0, 0, c.width, c.height).data;
+        let differ = 0;
+        for (let i = 0; i < px.length; i += 16)
+          if (Math.abs(px[i] - px[0]) + Math.abs(px[i + 1] - px[1]) + Math.abs(px[i + 2] - px[2]) > 48) differ++;
+        if (!px[((c.height >> 1) * c.width + (c.width >> 1)) * 4 + 3] || differ < 8) throw new Error("empty");
         el.appendChild(c);
       } catch (err) {
         // No picture to be had: the same tab, drawn again from its parts.
@@ -545,7 +592,9 @@
         el.textContent = "";
         const cs = window.getComputedStyle(face), ls = window.getComputedStyle(tab.querySelector(".tab-label") || tab);
         el.setAttribute("ob-drawn", "true");
-        el.style.background = cs.backgroundColor; el.style.color = ls.color; el.style.font = ls.font;
+        const bg = cs.backgroundColor;
+        el.style.background = !bg || bg === "transparent" || /, 0\)$/.test(bg) ? "var(--ob-surface)" : bg;
+        el.style.color = "var(--ob-ghost)"; el.style.font = ls.font;
         const src = tab.getAttribute("image");
         if (src) { const i = doc.createElementNS(HTML, "img"); i.src = src; el.appendChild(i); }
         const t = doc.createElementNS(HTML, "span"); t.textContent = tab.label || ""; el.appendChild(t);
@@ -555,6 +604,7 @@
       piece = { el, tab, ox, oy, from: r.bottom, backAbove: r.top + r.height / 2, pulled: false, timer: 0 };
       tab.setAttribute("ob-lifted", "true");
       movePiece(x, y);
+      if (tab.selected) { try { const next = gBrowser._findTabToBlurTo?.(tab); if (next) gBrowser.warmupTab(next); } catch (e) {} }
       // Its lifted look comes in, not on, in the frame after it stands.
       window.requestAnimationFrame(() => el.setAttribute("ob-up", "true"));
       log("lift: the tab leaves the row as a piece (" + how + ", " + Math.round(r.width) + "x" + Math.round(r.height) + ")");
@@ -605,8 +655,31 @@
         if (how === "mouse") { log("mouse: the only tab, so the window itself is carried"); carryWithMouse(true, at); }
         return;
       }
+      // The tab shown next is shown before this one leaves, so the window it
+      // leaves never shows a bare page; the piece is under the pointer meanwhile.
+      const next = tab.selected ? gBrowser._findTabToBlurTo?.(tab) : null;
+      if (next && next !== tab && next.isConnected) {
+        let done = false;
+        const go = why => {
+          if (done) return; done = true; clearTimeout(cap);
+          window.removeEventListener("TabSwitchDone", onDone);
+          log("pull-out: " + why);
+          if (tab.isConnected) pulledOut(tab, how);
+          else dropPiece(false, "tab gone");
+        };
+        const onDone = () => go("next tab shown first");
+        const cap = setTimeout(() => go("next tab not shown in time"), 150);
+        window.addEventListener("TabSwitchDone", onDone);
+        gBrowser.selectedTab = next;
+        if (gBrowser.selectedTab !== next) go("next tab could not be shown");
+        return;
+      }
+      pulledOut(tab, how);
+    }
+    function pulledOut(tab, how) {
       const win = gBrowser.replaceTabWithWindow(tab);
-      if (how === "mouse" && win) carryWithMouse(false);
+      const token = how === "mouse" && win ? carryWithMouse(false) : null;
+      if (token) tellWhenDrawn(win, token);
       if (!piece) return;
       if (!win) { dropPiece(true, "no window came"); return; }
       piece.pulled = true;
@@ -615,6 +688,25 @@
       const p = piece;
       win.addEventListener("MozAfterPaint", () => setTimeout(() => { if (piece === p) fadePiece("new window drawn"); }, 60), { once: true });
       p.timer = setTimeout(() => { if (piece === p) fadePiece("no picture in time"); }, 1500);
+    }
+    // Cards holds the card as a short bar, the top of its window, until the
+    // page in it is drawn, then grows it to the whole card: never a blank card.
+    function tellWhenDrawn(win, token) {
+      let sent = false, layers = false;
+      const send = why => {
+        if (sent) return; sent = true; clearTimeout(cap);
+        win.removeEventListener("MozLayerTreeReady", onLayers, true);
+        win.removeEventListener("MozAfterPaint", onPaint);
+        log("carry: the page is drawn (" + why + ") " + token);
+        askCards("carryCardReady", [token], token);
+      };
+      const hasLayers = () => { try { return !!win.gBrowser?.selectedBrowser?.hasLayers; } catch (e) { return false; } };
+      const onLayers = () => { layers = true; };
+      // The picture after the one the page's layers came in.
+      const onPaint = () => { if (layers) send(hasLayers() ? "its layers" : "layers ready"); else if (hasLayers()) layers = true; };
+      const cap = setTimeout(() => send("not seen in time"), 450);
+      win.addEventListener("MozLayerTreeReady", onLayers, true);
+      win.addEventListener("MozAfterPaint", onPaint);
     }
     let openedAt = 0;
     function openHoldMenu(tab, x, y, how) {
