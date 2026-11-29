@@ -33,7 +33,7 @@
   --panel-separator-color: var(--ob-divider) !important;
   --tab-selected-bgcolor: var(--ob-surface) !important;
   --tab-border-radius: 10px !important;
-  --tab-min-height: 42px !important;
+  --tab-min-height: 32px !important;
   --focus-outline-color: rgba(255,255,255,.3) !important;
 }
 
@@ -73,10 +73,10 @@
 #TabsToolbar .titlebar-buttonbox-container,
 #firefox-view-button, #alltabs-button, #tabs-newtab-button ~ toolbarbutton,
 .tab-secondary-label, .tab-icon-overlay { display: none !important; }
-#TabsToolbar-customization-target { min-height: 54px !important; align-items: center !important; }
+#TabsToolbar-customization-target { min-height: 32px !important; align-items: center !important; }
 #tabbrowser-tabs { border: 0 !important; padding: 0 !important; margin: 0 !important; }
 .tabbrowser-tab {
-  min-height: 42px !important;
+  min-height: 32px !important;
   padding: 0 3px !important;
   -moz-window-dragging: no-drag;
 }
@@ -87,7 +87,7 @@
 .tabbrowser-tab:first-of-type { padding-inline-start: 0 !important; }
 .tab-background {
   margin-block: 0 !important;
-  min-height: 42px !important;
+  min-height: 32px !important;
   border-radius: 10px !important;
   background: rgba(255,255,255,.06) !important;
   box-shadow: none !important;
@@ -386,9 +386,11 @@
 #TabsToolbar tab-group {
   display: flex !important; align-items: center !important; gap: 4px !important;
   /* The outline is drawn inside the edge, so each side adds its 1.5 px to
-     the 4 px gap; the height is set outright (42 px tab + 2 x 5.5). */
+     the 4 px gap; the height is set outright (32 px tab + 2 x 5.5), and it
+     reaches into the gaps above and below without making the row taller. */
   margin-inline: 3px !important; padding: 0 5.5px !important; border-radius: 15px !important;
-  box-sizing: border-box !important; height: 53px !important; min-height: 53px !important; max-height: 53px !important;
+  box-sizing: border-box !important; height: 43px !important; min-height: 43px !important; max-height: 43px !important;
+  margin-block: -5.5px !important;
   box-shadow: inset 0 0 0 1.5px var(--tab-group-color) !important;
 }
 #TabsToolbar tab-group .tab-group-label-container {
@@ -411,7 +413,7 @@
 /* One even gap, 4 px, between the outline, the name and each tab. */
 #TabsToolbar tab-group .tabbrowser-tab { padding: 0 !important; margin: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { margin-inline: 0 !important; }
-#TabsToolbar tab-group .tabbrowser-tab .tab-background { min-height: 42px !important; border-radius: 10px !important; }
+#TabsToolbar tab-group .tabbrowser-tab .tab-background { min-height: 32px !important; border-radius: 10px !important; }
 #TabsToolbar tab-group[collapsed] { padding-inline-end: 5.5px !important; }
 #TabsToolbar tab-group { flex: 0 1 auto !important; min-width: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab[fadein]:not([closing]) {
@@ -419,9 +421,9 @@
 }
 /* A finger on a tab holds or pulls the tab; it doesn't pan the strip. */
 #TabsToolbar .tabbrowser-tab { touch-action: none !important; }
-/* Every tab, loose or grouped, is the same 42 px card (a comfortable finger size), centred in the strip. */
+/* Every tab, loose or grouped, is the same 32 px card, the address bar's height, centred in the strip. */
 #TabsToolbar .tabbrowser-tab .tab-background {
-  height: 42px !important; max-height: 42px !important; min-height: 42px !important;
+  height: 32px !important; max-height: 32px !important; min-height: 32px !important;
   margin-block: auto !important; align-self: center !important;
 }
 #TabsToolbar .tabbrowser-tab .tab-stack { align-items: center !important; }
@@ -450,9 +452,9 @@
 }
 
 /* ---- A group's two smaller states.
-   Smaller tabs: each tab is a 42 px square showing only the site's icon. */
+   Smaller tabs: each tab is a 32 px square showing only the site's icon. */
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab[fadein]:not([closing]) {
-  flex: 0 0 42px !important; width: 42px !important; min-width: 42px !important; max-width: 42px !important;
+  flex: 0 0 32px !important; width: 32px !important; min-width: 32px !important; max-width: 32px !important;
 }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab :is(.tab-label-container, .tab-close-button) { display: none !important; }
@@ -487,16 +489,16 @@
 }
 #TabsToolbar .tab-loading-burst { display: none !important; }
 #TabsToolbar .tab-throbber { position: relative !important; overflow: visible !important; }
-/* The ring: a white quarter arc with round ends turning on a faint full
-   circle, the shape of the dock's progress ring, at a site icon's size. */
-#TabsToolbar .tab-throbber[busy]::before {
-  content: "" !important; position: absolute !important; inset: 0 !important;
-  width: 12px !important; height: 12px !important; border: 0 !important; border-radius: 0 !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='%23f8f8ff' stroke-opacity='.2' stroke-width='1.75'/%3E%3Cpath d='M6 1 A5 5 0 0 1 11 6' fill='none' stroke='%23f8f8ff' stroke-width='1.75' stroke-linecap='round'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 6 6' to='360 6 6' dur='0.8s' repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
-  transform: none !important; animation: none !important;
-}
-/* The arc turns inside the picture itself, so nothing that redraws the tab
-   (Firefox updates a loading tab many times a second) can restart it. */
+/* The loading ring: a white arc with round ends that fills clockwise from
+   the top with the page's progress, on a faint full circle, at a site icon's
+   size (the dock's progress ring). Firefox's own throbber is not drawn. */
+#TabsToolbar .tab-throbber, #TabsToolbar .tab-throbber::before { background: none !important; animation: none !important; }
+#TabsToolbar .tab-icon-stack .ob-load { display: none; width: 12px; height: 12px; overflow: visible; }
+#TabsToolbar .tabbrowser-tab[ob-loading] .ob-load { display: block; }
+#TabsToolbar .tabbrowser-tab[ob-loading] :is(.tab-icon-image, .tab-icon-pending, .tab-throbber) { visibility: hidden !important; }
+#TabsToolbar .ob-load circle { fill: none; stroke: #f8f8ff; stroke-width: 1.75px; }
+#TabsToolbar .ob-load .ob-track { stroke-opacity: .2; }
+#TabsToolbar .ob-load .ob-arc { stroke-linecap: round; transform: rotate(-90deg); transform-origin: 6px 6px; transition: stroke-dashoffset 220ms ease-out; }
 /* The room between a tab's icon (or ring) and its name, for every tab. */
 #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin-inline-end: 5.5px !important; }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-icon-stack { margin-inline-end: 0 !important; }

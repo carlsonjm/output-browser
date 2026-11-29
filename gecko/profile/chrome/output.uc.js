@@ -490,6 +490,70 @@
   }
 
 
+  // ---- A loading tab's ring fills with the page's real progress. It never
+  // runs backwards; when the page goes quiet without saying how far along it
+  // is, it creeps on slowly toward nine tenths, so it never looks stuck, and
+  // it closes the circle only when the page is in.
+  function loadRings() {
+    const C = 31.416, NS = "http://www.w3.org/2000/svg";
+    const state = new WeakMap();
+    const ringOf = tab => {
+      let svg = tab.querySelector(".ob-load");
+      if (svg) return svg;
+      const stack = tab.querySelector(".tab-icon-stack");
+      if (!stack) return null;
+      svg = doc.createElementNS(NS, "svg");
+      svg.setAttribute("class", "ob-load"); svg.setAttribute("viewBox", "0 0 12 12");
+      for (const cls of ["ob-track", "ob-arc"]) {
+        const c = doc.createElementNS(NS, "circle");
+        c.setAttribute("class", cls); c.setAttribute("cx", "6"); c.setAttribute("cy", "6"); c.setAttribute("r", "5");
+        if (cls === "ob-arc") { c.setAttribute("stroke-dasharray", String(C)); c.setAttribute("stroke-dashoffset", String(C)); }
+        svg.append(c);
+      }
+      stack.append(svg);
+      return svg;
+    };
+    const draw = (tab, st) => {
+      const arc = ringOf(tab)?.querySelector(".ob-arc");
+      if (arc) arc.setAttribute("stroke-dashoffset", String(C * (1 - st.shown)));
+    };
+    const start = tab => {
+      let st = state.get(tab);
+      if (st?.timer) return;
+      st = { shown: 0, real: 0, timer: 0 };
+      state.set(tab, st);
+      tab.setAttribute("ob-loading", "true");
+      draw(tab, st);
+      st.timer = setInterval(() => {
+        if (!tab.isConnected) { clearInterval(st.timer); return; }
+        st.shown = Math.max(st.shown, st.real, Math.min(0.9, st.shown + (0.9 - st.shown) * 0.02));
+        draw(tab, st);
+      }, 100);
+    };
+    const finish = tab => {
+      const st = state.get(tab);
+      if (!st) return;
+      clearInterval(st.timer); st.timer = 0;
+      st.shown = 1; draw(tab, st);
+      setTimeout(() => { if (!state.get(tab)?.timer) tab.removeAttribute("ob-loading"); }, 260);
+    };
+    const tabOf = browser => gBrowser.getTabForBrowser?.(browser);
+    const F = Ci.nsIWebProgressListener;
+    gBrowser.addTabsProgressListener({
+      onStateChange(browser, wp, req, flags) {
+        if (!wp?.isTopLevel || !(flags & F.STATE_IS_NETWORK)) return;
+        const tab = tabOf(browser); if (!tab) return;
+        if (flags & F.STATE_START) start(tab);
+        else if (flags & F.STATE_STOP) finish(tab);
+      },
+      onProgressChange(browser, wp, req, curSelf, maxSelf, curTotal, maxTotal) {
+        const tab = tabOf(browser), st = tab && state.get(tab);
+        if (st && maxTotal > 0) st.real = Math.min(0.99, curTotal / maxTotal);
+      },
+    });
+    log("load rings: on");
+  }
+
   function groupSizes() {
     const KEY = "ob-small-groups";
     let small = new Set();
@@ -682,6 +746,7 @@
     try { keepExtensionsInPlace(); } catch (e) { log("extensions: " + e); }
     try { trimMenu(); } catch (e) { log("menu: " + e); }
     try { holdTabs(); } catch (e) { log("tab menu: " + e); }
+    try { loadRings(); } catch (e) { log("load rings: " + e); }
     startPageAndSearch().then(() => setTimeout(placeholder, 300));
     placeholder();
     // For the self-check: say when the menu opens and closes.
