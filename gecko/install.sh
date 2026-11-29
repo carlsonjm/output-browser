@@ -4,7 +4,7 @@
 #   - a private copy of Firefox in <folder>/firefox, with our settings file
 #     (config.js) that loads our frame code,
 #   - its own profile in <folder>/profile,
-#   - <folder>/output-browser-gecko.desktop for the app drawer.
+#   - its launcher in the app drawer, and the Output icon in the icon theme.
 #   bash gecko/install.sh [folder]        (default ~/.local/share/output-browser-gecko)
 # Run it again after changing the kit: it refreshes our files and keeps the
 # profile's own data (sign-ins, extensions, history).
@@ -65,6 +65,10 @@ mkdir -p "$ICONS"
 cp -r "$HERE/icons/hicolor/." "$ICONS/"
 rm -f "$DEST/output-browser.svg"
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$ICONS" >/dev/null 2>&1 || true
+# Firefox's own window icons, which the dock falls back to, become ours too.
+WIN="$DEST/firefox/browser/chrome/icons/default"
+mkdir -p "$WIN"
+for n in 16 32 48 64 128; do cp "$HERE/icons/hicolor/${n}x${n}/apps/co.goodinput.output.png" "$WIN/default$n.png"; done
 cat > "$DEST/output-browser-gecko.desktop" <<DESK
 [Desktop Entry]
 Type=Application
@@ -77,11 +81,10 @@ Categories=Network;WebBrowser;
 StartupNotify=true
 StartupWMClass=output-browser-gecko
 DESK
-# A launcher already in the app drawer is refreshed, so it opens this copy.
+# The launcher goes in the app drawer every time: the dock finds the browser's
+# name and icon through it, and without it shows Firefox's.
 APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
-if [ -f "$APPS/output-browser-gecko.desktop" ]; then
-  cp "$DEST/output-browser-gecko.desktop" "$APPS/"
-  echo "Launcher refreshed in $APPS."
-fi
+mkdir -p "$APPS"
+cp "$DEST/output-browser-gecko.desktop" "$APPS/"
+command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" >/dev/null 2>&1 || true
 echo "Ready: $DEST/run.sh"
-echo "To list it in the app drawer: cp \"$DEST/output-browser-gecko.desktop\" ~/.local/share/applications/"
