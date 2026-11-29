@@ -357,7 +357,7 @@
         hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
       }
       // Pulled down past the strip's bottom edge by a finger's width.
-      if (e.clientY > hold.bottom + 40 && dy > 40) {
+      if (e.clientY > hold.bottom + 8 && dy > 24) {
         const tab = hold.tab; hold = null; letGo(tab);
         pullOut(tab, "pointer");
       }
@@ -400,15 +400,21 @@
     // drag stops every later tab drag, mouse or touch.
     strip.addEventListener("dragstart", e => {
       const src = e.mozInputSource;
-      const tab = e.target.closest?.(".tabbrowser-tab");
+      const node = e.originalTarget || e.target;
+      const el = node?.nodeType === 1 ? node : node?.parentElement;
+      const tab = el?.closest?.(".tabbrowser-tab") || e.target.closest?.(".tabbrowser-tab");
       log("drag start: " + (src === 5 ? "touch" : src === 1 ? "mouse" : "source " + src) +
-          (tab ? "" : " (not a tab)") + " at " + Math.round(e.screenX) + "," + Math.round(e.screenY));
+          (tab ? "" : " (not a tab: " + (el?.localName || node?.nodeName) + "." + (el?.className || "") + ")") +
+          " at " + Math.round(e.screenX) + "," + Math.round(e.screenY));
       // A finger on a tab is ours, whatever source Firefox reports for it.
       // (Only while a finger is actually down: a stale touch record must
       // never stop a mouse drag.)
       if (tab && (src === 5 || (fingerDown && Date.now() - fingerDown < 5000))) {
         e.preventDefault(); e.stopPropagation(); log("drag start: touch left to our pull");
       }
+    }, true);
+    window.addEventListener("drop", e => {
+      log("drop: on " + (e.target?.localName || "?") + " at " + Math.round(e.screenX) + "," + Math.round(e.screenY));
     }, true);
     strip.addEventListener("dragend", e => {
       log("drag end: effect " + e.dataTransfer?.dropEffect + " at " + Math.round(e.screenX) + "," +
@@ -549,6 +555,7 @@
       const orig = gBrowser[name];
       if (typeof orig !== "function" || orig.__ob) return;
       gBrowser[name] = function (...args) {
+        log("pull-out asked: " + name);
         const win = orig.apply(this, args);
         try {
           if (win) {
