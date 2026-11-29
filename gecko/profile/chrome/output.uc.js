@@ -106,12 +106,17 @@
       const mid = el("g", { class: "ob-mid" }, svg);
       el("rect", Object.assign({}, RED, { fill: "#f3bde9", "clip-path": "url(#ob-clip-blue)" }), mid);
       el("circle", { cx: 11.5, cy: 12.25, r: 2.1, fill: "#1c1c1c" }, mid);
+      // A pulled-out tab's own window: one card, which merges it back.
+      el("rect", { class: "ob-one", x: 5, y: 6.5, width: 14, height: 11, rx: 3.5 }, svg);
       // Folded out: the cards stack and the front one holds the count.
       const n = el("text", { class: "ob-n", id: "ob-count", x: 8, y: 15, "text-anchor": "middle",
                              "dominant-baseline": "central" }, svg);
       n.textContent = "1";
       b.append(svg);
-      b.addEventListener("command", () => { setFolded(!folded()); log("tab button: strip " + (folded() ? "out" : "in")); });
+      b.addEventListener("command", () => {
+        if (b.hasAttribute("ob-single")) { mergeBack(); return; }
+        setFolded(!folded()); log("tab button: strip " + (folded() ? "out" : "in"));
+      });
       nav.insertBefore(b, nav.firstChild);
     }
 
@@ -511,6 +516,79 @@
     }, true);
   }
 
+
+  // ---- A tab pulled out into its own window.
+  // Its row shows one card in place of the logo; tapping it merges the tab
+  // back into the tabs of the window it came from (or, if that one has
+  // closed, the browser window used last). Once the window holds more than
+  // one tab it is a browser window like any other, with the logo and count.
+  const PULLED = "ob-pulled";
+  function markPullOuts() {
+    const wrap = name => {
+      const orig = gBrowser[name];
+      if (typeof orig !== "function" || orig.__ob) return;
+      gBrowser[name] = function (...args) {
+        const win = orig.apply(this, args);
+        try {
+          if (win) {
+            win.obPulledFrom = window;
+            const mark = () => { try { SessionStore.setCustomWindowValue(win, PULLED, "1"); } catch (e) {} };
+            if (win.gBrowserInit?.delayedStartupFinished) mark();
+            else win.addEventListener("load", () => setTimeout(mark, 0), { once: true });
+            log("pulled out: " + name);
+          }
+        } catch (e) { log("pull mark: " + e); }
+        return win;
+      };
+      gBrowser[name].__ob = true;
+    };
+    wrap("replaceTabWithWindow");
+    wrap("replaceTabsWithWindow");
+  }
+  function isPulled() {
+    if (window.obPulledFrom) return true;
+    try { return SessionStore.getCustomWindowValue(window, PULLED) === "1"; } catch (e) { return false; }
+  }
+  function updateSingle() {
+    const b = doc.getElementById("ob-tabs");
+    if (!b) return;
+    const one = isPulled() && gBrowser.tabs.length === 1;
+    if (one === b.hasAttribute("ob-single")) return;
+    b.toggleAttribute("ob-single", one);
+    if (one) { setFolded(false); b.setAttribute("tooltiptext", "Back to the browser's tabs"); }
+    else updateCount();
+    // A window that has grown past one tab stays a browser window of its own.
+    if (!one && isPulled() && gBrowser.tabs.length > 1) {
+      window.obPulledFrom = null;
+      try { SessionStore.deleteCustomWindowValue(window, PULLED); } catch (e) {}
+      log("pulled-out window now holds " + gBrowser.tabs.length + " tabs: a browser window of its own");
+    }
+  }
+  function mergeBack() {
+    const isOpenBrowser = w => w && w !== window && !w.closed && w.gBrowser &&
+      PrivateBrowsingUtils.isWindowPrivate(w) === PrivateBrowsingUtils.isWindowPrivate(window);
+    let target = isOpenBrowser(window.obPulledFrom) ? window.obPulledFrom : null;
+    if (!target) {
+      for (const w of Services.wm.getZOrderDOMWindowEnumerator?.("navigator:browser", true) ||
+                      Services.wm.getEnumerator("navigator:browser"))
+        if (isOpenBrowser(w)) { target = w; break; }
+    }
+    if (!target) {
+      log("merge: no other browser window; this one stays");
+      window.obPulledFrom = null;
+      try { SessionStore.deleteCustomWindowValue(window, PULLED); } catch (e) {}
+      doc.getElementById("ob-tabs")?.removeAttribute("ob-single");
+      updateCount();
+      return;
+    }
+    const tab = gBrowser.selectedTab;
+    let moved = null;
+    try { moved = target.gBrowser.adoptTab(tab, { selectTab: true }); } catch (e) {}
+    if (!moved) { try { moved = target.gBrowser.adoptTab(tab, target.gBrowser.tabs.length, true); } catch (e) { log("merge: " + e); } }
+    log("merge: " + (moved ? "tab went back to its browser window" : "tab could not move"));
+    if (moved) target.focus();
+  }
+
   // ---- start page and search
   async function startPageAndSearch() {
     try {
@@ -611,6 +689,12 @@
     // or right-clicking, opens the group's menu, whose first row is
     // "Smaller tabs": that group's tabs become finger-sized icon squares.
     try { groupSizes(); } catch (e) { log("group sizes: " + e); }
+    try {
+      markPullOuts();
+      updateSingle();
+      for (const ev of ["TabOpen", "TabClose"])
+        gBrowser.tabContainer.addEventListener(ev, () => setTimeout(updateSingle, 0));
+    } catch (e) { log("pull-outs: " + e); }
     // Ctrl+Shift+Space also folds the strip down and up.
     window.addEventListener("keydown", e => {
       if (e.ctrlKey && e.shiftKey && e.code === "Space") { setFolded(!folded()); e.preventDefault(); }
