@@ -39,9 +39,13 @@ cat > "$DEST/run.sh" <<RUN
 # The name the desktop knows the browser by: its media player, its windows and
 # its Card name output-browser-gecko, not Firefox.
 export MOZ_APP_REMOTINGNAME=output-browser-gecko
-# Each start begins a fresh run.log beside this file.
+# Log lines go to run.log beside this file, appended (a second launch while
+# one runs must not cut the first one's log); it starts over past 5 MB.
+LOG="$DEST/run.log"
+[ -f "\$LOG" ] && [ "\$(stat -c %s "\$LOG")" -gt 5000000 ] && mv "\$LOG" "\$LOG.old"
+echo "--- start \$(date -Is)" >> "\$LOG"
 exec "$DEST/firefox/firefox" --name output-browser-gecko --class output-browser-gecko \\
-  --profile "$DEST/profile" --no-remote "\$@" > "$DEST/run.log" 2>&1
+  --profile "$DEST/profile" --no-remote "\$@" >> "\$LOG" 2>&1
 RUN
 chmod +x "$DEST/run.sh"
 # The app's icon: the two-card logo, as the tab button shows it at rest.
