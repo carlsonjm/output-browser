@@ -533,12 +533,30 @@
       const t = (e.originalTarget?.nodeType === 1 ? e.originalTarget : e.originalTarget?.parentElement)?.closest?.(".tabbrowser-tab");
       dragTab = e.defaultPrevented ? null : t || null;
     });
+    let noPicture = null;
+    window.addEventListener("dragstart", e => {
+      if (!dragTab || e.defaultPrevented || !e.dataTransfer) return;
+      try {
+        if (!noPicture) {
+          noPicture = doc.createElementNS(HTML, "canvas");
+          noPicture.width = noPicture.height = 1;
+          noPicture.style.cssText = "position:fixed;left:-10px;top:-10px;width:1px;height:1px;";
+          doc.documentElement.appendChild(noPicture);
+        }
+        e.dataTransfer.setDragImage(noPicture, 0, 0);
+      } catch (err) { log("drag: no picture: " + err); }
+    });
     window.addEventListener("dragover", e => {
       if (!dragTab || !dragTab.isConnected) return;
       const bottom = doc.getElementById("TabsToolbar").getBoundingClientRect().bottom;
       // Below its own bottom edge the tab lifts out of the row as a piece
       // under the pointer; back up in the row it is a tab again.
-      if (!piece && e.clientY > dragTab.getBoundingClientRect().bottom) liftTab(dragTab, e.clientX, e.clientY);
+      if (!piece && e.clientY > dragTab.getBoundingClientRect().bottom) {
+        liftTab(dragTab, e.clientX, e.clientY);
+        // Firefox holds the other tabs where they stood while its drag runs;
+        // with the tab out of the row they close up behind it.
+        try { const c = gBrowser.tabContainer; (c.finishAnimateTabMove || c._finishAnimateTabMove)?.call(c); } catch (err) {}
+      }
       else if (piece && !piece.pulled && e.clientY < piece.backAbove) { dropPiece(true, "back in the row"); return; }
       if (e.clientY > bottom + 24) {
         const tab = dragTab; dragTab = null; ourPull = Date.now();
@@ -650,6 +668,8 @@
       if (Date.now() - pulledAt < 800 || !tab.isConnected) { dropPiece(true, "not pulled out"); return; }
       pulledAt = Date.now();
       log("touch: tab pulled out (" + how + ", " + gBrowser.visibleTabs.length + " tabs)");
+      // From here the piece is on its way out: the drag's end leaves it up.
+      if (piece) piece.pulled = true;
       endOpenDrag("pull-out");
       if (gBrowser.visibleTabs.length <= 1) {
         if (how === "mouse") { log("mouse: the only tab, so the window itself is carried"); carryWithMouse(true, at); }
@@ -658,54 +678,64 @@
       // The tab shown next is shown before this one leaves, so the window it
       // leaves never shows a bare page; the piece is under the pointer meanwhile.
       const next = tab.selected ? gBrowser._findTabToBlurTo?.(tab) : null;
+      // Cards is asked at once: it ends the drag holding the pointer, so the
+      // piece follows the pointer again while the next tab is shown, and it
+      // takes the window that opens next.
+      const token = how === "mouse" ? carryWithMouse(false) : null;
       if (next && next !== tab && next.isConnected) {
         let done = false;
         const go = why => {
           if (done) return; done = true; clearTimeout(cap);
-          window.removeEventListener("TabSwitchDone", onDone);
+          window.removeEventListener("TabSwitchDone", onDone, true);
           log("pull-out: " + why);
-          if (tab.isConnected) pulledOut(tab, how);
+          if (tab.isConnected) pulledOut(tab, token);
           else dropPiece(false, "tab gone");
         };
         const onDone = () => go("next tab shown first");
-        const cap = setTimeout(() => go("next tab not shown in time"), 150);
-        window.addEventListener("TabSwitchDone", onDone);
+        const cap = setTimeout(() => go("next tab not shown in time"), 200);
+        window.addEventListener("TabSwitchDone", onDone, true);
         gBrowser.selectedTab = next;
         if (gBrowser.selectedTab !== next) go("next tab could not be shown");
         return;
       }
-      pulledOut(tab, how);
+      pulledOut(tab, token);
     }
-    function pulledOut(tab, how) {
+    function pulledOut(tab, token) {
       const win = gBrowser.replaceTabWithWindow(tab);
-      const token = how === "mouse" && win ? carryWithMouse(false) : null;
-      if (token) tellWhenDrawn(win, token);
+      if (token && win) tellWhenDrawn(win, token);
       if (!piece) return;
       if (!win) { dropPiece(true, "no window came"); return; }
       piece.pulled = true;
       // The new window's first picture is when Cards can draw its card; the
       // piece stays a moment past it, under the card, so nothing is ever bare.
       const p = piece;
-      win.addEventListener("MozAfterPaint", () => setTimeout(() => { if (piece === p) fadePiece("new window drawn"); }, 60), { once: true });
-      p.timer = setTimeout(() => { if (piece === p) fadePiece("no picture in time"); }, 1500);
+      // Cards shows the card once the page in it is drawn; the piece goes
+      // under it a moment later (tellWhenDrawn), or by itself if no word comes.
+      p.timer = setTimeout(() => { if (piece === p) fadePiece("no picture in time"); }, 900);
     }
     // Cards holds the card as a short bar, the top of its window, until the
     // page in it is drawn, then grows it to the whole card: never a blank card.
     function tellWhenDrawn(win, token) {
-      let sent = false, layers = false;
+      // A swapped-in page has its layers at once, before the new window has
+      // drawn it; the window's own start-up finishing, then two pictures more
+      // (and 100 ms at the least) is when its page is on screen.
+      let sent = false, started = false, paints = 0;
+      const since = Date.now();
       const send = why => {
         if (sent) return; sent = true; clearTimeout(cap);
-        win.removeEventListener("MozLayerTreeReady", onLayers, true);
         win.removeEventListener("MozAfterPaint", onPaint);
-        log("carry: the page is drawn (" + why + ") " + token);
+        try { Services.obs.removeObserver(onStarted, "browser-delayed-startup-finished"); } catch (e) {}
+        log("carry: the page is drawn (" + why + ", " + (Date.now() - since) + " ms) " + token);
         askCards("carryCardReady", [token], token);
+        if (piece?.pulled) { const p = piece; setTimeout(() => { if (piece === p) fadePiece("the card has its page"); }, 60); }
       };
-      const hasLayers = () => { try { return !!win.gBrowser?.selectedBrowser?.hasLayers; } catch (e) { return false; } };
-      const onLayers = () => { layers = true; };
-      // The picture after the one the page's layers came in.
-      const onPaint = () => { if (layers) send(hasLayers() ? "its layers" : "layers ready"); else if (hasLayers()) layers = true; };
+      const onStarted = subject => { if (subject === win) started = true; };
+      const onPaint = () => {
+        if (!started && win.gBrowserInit?.delayedStartupFinished) started = true;
+        if (started && ++paints >= 2 && Date.now() - since >= 100) send("window started, " + paints + " pictures");
+      };
       const cap = setTimeout(() => send("not seen in time"), 450);
-      win.addEventListener("MozLayerTreeReady", onLayers, true);
+      Services.obs.addObserver(onStarted, "browser-delayed-startup-finished");
       win.addEventListener("MozAfterPaint", onPaint);
     }
     let openedAt = 0;
