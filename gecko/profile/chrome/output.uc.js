@@ -527,14 +527,16 @@
       st.began = Date.now();
       st.timer = setInterval(() => {
         if (!tab.isConnected) { clearInterval(st.timer); return; }
-        if (Date.now() - st.began > 20000) { log("load rings: closed a ring after 20 s"); finish(tab); return; }
+        if (Date.now() - st.began > 20000) { finish(tab, "the 20 s limit"); return; }
         st.shown = Math.max(st.shown, st.real, Math.min(0.9, st.shown + (0.9 - st.shown) * 0.02));
         draw(tab, st);
       }, 100);
     };
-    const finish = tab => {
+    const finish = (tab, why) => {
       const st = state.get(tab);
-      if (!st) return;
+      if (!st?.timer) return;
+      log("load rings: closed by " + why + " after " + ((Date.now() - st.began) / 1000).toFixed(1) + " s, " +
+          Math.round(st.shown * 100) + "% shown (" + (tab.label || "").slice(0, 40) + ")");
       clearInterval(st.timer); st.timer = 0;
       st.shown = 1; draw(tab, st);
       setTimeout(() => { if (!state.get(tab)?.timer) tab.removeAttribute("ob-loading"); }, 260);
@@ -548,7 +550,8 @@
         if ((flags & F.STATE_START) && (flags & F.STATE_IS_NETWORK)) start(tab);
         // The page's own document finishing counts as in, even when the page
         // keeps streaming afterwards (video sites never go quiet).
-        else if ((flags & F.STATE_STOP) && (flags & (F.STATE_IS_NETWORK | F.STATE_IS_WINDOW | F.STATE_IS_DOCUMENT))) finish(tab);
+        else if ((flags & F.STATE_STOP) && (flags & (F.STATE_IS_NETWORK | F.STATE_IS_WINDOW | F.STATE_IS_DOCUMENT)))
+          finish(tab, (flags & F.STATE_IS_NETWORK) ? "network stop" : (flags & F.STATE_IS_WINDOW) ? "window stop" : "document stop");
       },
       onProgressChange(browser, wp, req, curSelf, maxSelf, curTotal, maxTotal) {
         const tab = tabOf(browser), st = tab && state.get(tab);
@@ -558,7 +561,7 @@
     // Firefox's own word that the tab has stopped loading closes it too, and a
     // ring that has crept for 20 s with nothing more said closes on its own.
     gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
-      if (e.detail?.changed?.includes("busy") && !e.target.hasAttribute("busy")) finish(e.target);
+      if (e.detail?.changed?.includes("busy") && !e.target.hasAttribute("busy")) finish(e.target, "Firefox's busy ending");
     });
     log("load rings: on");
   }
