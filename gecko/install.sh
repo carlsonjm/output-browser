@@ -87,4 +87,8 @@ APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$APPS"
 cp "$DEST/output-browser-gecko.desktop" "$APPS/"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" >/dev/null 2>&1 || true
+# Plasma's dock finds launchers through its own cache (sycoca), which a new
+# file doesn't always reach by itself; without it the dock matches the
+# program, firefox, to the system's Firefox launcher.
+for k in kbuildsycoca6 kbuildsycoca5; do command -v $k >/dev/null && { $k >/dev/null 2>&1 || true; break; }; done
 echo "Ready: $DEST/run.sh"
