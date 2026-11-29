@@ -451,24 +451,56 @@
     // The mouse button is still down when the window opens: hand the window to
     // the desktop as if its title bar were grabbed, so it follows the pointer
     // until the button is let go, as a finger's pull does with Cards.
-    let lastPress = null, mouseHeld = false;
-    strip.addEventListener("mousedown", e => { if (e.button === 0) { lastPress = e; mouseHeld = true; } }, true);
-    window.addEventListener("mouseup", e => { if (e.button === 0) mouseHeld = false; }, true);
-    function carryWithMouse(win) {
-      const press = lastPress;
-      let tries = 0;
-      const go = () => {
-        if (!mouseHeld) { log("mouse: let go before the window opened"); return; }
+    // A window pulled out by mouse is handed to Cards while the button is
+    // still down: Cards picks it up as if held by its bar, shows the placement
+    // map, and puts it where the button is let go. Cards matches the next
+    // window of this process that appears; the grab point is on the new
+    // window's own bar, by its single card.
+    let carries = 0;
+    function carryWithMouse() {
+      const token = "ob-" + Services.appinfo.processID + "-" + Date.now() + "-" + (++carries);
+      const args = ["call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Kadunce",
+                    "--method", "co.goodinput.Kadunce.carryOpenedWindow",
+                    token, "uint32 " + Services.appinfo.processID, "output-browser-gecko", "60.0", "22.0"];
+      for (const path of ["/usr/bin/gdbus", "/bin/gdbus"]) {
         try {
-          if (typeof win.beginWindowMove === "function") { win.beginWindowMove(press); log("mouse: window follows the pointer"); }
-          else log("mouse: no window move on this Firefox");
-        } catch (e) {
-          if (++tries < 10) setTimeout(go, 50); else log("mouse: window move refused: " + e);
-        }
-      };
-      if (win.document?.readyState === "complete") go();
-      else win.addEventListener("load", () => setTimeout(go, 0), { once: true });
+          const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+          f.initWithPath(path);
+          if (!f.exists()) continue;
+          const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+          proc.init(f);
+          proc.runAsync(args, args.length, { observe(subject, topic) {
+            log("carry: Cards " + (topic === "process-finished" && proc.exitValue === 0 ? "took" : "did not take (" + topic + " " + proc.exitValue + ")") + " " + token);
+          } });
+          log("carry: asked Cards to carry " + token);
+          return;
+        } catch (e) { log("carry: " + e); return; }
+      }
+      log("carry: no gdbus, so Cards can't be asked to carry the window");
     }
+    // Firefox's own tab drag (reordering, dropping on another window) keeps
+    // running until the tab is pulled down past the row: then the drag ends
+    // there and the tab comes out as a window Cards carries, the same as the
+    // pull Firefox doesn't see.
+    let dragTab = null, ourPull = 0;
+    strip.addEventListener("dragstart", e => {
+      const t = (e.originalTarget?.nodeType === 1 ? e.originalTarget : e.originalTarget?.parentElement)?.closest?.(".tabbrowser-tab");
+      dragTab = e.defaultPrevented ? null : t || null;
+    });
+    window.addEventListener("dragover", e => {
+      if (!dragTab || !dragTab.isConnected) return;
+      const bottom = doc.getElementById("TabsToolbar").getBoundingClientRect().bottom;
+      if (e.clientY > bottom + 24) {
+        const tab = dragTab; dragTab = null; ourPull = Date.now();
+        log("mouse: tab dragged past the row, it comes out");
+        pullOut(tab, "mouse");
+      }
+    }, true);
+    // Firefox would make its own window from the same tab at the drag's end.
+    strip.addEventListener("dragend", e => {
+      dragTab = null;
+      if (Date.now() - ourPull < 10000) { ourPull = 0; e.stopPropagation(); log("drag end: ours, Firefox's own left out"); }
+    }, true);
     let pulledAt = 0;
     function pullOut(tab, how) {
       if (Date.now() - pulledAt < 800 || !tab.isConnected) return;
@@ -477,7 +509,7 @@
       endOpenDrag("pull-out");
       if (gBrowser.visibleTabs.length <= 1) return;
       const win = gBrowser.replaceTabWithWindow(tab);
-      if (how === "mouse" && win) carryWithMouse(win);
+      if (how === "mouse" && win) carryWithMouse();
     }
     let openedAt = 0;
     function openHoldMenu(tab, x, y, how) {
