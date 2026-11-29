@@ -64,16 +64,22 @@
 #navigator-toolbox:not([ob-folded]) :is(#titlebar, #TabsToolbar) { display: none !important; }
 #TabsToolbar {
   background: var(--ob-chrome) !important;
-  /* 6 below: with the row's own 6 around each tab, the tab sits as far from
-     the page as from the address row above it. */
-  padding: 0 8px 6px !important;
+  padding: 0 8px !important;
   -moz-window-dragging: drag;
 }
 #TabsToolbar .titlebar-spacer,
 #TabsToolbar .titlebar-buttonbox-container,
 #firefox-view-button, #alltabs-button, #tabs-newtab-button ~ toolbarbutton,
 .tab-secondary-label, .tab-icon-overlay { display: none !important; }
-#TabsToolbar-customization-target { min-height: 32px !important; align-items: center !important; }
+/* The row is 44 px: a 32 px tab with 6 px above and below, room a group's
+   outline needs (the strip clips anything outside it). It tucks 6 px up
+   under the address row's own spare edge, so the tab sits 6 px from the
+   address row above and 6 px from the page below. */
+#TabsToolbar, #navigator-toolbox { --tab-block-margin: 0px !important; }
+#TabsToolbar { margin-top: -6px !important; }
+#tabbrowser-tabs, #tabbrowser-arrowscrollbox { min-height: 44px !important; }
+#TabsToolbar .tabbrowser-tab { padding-block: 0 !important; margin-block: 0 !important; }
+#TabsToolbar-customization-target { height: 44px !important; max-height: 44px !important; min-height: 44px !important; align-items: center !important; }
 #tabbrowser-tabs { border: 0 !important; padding: 0 !important; margin: 0 !important; }
 .tabbrowser-tab {
   min-height: 32px !important;
@@ -385,13 +391,14 @@
 }
 #TabsToolbar tab-group {
   display: flex !important; align-items: center !important; gap: 4px !important;
-  /* The outline is drawn inside the edge, so each side adds its 1.5 px to
-     the 4 px gap; the height is set outright (32 px tab + 2 x 5.5), and it
-     reaches into the gaps above and below without making the row taller. */
-  margin-inline: 3px !important; padding: 0 5.5px !important; border-radius: 15px !important;
-  box-sizing: border-box !important; height: 43px !important; min-height: 43px !important; max-height: 43px !important;
-  margin-block: -5.5px !important;
-  box-shadow: inset 0 0 0 1.5px var(--tab-group-color) !important;
+  /* The group's box is exactly a tab's height, so its tabs sit on the same
+     line as loose ones. Its outline is drawn outside the box (it takes no
+     room): 4 px off plus its own 1.5 px puts it 5.5 px around the tabs on
+     every side, reaching into the gaps above and below. */
+  margin-inline: 8.5px !important; padding: 0 !important; border-radius: 10px !important;
+  box-sizing: border-box !important; height: 32px !important; min-height: 32px !important; max-height: 32px !important;
+  margin-block: 0 !important; box-shadow: none !important;
+  outline: 1.5px solid var(--tab-group-color) !important; outline-offset: 4px !important;
 }
 #TabsToolbar tab-group .tab-group-label-container {
   padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important;
@@ -414,7 +421,7 @@
 #TabsToolbar tab-group .tabbrowser-tab { padding: 0 !important; margin: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { margin-inline: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { min-height: 32px !important; border-radius: 10px !important; }
-#TabsToolbar tab-group[collapsed] { padding-inline-end: 5.5px !important; }
+#TabsToolbar tab-group[collapsed] { padding-inline-end: 0 !important; }
 #TabsToolbar tab-group { flex: 0 1 auto !important; min-width: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab[fadein]:not([closing]) {
   flex: 0 1 210px !important; width: 210px !important; min-width: 76px !important;
@@ -469,7 +476,7 @@
 /* Fully folded (the page you're on isn't in it): just the pill, no outline.
    With the page you're on in it, that tab stays out inside the outline. */
 #TabsToolbar tab-group[collapsed]:not([ob-active]):not([hasactivetab]) {
-  box-shadow: none !important; padding: 0 2px !important;
+  outline: none !important; padding: 0 !important; margin-inline: 3px !important;
 }
 
 /* A tab under a finger rides with it at full size, above its neighbours. */
