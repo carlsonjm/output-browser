@@ -925,6 +925,16 @@
       for (const ev of ["TabOpen", "TabClose"])
         gBrowser.tabContainer.addEventListener(ev, () => setTimeout(updateSingle, 0));
     } catch (e) { log("pull-outs: " + e); }
+    // A new window is in the saved session at once, not at Firefox's next
+    // timed save, so a window opened just before the browser is stopped
+    // still comes back next time.
+    setTimeout(() => {
+      try {
+        const { SessionSaver } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionSaver.sys.mjs");
+        SessionSaver.run();
+        log("session: saved with this window (" + [...Services.wm.getEnumerator("navigator:browser")].length + " windows open)");
+      } catch (e) { log("session save: " + e); }
+    }, 1500);
     // Ctrl+Shift+Space also folds the strip down and up.
     window.addEventListener("keydown", e => {
       if (e.ctrlKey && e.shiftKey && e.code === "Space") { setFolded(!folded()); e.preventDefault(); }
