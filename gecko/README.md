@@ -17,5 +17,5 @@ frame from its own profile.
 
 Set up and run (Linux, with Firefox installed):
 
-    bash gecko/install.sh            # into ~/Scratch/output-gecko
-    ~/Scratch/output-gecko/run.sh
+    bash gecko/install.sh            # into ~/.local/share/output-browser
+    ~/.local/share/output-browser/run.sh

@@ -5,12 +5,20 @@
 #     (config.js) that loads our frame code,
 #   - its own profile in <folder>/profile,
 #   - <folder>/output-browser-gecko.desktop for the app drawer.
-#   bash gecko/install.sh [folder]        (default ~/Scratch/output-gecko)
+#   bash gecko/install.sh [folder]        (default ~/.local/share/output-browser)
 # Run it again after changing the kit: it refreshes our files and keeps the
 # profile's own data (sign-ins, extensions, history).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-DEST=${1:-$HOME/Scratch/output-gecko}
+DEST=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/output-browser}
+# The kit used to live in ~/Scratch, which is cleared after 30 days. Bring an
+# install from there, profile and all, to the lasting folder, once.
+OLD=$HOME/Scratch/output-gecko
+if [ -z "${1:-}" ] && [ -d "$OLD/profile" ] && [ ! -e "$DEST" ]; then
+  mkdir -p "$(dirname "$DEST")"
+  mv "$OLD" "$DEST"
+  echo "Moved the browser and its profile from $OLD to $DEST."
+fi
 SRC=${FIREFOX_DIR:-/usr/lib/firefox}
 [ -x "$SRC/firefox" ] || { echo "No Firefox at $SRC. Install firefox, or set FIREFOX_DIR."; exit 1; }
 mkdir -p "$DEST"
@@ -57,5 +65,11 @@ Categories=Network;WebBrowser;
 StartupNotify=true
 StartupWMClass=output-browser-gecko
 DESK
+# A launcher already in the app drawer is refreshed, so it opens this copy.
+APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+if [ -f "$APPS/output-browser-gecko.desktop" ]; then
+  cp "$DEST/output-browser-gecko.desktop" "$APPS/"
+  echo "Launcher refreshed in $APPS."
+fi
 echo "Ready: $DEST/run.sh"
 echo "To list it in the app drawer: cp \"$DEST/output-browser-gecko.desktop\" ~/.local/share/applications/"
