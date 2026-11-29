@@ -101,6 +101,11 @@
       svg.setAttribute("class", "ob-mark");
       wrap.append(doc.importNode(svg, true));
       b.append(wrap);
+      // The disc behind the button shows only while the pointer is over it, and
+      // goes once it's pressed: the icon itself shows which state it's in. It
+      // comes back when the mouse next arrives over the button.
+      b.addEventListener("command", () => b.setAttribute("ob-tapped", "true"));
+      b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") b.removeAttribute("ob-tapped"); });
       b.addEventListener("command", () => {
         if (b.hasAttribute("ob-single")) { mergeBack(); return; }
         setFolded(!folded()); log("tab button: strip " + (folded() ? "out" : "in"));
