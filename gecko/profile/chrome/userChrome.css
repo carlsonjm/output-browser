@@ -456,3 +456,33 @@
 
 /* A tab under a finger rides with it at full size, above its neighbours. */
 #TabsToolbar .tabbrowser-tab[ob-held] { z-index: 3 !important; transition: none !important; position: relative; }
+
+/* ---- A loading tab keeps still. Firefox swaps the 12 px site icon for a
+   16 px sprite throbber and plays a burst when loading starts and ends, so
+   the label shifts sideways each time. The icon place is a fixed 16 px box,
+   everything in it is centred, and the throbber is a calm 12 px ring in Ghost. */
+#TabsToolbar .tabbrowser-tab .tab-icon-stack {
+  width: 16px !important; min-width: 16px !important; height: 16px !important;
+  display: grid !important; place-items: center !important; flex: none !important;
+}
+#TabsToolbar .tabbrowser-tab .tab-icon-stack > * { grid-area: 1 / 1 !important; margin: 0 !important; }
+#TabsToolbar .tabbrowser-tab :is(.tab-icon-image, .tab-icon-pending, .tab-throbber, .tab-sharing-icon-overlay) {
+  width: 12px !important; height: 12px !important; min-width: 12px !important; margin: 0 !important;
+}
+#TabsToolbar .tab-loading-burst { display: none !important; }
+#TabsToolbar .tab-throbber { position: relative !important; overflow: visible !important; }
+#TabsToolbar .tab-throbber[busy]::before {
+  content: "" !important; position: absolute !important; inset: 0 !important;
+  width: 12px !important; height: 12px !important; box-sizing: border-box !important;
+  background: none !important; transform: none;
+  border-radius: 50% !important; border: 1.5px solid rgba(248,248,255,.22) !important;
+  border-top-color: #f8f8ff !important;
+  animation: ob-spin 900ms linear infinite !important;
+}
+#TabsToolbar .tab-throbber[progress]::before { border-top-color: #f8f8ff !important; }
+@keyframes ob-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #TabsToolbar .tab-throbber[busy]::before { animation: none !important; border-color: rgba(248,248,255,.55) !important; }
+}
+/* The label never fades or slides while a page loads. */
+#TabsToolbar .tabbrowser-tab .tab-label-container { transition: none !important; }
