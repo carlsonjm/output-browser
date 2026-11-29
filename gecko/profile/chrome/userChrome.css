@@ -64,7 +64,9 @@
 #navigator-toolbox:not([ob-folded]) :is(#titlebar, #TabsToolbar) { display: none !important; }
 #TabsToolbar {
   background: var(--ob-chrome) !important;
-  padding: 0 8px 8px !important;
+  /* 6 below: with the row's own 6 around each tab, the tab sits as far from
+     the page as from the address row above it. */
+  padding: 0 8px 6px !important;
   -moz-window-dragging: drag;
 }
 #TabsToolbar .titlebar-spacer,
@@ -490,12 +492,11 @@
 #TabsToolbar .tab-throbber[busy]::before {
   content: "" !important; position: absolute !important; inset: 0 !important;
   width: 12px !important; height: 12px !important; border: 0 !important; border-radius: 0 !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='%23f8f8ff' stroke-opacity='.2' stroke-width='1.75'/%3E%3Cpath d='M6 1 A5 5 0 0 1 11 6' fill='none' stroke='%23f8f8ff' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
-  transform: none; animation: ob-spin 800ms linear infinite !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='%23f8f8ff' stroke-opacity='.2' stroke-width='1.75'/%3E%3Cpath d='M6 1 A5 5 0 0 1 11 6' fill='none' stroke='%23f8f8ff' stroke-width='1.75' stroke-linecap='round'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 6 6' to='360 6 6' dur='0.8s' repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
+  transform: none !important; animation: none !important;
 }
-@keyframes ob-spin { to { transform: rotate(360deg); } }
-/* It turns even when the system asks for less motion (Plasma passes that on
-   when its animations are set to instant): a still arc reads as stuck. */
+/* The arc turns inside the picture itself, so nothing that redraws the tab
+   (Firefox updates a loading tab many times a second) can restart it. */
 /* The room between a tab's icon (or ring) and its name, for every tab. */
 #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin-inline-end: 5.5px !important; }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-icon-stack { margin-inline-end: 0 !important; }
