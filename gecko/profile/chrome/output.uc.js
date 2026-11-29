@@ -321,13 +321,18 @@
       if (!e.mozInputSource || e.mozInputSource === 1) fingerDown = 0;
     }, true);
     strip.addEventListener("pointerdown", e => {
-      if (e.pointerType !== "touch") return;
+      const mouse = e.pointerType === "mouse";
+      if (!mouse && e.pointerType !== "touch") return;
+      if (mouse && e.button !== 0) return;
       const tab = e.target.closest?.(".tabbrowser-tab");
       if (!tab) return;
-      log("touch: press on a tab, strip bottom " + Math.round(doc.getElementById("TabsToolbar").getBoundingClientRect().bottom));
-      hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false,
+      if (!mouse) log("touch: press on a tab, strip bottom " + Math.round(doc.getElementById("TabsToolbar").getBoundingClientRect().bottom));
+      // The mouse keeps Firefox's own drag (reordering, dropping on another
+      // window) whenever Firefox sees the tab; when it doesn't, the pull below
+      // takes over, the same as a finger's.
+      hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false, mouse, ours: !mouse, native: false,
                bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom,
-               timer: setTimeout(() => {
+               timer: mouse ? 0 : setTimeout(() => {
                  if (!hold || hold.moved) return;
                  openHoldMenu(hold.tab, hold.x, hold.y, "pointer");
                  hold = null;
@@ -336,17 +341,23 @@
     window.addEventListener("pointermove", e => {
       if (!hold || e.pointerId !== hold.id) return;
       const dx = e.screenX - hold.x, dy = e.screenY - hold.y;
+      if (hold.mouse && !hold.ours) {
+        // Firefox's own drag has it, or hasn't started: past a finger's width
+        // with no drag of Firefox's, the pull is ours.
+        if (hold.native || Math.hypot(dx, dy) < 16) return;
+        hold.ours = true; log("mouse: no drag from Firefox, the tab follows the mouse");
+      }
       if (Math.hypot(dx, dy) > 10) { hold.moved = true; clearTimeout(hold.timer); }
       // The tab stays its full size under the finger until it leaves the strip.
       if (hold.moved) {
-        if (!hold.tab.hasAttribute("ob-held")) log("touch: tab follows the finger");
+        if (!hold.tab.hasAttribute("ob-held")) log((hold.mouse ? "mouse" : "touch") + ": tab follows");
         hold.tab.setAttribute("ob-held", "true");
         hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
       }
       // Pulled down past the strip's bottom edge by a finger's width.
       if (e.clientY > hold.bottom + 8 && dy > 24) {
-        const tab = hold.tab; hold = null; letGo(tab);
-        pullOut(tab, "pointer");
+        const tab = hold.tab, how = hold.mouse ? "mouse" : "pointer"; hold = null; letGo(tab);
+        pullOut(tab, how);
       }
     }, true);
     const letGo = tab => { tab.removeAttribute("ob-held"); tab.style.transform = ""; };
@@ -398,6 +409,12 @@
       // never stop a mouse drag.)
       if (tab && (src === 5 || (fingerDown && Date.now() - fingerDown < 5000))) {
         e.preventDefault(); e.stopPropagation(); log("drag start: touch left to our pull");
+      } else if (hold?.mouse) {
+        if (tab) { hold.native = true; return; }
+        // Pressed on a tab, but Firefox's drag lost it (it starts from the
+        // strip's slot, so Firefox can't move or pull the tab): ours instead.
+        e.preventDefault(); e.stopPropagation();
+        hold.ours = true; log("drag start: mouse taken over, Firefox saw no tab");
       }
     }, true);
     window.addEventListener("drop", e => {
