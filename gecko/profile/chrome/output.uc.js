@@ -87,7 +87,7 @@
       // with the count in the front one; in a pulled-out tab's window, one
       // card. They cross-fade from one to the next.
       const ICONS = {
-        "ob-mark": '<path d="M3.875 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V14.375 A2.625 2.625 0 0 1 10.875 17 H3.875 A2.625 2.625 0 0 1 1.25 14.375 V9.125 A2.625 2.625 0 0 1 3.875 6.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" opacity="0.55"/> <path d="M9.125 3 H16.125 A2.625 2.625 0 0 1 18.75 5.625 V10.875 A2.625 2.625 0 0 1 16.125 13.5 H10 A3.5 3.5 0 0 1 6.5 10 V5.625 A2.625 2.625 0 0 1 9.125 3 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/> <path d="M6.5 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V13.5 H10 A3.5 3.5 0 0 1 6.5 10 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z" fill="currentColor" fill-rule="evenodd"/>',
+        "ob-mark": '<path fill="currentColor" fill-opacity="0.4" fill-rule="evenodd" d="M3.875 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V14.375 A2.625 2.625 0 0 1 10.875 17 H3.875 A2.625 2.625 0 0 1 1.25 14.375 V9.125 A2.625 2.625 0 0 1 3.875 6.5 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/> <path fill="currentColor" fill-opacity="0.65" fill-rule="evenodd" d="M9.125 3 H16.125 A2.625 2.625 0 0 1 18.75 5.625 V10.875 A2.625 2.625 0 0 1 16.125 13.5 H10 A3.5 3.5 0 0 1 6.5 10 V5.625 A2.625 2.625 0 0 1 9.125 3 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/> <path fill="currentColor" fill-rule="evenodd" d="M6.5 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V13.5 H10 A3.5 3.5 0 0 1 6.5 10 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/>',
         "ob-many": '<defs><mask id="ob-peek" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><rect width="20" height="20" fill="#fff"/><path d="M7.6 1 H15.4 A4.55 4.55 0 0 1 19.95 5.55 V11.45 A4.55 4.55 0 0 1 15.4 16 H7.6 A4.55 4.55 0 0 1 3.05 11.45 V5.55 A4.55 4.55 0 0 1 7.6 1 Z" fill="#000"/></mask></defs> <path d="M4.6 5.8 H12.4 A2.75 2.75 0 0 1 15.15 8.55 V14.45 A2.75 2.75 0 0 1 12.4 17.2 H4.6 A2.75 2.75 0 0 1 1.85 14.45 V8.55 A2.75 2.75 0 0 1 4.6 5.8 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" mask="url(#ob-peek)" opacity="0.55"/> <path d="M7.6 2.8 H15.4 A2.75 2.75 0 0 1 18.15 5.55 V11.45 A2.75 2.75 0 0 1 15.4 14.2 H7.6 A2.75 2.75 0 0 1 4.85 11.45 V5.55 A2.75 2.75 0 0 1 7.6 2.8 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><text id="ob-count" x="11.5" y="8.5" text-anchor="middle" dominant-baseline="central">1</text>',
         "ob-one": '<path d="M6 4 H14 A3 3 0 0 1 17 7 V13 A3 3 0 0 1 14 16 H6 A3 3 0 0 1 3 13 V7 A3 3 0 0 1 6 4 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
       };
@@ -442,13 +442,36 @@
     }
     // A new window, or one coming back to the front, starts with no drag held over.
     window.addEventListener("activate", () => endOpenDrag("window active"));
+    // The mouse button is still down when the window opens: hand the window to
+    // the desktop as if its title bar were grabbed, so it follows the pointer
+    // until the button is let go, as a finger's pull does with Cards.
+    let lastPress = null, mouseHeld = false;
+    strip.addEventListener("mousedown", e => { if (e.button === 0) { lastPress = e; mouseHeld = true; } }, true);
+    window.addEventListener("mouseup", e => { if (e.button === 0) mouseHeld = false; }, true);
+    function carryWithMouse(win) {
+      const press = lastPress;
+      let tries = 0;
+      const go = () => {
+        if (!mouseHeld) { log("mouse: let go before the window opened"); return; }
+        try {
+          if (typeof win.beginWindowMove === "function") { win.beginWindowMove(press); log("mouse: window follows the pointer"); }
+          else log("mouse: no window move on this Firefox");
+        } catch (e) {
+          if (++tries < 10) setTimeout(go, 50); else log("mouse: window move refused: " + e);
+        }
+      };
+      if (win.document?.readyState === "complete") go();
+      else win.addEventListener("load", () => setTimeout(go, 0), { once: true });
+    }
     let pulledAt = 0;
     function pullOut(tab, how) {
       if (Date.now() - pulledAt < 800 || !tab.isConnected) return;
       pulledAt = Date.now();
       log("touch: tab pulled out (" + how + ", " + gBrowser.visibleTabs.length + " tabs)");
       endOpenDrag("pull-out");
-      if (gBrowser.visibleTabs.length > 1) gBrowser.replaceTabWithWindow(tab);
+      if (gBrowser.visibleTabs.length <= 1) return;
+      const win = gBrowser.replaceTabWithWindow(tab);
+      if (how === "mouse" && win) carryWithMouse(win);
     }
     let openedAt = 0;
     function openHoldMenu(tab, x, y, how) {
