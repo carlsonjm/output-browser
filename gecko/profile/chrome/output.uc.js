@@ -82,23 +82,24 @@
       b.id = "ob-tabs";
       b.className = "toolbarbutton-1 chromeclass-toolbar-additional";
       b.setAttribute("tooltiptext", "Tabs");
-      // The icons from the Output icon set (gecko/icons), on a 20 grid at
-      // 22 px: at rest the colour mark; with the strip out the stacked cards
-      // with the count in the front one; in a pulled-out tab's window, one
-      // card. They cross-fade from one to the next.
-      const ICONS = {
-        "ob-mark": '<path fill="currentColor" fill-opacity="0.4" fill-rule="evenodd" d="M3.875 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V14.375 A2.625 2.625 0 0 1 10.875 17 H3.875 A2.625 2.625 0 0 1 1.25 14.375 V9.125 A2.625 2.625 0 0 1 3.875 6.5 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/> <path fill="currentColor" fill-opacity="0.65" fill-rule="evenodd" d="M9.125 3 H16.125 A2.625 2.625 0 0 1 18.75 5.625 V10.875 A2.625 2.625 0 0 1 16.125 13.5 H10 A3.5 3.5 0 0 1 6.5 10 V5.625 A2.625 2.625 0 0 1 9.125 3 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/> <path fill="currentColor" fill-rule="evenodd" d="M6.5 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V13.5 H10 A3.5 3.5 0 0 1 6.5 10 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/>',
-        "ob-many": '<defs><mask id="ob-peek" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><rect width="20" height="20" fill="#fff"/><path d="M7.6 1 H15.4 A4.55 4.55 0 0 1 19.95 5.55 V11.45 A4.55 4.55 0 0 1 15.4 16 H7.6 A4.55 4.55 0 0 1 3.05 11.45 V5.55 A4.55 4.55 0 0 1 7.6 1 Z" fill="#000"/></mask></defs> <path d="M4.6 5.8 H12.4 A2.75 2.75 0 0 1 15.15 8.55 V14.45 A2.75 2.75 0 0 1 12.4 17.2 H4.6 A2.75 2.75 0 0 1 1.85 14.45 V8.55 A2.75 2.75 0 0 1 4.6 5.8 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" mask="url(#ob-peek)" opacity="0.55"/> <path d="M7.6 2.8 H15.4 A2.75 2.75 0 0 1 18.15 5.55 V11.45 A2.75 2.75 0 0 1 15.4 14.2 H7.6 A2.75 2.75 0 0 1 4.85 11.45 V5.55 A2.75 2.75 0 0 1 7.6 2.8 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><text id="ob-count" x="11.5" y="8.5" text-anchor="middle" dominant-baseline="central">1</text>',
-        "ob-one": '<path d="M6 4 H14 A3 3 0 0 1 17 7 V13 A3 3 0 0 1 14 16 H6 A3 3 0 0 1 3 13 V7 A3 3 0 0 1 6 4 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
-      };
+      // The Output mark, which is also the count and the single card: one
+      // drawing whose parts move (on a 20 grid at 22 px). At rest, the grey
+      // card behind and the lighter card in front with the O where they
+      // overlap. With the strip out, the cards close up to half their offset,
+      // the front card lights to white and the O becomes the count. In a
+      // pulled-out tab's window, the grey card slides fully under and goes,
+      // and the white card sits centred.
+      const MARK = '<defs><clipPath id="ob-cut"><path clip-rule="evenodd" d="M-2 -2 H22 V22 H-2 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/></clipPath></defs>' +
+        '<rect class="ob-back" x="1.25" y="6.5" width="12.25" height="10.5" rx="2.625" fill="currentColor" clip-path="url(#ob-cut)"/>' +
+        '<rect class="ob-front" x="6.5" y="3" width="12.25" height="10.5" rx="2.625" fill="currentColor"/>' +
+        '<path class="ob-o" fill="currentColor" fill-rule="evenodd" d="M6.5 6.5 H10 A3.5 3.5 0 0 1 13.5 10 V13.5 H10 A3.5 3.5 0 0 1 6.5 10 Z M11.315 8.685 A1.859 2.406 -45 1 1 8.685 11.315 A1.859 2.406 -45 1 1 11.315 8.685 Z"/>' +
+        '<text id="ob-count" x="11.3125" y="9.125" text-anchor="middle" dominant-baseline="central">1</text>';
       const wrap = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
       wrap.className = "ob-ico";
-      for (const [cls, inner] of Object.entries(ICONS)) {
-        const svg = new DOMParser().parseFromString(
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">' + inner + "</svg>", "image/svg+xml").documentElement;
-        svg.setAttribute("class", "ob-layer " + cls);
-        wrap.append(doc.importNode(svg, true));
-      }
+      const svg = new DOMParser().parseFromString(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">' + MARK + "</svg>", "image/svg+xml").documentElement;
+      svg.setAttribute("class", "ob-mark");
+      wrap.append(doc.importNode(svg, true));
       b.append(wrap);
       b.addEventListener("command", () => {
         if (b.hasAttribute("ob-single")) { mergeBack(); return; }
@@ -209,7 +210,7 @@
   function updateCount() {
     const n = gBrowser.visibleTabs ? gBrowser.visibleTabs.length : gBrowser.tabs.length;
     const c = doc.getElementById("ob-count");
-    if (c) c.textContent = n > 99 ? "99" : String(n);
+    if (c) { c.textContent = n > 99 ? "99" : String(n); c.toggleAttribute("ob-two", n > 9); }
     doc.getElementById("ob-tabs")?.setAttribute("tooltiptext", n === 1 ? "1 tab" : n + " tabs");
   }
 

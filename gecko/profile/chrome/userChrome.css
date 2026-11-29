@@ -206,15 +206,29 @@
   align-self: center !important; border-radius: 16px !important;
   appearance: none !important; background: transparent !important;
 }
-#ob-tabs .ob-ico { position: relative; width: 22px; height: 22px; display: block; color: var(--ob-ghost); }
-#ob-tabs .ob-layer { position: absolute; inset: 0; width: 22px; height: 22px; opacity: 0;
-  transition: opacity 180ms ease, transform 220ms cubic-bezier(.3,.7,.2,1); transform: scale(.92); }
-/* At rest: the colour mark. Strip out: the stacked cards with the count.
-   A pulled-out tab's window: one white card. */
-#ob-tabs:not([checked]):not([ob-single]) .ob-mark,
-#ob-tabs[checked]:not([ob-single]) .ob-many,
-#ob-tabs[ob-single] .ob-one { opacity: 1; transform: none; }
-#ob-tabs #ob-count { fill: currentColor; font: 600 8.2px Inter, system-ui, sans-serif; letter-spacing: -.02em; }
+#ob-tabs .ob-ico { width: 22px; height: 22px; display: block; color: var(--ob-ghost); }
+#ob-tabs .ob-mark { width: 22px; height: 22px; display: block; overflow: visible; }
+/* One drawing that moves between its three states. The mark's cards sit
+   5.25 x 3.5 apart around the centre (10,10); stacked, they sit half that
+   apart and stay centred, so each travels a quarter of the offset toward the
+   other; single, both meet at the centre. */
+#ob-tabs .ob-mark * { transition-duration: 220ms; transition-timing-function: cubic-bezier(.3,.7,.2,1); }
+#ob-tabs .ob-back { fill-opacity: .4; transition-property: transform, opacity; }
+#ob-tabs .ob-front { fill-opacity: .65; transition-property: transform, fill-opacity; }
+#ob-tabs .ob-o { transform-box: view-box; transform-origin: 10px 10px; transition-property: opacity, transform; }
+#ob-tabs #ob-count {
+  fill: var(--ob-chrome); font: 700 7.6px Inter, system-ui, sans-serif; letter-spacing: -.02em;
+  transform-box: view-box; transform-origin: 11.3125px 9.125px; opacity: 0; transform: scale(.6);
+  transition-property: opacity, transform;
+}
+#ob-tabs #ob-count[ob-two] { font-size: 6.6px; }
+#ob-tabs[checked]:not([ob-single]) .ob-back { transform: translate(1.3125px, -.875px); }
+#ob-tabs[checked]:not([ob-single]) .ob-front { transform: translate(-1.3125px, .875px); fill-opacity: 1; }
+#ob-tabs[checked]:not([ob-single]) #ob-count { opacity: 1; transform: none; }
+#ob-tabs:is([checked], [ob-single]) .ob-o { opacity: 0; transform: scale(.6); }
+#ob-tabs[ob-single] .ob-back { transform: translate(2.625px, -1.75px); opacity: 0; }
+#ob-tabs[ob-single] .ob-front { transform: translate(-2.625px, 1.75px); fill-opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #ob-tabs .ob-mark * { transition-duration: 0ms !important; } }
 
 /* ---- window buttons, in the row, on the side the desktop setting puts them */
 .ob-wins { display: flex !important; align-items: center; padding-inline-start: 4px; }
