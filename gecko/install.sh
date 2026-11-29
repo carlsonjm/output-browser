@@ -59,23 +59,19 @@ exec "$DEST/firefox/firefox" --name output-browser-gecko --class output-browser-
   --profile "$DEST/profile" --no-remote "\$@" >> "\$LOG" 2>&1
 RUN
 chmod +x "$DEST/run.sh"
-# The app's icon: the two-card logo, as the tab button shows it at rest.
-cat > "$DEST/output-browser.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <defs><clipPath id="b"><rect x="1" y="9.5" width="14" height="11" rx="3.5"/></clipPath></defs>
-  <rect x="8" y="4" width="14" height="11" rx="3.5" fill="#ff7366"/>
-  <rect x="1" y="9.5" width="14" height="11" rx="3.5" fill="#6d8ef5"/>
-  <rect x="8" y="4" width="14" height="11" rx="3.5" fill="#f3bde9" clip-path="url(#b)"/>
-  <circle cx="11.5" cy="12.25" r="2.1" fill="#1c1c1c"/>
-</svg>
-SVG
+# The app's icon: the Output icon set, installed into the user's icon theme.
+ICONS=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor
+mkdir -p "$ICONS"
+cp -r "$HERE/icons/hicolor/." "$ICONS/"
+rm -f "$DEST/output-browser.svg"
+command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$ICONS" >/dev/null 2>&1 || true
 cat > "$DEST/output-browser-gecko.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=Output Browser
 Comment=Browse the web
 Exec="$DEST/run.sh" %u
-Icon=$DEST/output-browser.svg
+Icon=co.goodinput.output
 Terminal=false
 Categories=Network;WebBrowser;
 StartupNotify=true

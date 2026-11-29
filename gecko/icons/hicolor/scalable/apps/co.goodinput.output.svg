@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Output: two cards, blue behind and coral lifted up and to the right. Where they
+     overlap is the O. Built on a module k = 16: cards 7k x 6k (112 x 96), a square
+     overlap of 4k (64) whose two rounded corners (radius 32) share the tile centre,
+     other card corners 24 (3/4 of 32). The opening is an ellipse 17 x 22 turned 45
+     degrees toward the overlap's square corners, cut through every layer. Plain
+     filled paths only (no masks, clips or blend modes), so Qt's SVG renderer draws it. -->
+<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E2E30"/><stop offset="1" stop-color="#202022"/></linearGradient></defs>
+<rect x="16" y="16" width="224" height="224" rx="35" fill="url(#tile)"/>
+<path fill="#7186F5" fill-rule="evenodd" d="M72 96 H128 A32 32 0 0 1 160 128 V168 A24 24 0 0 1 136 192 H72 A24 24 0 0 1 48 168 V120 A24 24 0 0 1 72 96 Z M140.021 115.979 A17 22 -45 1 1 115.979 140.021 A17 22 -45 1 1 140.021 115.979 Z"/>
+<path fill="#FF6B62" fill-rule="evenodd" d="M120 64 H184 A24 24 0 0 1 208 88 V136 A24 24 0 0 1 184 160 H128 A32 32 0 0 1 96 128 V88 A24 24 0 0 1 120 64 Z M140.021 115.979 A17 22 -45 1 1 115.979 140.021 A17 22 -45 1 1 140.021 115.979 Z"/>
+<path fill="#FFB9F9" fill-rule="evenodd" d="M96 96 H128 A32 32 0 0 1 160 128 V160 H128 A32 32 0 0 1 96 128 Z M140.021 115.979 A17 22 -45 1 1 115.979 140.021 A17 22 -45 1 1 140.021 115.979 Z"/>
+</svg>

@@ -206,30 +206,15 @@
   align-self: center !important; border-radius: 16px !important;
   appearance: none !important; background: transparent !important;
 }
-#ob-tabs .ob-logo { width: 22px; height: 22px; overflow: visible; }
-#ob-tabs .ob-logo :is(.ob-b, .ob-r, .ob-mid, .ob-n) {
-  transition: transform 260ms cubic-bezier(.3,.7,.2,1), opacity 200ms ease;
-  transform-box: view-box;
-}
-#ob-tabs .ob-b rect { fill: #6d8ef5; }
-#ob-tabs .ob-r rect { fill: #ff7366; }
-#ob-tabs rect { stroke: transparent; stroke-width: 1.3px; transition: fill 220ms ease, stroke 220ms ease; }
-#ob-tabs .ob-mid { opacity: 1; }
-#ob-tabs .ob-n { opacity: 0; fill: var(--ob-ghost); font: 700 7.5px sans-serif; }
-#ob-tabs[checked] .ob-b { transform: translate(3px, -2.5px); }
-#ob-tabs[checked] .ob-r { transform: translate(-1px, 0); }
-/* Stacked, the cards go back to monochrome: outlined in the chrome's colours. */
-#ob-tabs[checked] .ob-b rect { fill: var(--ob-chrome); stroke: var(--ob-ghost); }
-#ob-tabs[checked] .ob-r rect { fill: var(--ob-chrome); stroke: var(--ob-hint); }
-#ob-tabs .ob-b rect.ob-halo { fill: none; stroke: transparent; stroke-width: 4px; }
-#ob-tabs[checked] .ob-b rect.ob-halo { fill: none; stroke: var(--ob-chrome); }
-#ob-tabs[checked] .ob-mid { opacity: 0; }
-#ob-tabs[checked] .ob-n { opacity: 1; transform: translate(3px, -2.5px); }
-/* A pulled-out tab's window: one card where the logo sits, drawn white like
-   the front card of the tab button it came from; it merges the tab back. */
-#ob-tabs .ob-one { opacity: 0; fill: var(--ob-chrome); stroke: var(--ob-ghost); stroke-width: 1.3px; transition: opacity 200ms ease; }
-#ob-tabs[ob-single] .ob-one { opacity: 1; }
-#ob-tabs[ob-single] :is(.ob-b, .ob-r, .ob-mid, .ob-n) { opacity: 0 !important; }
+#ob-tabs .ob-ico { position: relative; width: 22px; height: 22px; display: block; color: var(--ob-ghost); }
+#ob-tabs .ob-layer { position: absolute; inset: 0; width: 22px; height: 22px; opacity: 0;
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(.3,.7,.2,1); transform: scale(.92); }
+/* At rest: the colour mark. Strip out: the stacked cards with the count.
+   A pulled-out tab's window: one white card. */
+#ob-tabs:not([checked]):not([ob-single]) .ob-mark,
+#ob-tabs[checked]:not([ob-single]) .ob-many,
+#ob-tabs[ob-single] .ob-one { opacity: 1; transform: none; }
+#ob-tabs #ob-count { fill: currentColor; font: 600 8.2px Inter, system-ui, sans-serif; letter-spacing: -.02em; }
 
 /* ---- window buttons, in the row, on the side the desktop setting puts them */
 .ob-wins { display: flex !important; align-items: center; padding-inline-start: 4px; }
