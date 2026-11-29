@@ -5,16 +5,27 @@
 #     (config.js) that loads our frame code,
 #   - its own profile in <folder>/profile,
 #   - <folder>/output-browser-gecko.desktop for the app drawer.
-#   bash gecko/install.sh [folder]        (default ~/.local/share/output-browser)
+#   bash gecko/install.sh [folder]        (default ~/.local/share/output-browser-gecko)
 # Run it again after changing the kit: it refreshes our files and keeps the
 # profile's own data (sign-ins, extensions, history).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-DEST=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/output-browser}
+# Its own folder: ~/.local/share/output-browser is the Chromium build's data.
+DEST=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/output-browser-gecko}
 # The kit used to live in ~/Scratch, which is cleared after 30 days. Bring an
-# install from there, profile and all, to the lasting folder, once.
+# install from there, profile and all, to the lasting folder, once. If both
+# exist, stop: never set up an empty profile beside the one in use.
 OLD=$HOME/Scratch/output-gecko
-if [ -z "${1:-}" ] && [ -d "$OLD/profile" ] && [ ! -e "$DEST" ]; then
+if [ -z "${1:-}" ] && [ -d "$OLD/profile" ]; then
+  if [ -e "$DEST" ]; then
+    echo "Stopped: $OLD still holds a profile and $DEST already exists."
+    echo "Nothing was changed. Move or remove one of them, then run this again."
+    exit 1
+  fi
+  if pgrep -f "$OLD/firefox/" >/dev/null 2>&1; then
+    echo "Stopped: the browser is running from $OLD. Quit it fully, then run this again."
+    exit 1
+  fi
   mkdir -p "$(dirname "$DEST")"
   mv "$OLD" "$DEST"
   echo "Moved the browser and its profile from $OLD to $DEST."
