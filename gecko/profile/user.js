@@ -37,6 +37,9 @@ user_pref("privacy.file_unique_origin", false);
 user_pref("browser.tabs.groups.enabled", true);
 // Open where you left off: the last session's tabs and groups come back.
 user_pref("browser.startup.page", 3);
+// The session is written every 5 s (Firefox waits 15), so a browser that is
+// stopped rather than quit loses as little as possible.
+user_pref("browser.sessionstore.interval", 5000);
 // Firefox's own AI features stay off; the browser's helpers will be ours.
 user_pref("browser.ml.enable", false);
 user_pref("browser.ml.chat.enabled", false);
