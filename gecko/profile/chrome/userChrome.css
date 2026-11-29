@@ -225,9 +225,9 @@
 #ob-tabs[checked] .ob-b rect.ob-halo { fill: none; stroke: var(--ob-chrome); }
 #ob-tabs[checked] .ob-mid { opacity: 0; }
 #ob-tabs[checked] .ob-n { opacity: 1; transform: translate(3px, -2.5px); }
-/* A pulled-out tab's window: one card, in the logo's blue, where the logo
-   sits; it merges the tab back into its browser window. */
-#ob-tabs .ob-one { opacity: 0; fill: #6d8ef5; transition: opacity 200ms ease; }
+/* A pulled-out tab's window: one card where the logo sits, drawn white like
+   the front card of the tab button it came from; it merges the tab back. */
+#ob-tabs .ob-one { opacity: 0; fill: var(--ob-chrome); stroke: var(--ob-ghost); stroke-width: 1.3px; transition: opacity 200ms ease; }
 #ob-tabs[ob-single] .ob-one { opacity: 1; }
 #ob-tabs[ob-single] :is(.ob-b, .ob-r, .ob-mid, .ob-n) { opacity: 0 !important; }
 
