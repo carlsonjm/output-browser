@@ -775,6 +775,6 @@
       if (e.ctrlKey && e.shiftKey && e.code === "Space") { setFolded(!folded()); e.preventDefault(); }
     }, true);
     doc.documentElement.setAttribute("output-browser", "true");
-    log("ready (" + gBrowser.tabs.length + " tabs, " + [...Services.wm.getEnumerator("navigator:browser")].length + " windows)");
+    log("ready (" + gBrowser.tabs.length + " tabs, " + [...Services.wm.getEnumerator("navigator:browser")].length + " windows, reduced motion " + window.matchMedia("(prefers-reduced-motion: reduce)").matches + ")");
   });
 })();

@@ -494,9 +494,8 @@
   transform: none; animation: ob-spin 800ms linear infinite !important;
 }
 @keyframes ob-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  #TabsToolbar .tab-throbber[busy]::before { animation: none !important; }
-}
+/* It turns even when the system asks for less motion (Plasma passes that on
+   when its animations are set to instant): a still arc reads as stuck. */
 /* The room between a tab's icon (or ring) and its name, for every tab. */
 #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin-inline-end: 5.5px !important; }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-icon-stack { margin-inline-end: 0 !important; }
