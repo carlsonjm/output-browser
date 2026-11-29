@@ -468,3 +468,6 @@
 #TabsToolbar tab-group[collapsed]:not([ob-active]):not([hasactivetab]) {
   box-shadow: none !important; padding: 0 2px !important;
 }
+
+/* A tab under a finger rides with it at full size, above its neighbours. */
+#TabsToolbar .tabbrowser-tab[ob-held] { z-index: 3 !important; transition: none !important; position: relative; }

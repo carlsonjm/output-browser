@@ -341,13 +341,20 @@
       if (!hold || e.pointerId !== hold.id) return;
       const dx = e.screenX - hold.x, dy = e.screenY - hold.y;
       if (Math.hypot(dx, dy) > 10) { hold.moved = true; clearTimeout(hold.timer); }
+      // The tab stays its full size under the finger until it leaves the strip.
+      if (hold.moved) {
+        if (!hold.tab.hasAttribute("ob-held")) log("touch: tab follows the finger");
+        hold.tab.setAttribute("ob-held", "true");
+        hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
+      }
       // Pulled down past the strip's bottom edge by a finger's width.
       if (e.clientY > hold.bottom + 40 && dy > 40) {
-        const tab = hold.tab; hold = null;
+        const tab = hold.tab; hold = null; letGo(tab);
         pullOut(tab, "pointer");
       }
     }, true);
-    const end = e => { if (hold && e.pointerId === hold.id) { clearTimeout(hold.timer); hold = null; } };
+    const letGo = tab => { tab.removeAttribute("ob-held"); tab.style.transform = ""; };
+    const end = e => { if (hold && e.pointerId === hold.id) { clearTimeout(hold.timer); letGo(hold.tab); hold = null; } };
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
 
@@ -387,7 +394,10 @@
       const tab = e.target.closest?.(".tabbrowser-tab");
       log("drag start: " + (src === 5 ? "touch" : src === 1 ? "mouse" : "source " + src) +
           (tab ? "" : " (not a tab)") + " at " + Math.round(e.screenX) + "," + Math.round(e.screenY));
-      if (src === 5 && tab) { e.preventDefault(); e.stopPropagation(); log("drag start: touch left to our pull"); }
+      // A finger on a tab is ours, whatever source Firefox reports for it.
+      if (tab && (src === 5 || hold || (start && start.tab))) {
+        e.preventDefault(); e.stopPropagation(); log("drag start: touch left to our pull");
+      }
     }, true);
     strip.addEventListener("dragend", e => {
       log("drag end: effect " + e.dataTransfer?.dropEffect + " at " + Math.round(e.screenX) + "," +

@@ -44,3 +44,6 @@ user_pref("browser.ml.chat.sidebar", false);
 user_pref("browser.ml.linkPreview.enabled", false);
 user_pref("browser.tabs.groups.smart.enabled", false);
 user_pref("browser.tabs.groups.smart.userEnabled", false);
+
+// Our [output-browser] lines also go to run.log, for reading without the screen.
+user_pref("devtools.console.stdout.chrome", true);
