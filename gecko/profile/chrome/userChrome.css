@@ -379,8 +379,8 @@
 }
 
 
-/* ---- Tab groups, as in the mock-up: a coloured name in a pill, and the
-   group's tabs inside a thin outline of the same colour. Firefox's colours
+/* ---- Tab groups: a coloured name in a pill, and each of the
+   group's tabs in its own thin ring of the same colour. Firefox's colours
    are swapped for the mock-up's softer ones. */
 :root {
   --tab-group-color-orange: #d9a35b !important; --tab-group-color-blue: #6fa8c9 !important;
@@ -390,16 +390,22 @@
   --tab-group-color-gray: #9a9a9a !important; --tab-group-color-grey: #9a9a9a !important;
 }
 #TabsToolbar tab-group {
-  display: flex !important; align-items: center !important; gap: 4px !important;
+  display: flex !important; align-items: center !important; gap: 6px !important;
   /* The group's box is exactly a tab's height, so its tabs sit on the same
-     line as loose ones. Its outline is drawn outside the box (it takes no
-     room): 4 px off plus its own 1.5 px puts it 5.5 px around the tabs on
-     every side, reaching into the gaps above and below. */
-  margin-inline: 8.5px !important; padding: 0 !important; border-radius: 10px !important;
+     line as loose ones. The box draws nothing itself: the name pill comes
+     first, then each of the group's tabs in its own ring. */
+  margin-inline: 6px !important; padding: 0 !important; border-radius: 10px !important;
   box-sizing: border-box !important; height: 32px !important; min-height: 32px !important; max-height: 32px !important;
   margin-block: auto !important; align-self: center !important; box-shadow: none !important;
-  outline: 1.5px solid var(--tab-group-color) !important; outline-offset: 4px !important;
+  outline: none !important;
 }
+/* Each grouped tab has its own ring in the group's colour, hugging it:
+   2 px off, 1 px wide, outside the tab (it takes no room). Two rings in a
+   row keep 3 px of clear space between them. */
+#TabsToolbar tab-group .tabbrowser-tab .tab-background {
+  outline: 1px solid var(--tab-group-color) !important; outline-offset: 2px !important;
+}
+#TabsToolbar tab-group .tabbrowser-tab + .tabbrowser-tab { margin-inline-start: 3px !important; }
 #TabsToolbar tab-group .tab-group-label-container {
   padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important;
 }
@@ -417,8 +423,7 @@
 #TabsToolbar tab-group .tab-group-line, #TabsToolbar .tab-group-line,
 #TabsToolbar tab-group .tab-group-overflow-count-container { display: none !important; }
 /* A grouped tab is a full tab: the same width and height as any other. */
-/* One even gap, 4 px, between the outline, the name and each tab. */
-#TabsToolbar tab-group .tabbrowser-tab { padding: 0 !important; margin: 0 !important; }
+#TabsToolbar tab-group .tabbrowser-tab { padding: 0 !important; margin-block: 0 !important; margin-inline: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { margin-inline: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { min-height: 32px !important; border-radius: 10px !important; }
 #TabsToolbar tab-group[collapsed] { padding-inline-end: 0 !important; }
@@ -466,18 +471,10 @@
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab :is(.tab-label-container, .tab-close-button) { display: none !important; }
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-icon-stack { margin: 0 !important; }
-/* Folded: the name pill shows how many tabs are inside. */
-#TabsToolbar tab-group[collapsed] .tab-group-label[ob-count]::after {
-  display: inline-block !important; content: attr(ob-count) !important;
-  margin-inline-start: 5px; padding: 0 4px; border-radius: 6px; line-height: 14px;
-  background: rgba(20,20,20,.18); font-variant-numeric: tabular-nums;
-}
-#TabsToolbar tab-group[collapsed] .tab-group-label { display: inline-flex !important; align-items: center !important; }
-/* Fully folded (the page you're on isn't in it): just the pill, no outline.
-   With the page you're on in it, that tab stays out inside the outline. */
-#TabsToolbar tab-group[collapsed]:not([ob-active]):not([hasactivetab]) {
-  outline: none !important; padding: 0 !important; margin-inline: 3px !important;
-}
+/* Folded: only the name pill is left. No count; every tab in the group is
+   hidden, the one you were on too (the page moves to a tab outside first). */
+#TabsToolbar tab-group[collapsed] { gap: 0 !important; }
+#TabsToolbar tab-group[collapsed] .tabbrowser-tab { display: none !important; }
 
 /* A tab under a finger rides with it at full size, above its neighbours. */
 #TabsToolbar .tabbrowser-tab[ob-held] { z-index: 3 !important; transition: none !important; position: relative; }
