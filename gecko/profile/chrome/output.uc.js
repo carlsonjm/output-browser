@@ -872,13 +872,29 @@
     // follow them. A loose tab that lands ahead of a group moves to the end,
     // keeping the loose tabs in their order.
     let ordering = false;
+    // It never chases its own moves, and if Firefox keeps a tab where it is
+    // (the order is the same after a pass), it stops for that order rather
+    // than trying again and again.
+    let stuck = "", timer = 0, passes = [], paused = false;
+    const order = tabs => tabs.map(t => (t.group ? "g" + t.group.id : "t") + ":" + (t.linkedPanel || "")).join(",");
     const groupsFirst = () => {
+      timer = 0;
       if (ordering) return;
-      const tabs = [...gBrowser.tabs].filter(t => !t.pinned && !t.closing);
-      let last = -1;
-      tabs.forEach((t, i) => { if (t.group) last = i; });
-      const ahead = tabs.slice(0, last).filter(t => !t.group);
-      if (!ahead.length) return;
+      const looseAhead = () => {
+        const tabs = [...gBrowser.tabs].filter(t => !t.pinned && !t.closing);
+        let last = -1;
+        tabs.forEach((t, i) => { if (t.group) last = i; });
+        return { tabs, ahead: tabs.slice(0, last).filter(t => !t.group) };
+      };
+      const { tabs, ahead } = looseAhead();
+      if (!ahead.length) { stuck = ""; return; }
+      const before = order(tabs);
+      if (before === stuck || paused) return;
+      // Something keeps putting tabs back: after 4 passes in 2 s it stops,
+      // until a group is next made, changed or opened.
+      const now = Date.now();
+      passes = passes.filter(t => now - t < 2000); passes.push(now);
+      if (passes.length > 4) { paused = true; log("groups first: tabs keep moving back; paused until the groups change"); return; }
       // Move every loose tab, in order, so the ones already behind the groups
       // keep their place in the line too.
       const loose = tabs.filter(t => !t.group);
@@ -886,10 +902,19 @@
       try { for (const t of loose) gBrowser.moveTabToEnd(t); }
       catch (e) { log("groups first: " + e); }
       finally { ordering = false; }
-      log("groups first: moved " + loose.length + " loose tab(s) after the groups");
+      const after = looseAhead();
+      if (after.ahead.length) {
+        stuck = order(after.tabs);
+        log("groups first: Firefox kept " + after.ahead.length + " loose tab(s) ahead of a group; left as it is (" +
+            after.ahead.map(t => (t.hidden ? "hidden " : "") + JSON.stringify(t.label)).join(", ") + ")");
+      } else log("groups first: moved " + loose.length + " loose tab(s) after the groups");
     };
+    const later = () => { if (!ordering && !timer) timer = setTimeout(groupsFirst, 0); };
     for (const ev of ["TabOpen", "TabMove", "TabGrouped", "TabUngrouped", "TabGroupCreate", "TabGroupExpand"])
-      gBrowser.tabContainer.addEventListener(ev, () => setTimeout(groupsFirst, 0));
+      gBrowser.tabContainer.addEventListener(ev, e => {
+        if (e.type !== "TabOpen" && e.type !== "TabMove") paused = false;
+        later();
+      });
     setTimeout(groupsFirst, 500);
     // Every window's title is the page's own title, with no "Mozilla
     // Firefox" after it. Firefox's translations write these title patterns
