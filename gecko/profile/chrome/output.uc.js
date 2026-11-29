@@ -737,13 +737,27 @@
       gBrowser.tabContainer.addEventListener(ev, () => setTimeout(groupsFirst, 0));
     setTimeout(groupsFirst, 500);
     // Every window's title is the page's own title, with no "Mozilla
-    // Firefox" after it (new windows were getting it).
+    // Firefox" after it. Firefox's translations write these title patterns
+    // after the window opens (and again later), so they're put back each time.
     try {
       const de = doc.documentElement;
-      for (const [k, v] of [["data-title-default", "Output Browser"], ["data-title-private", "Output Browser"],
-                            ["data-content-title-default", "CONTENTTITLE"], ["data-content-title-private", "CONTENTTITLE"]])
-        if (de.hasAttribute(k)) de.setAttribute(k, v);
-      gBrowser.updateTitlebar?.();
+      const TITLES = { "data-title-default": "Output Browser", "data-title-private": "Output Browser",
+                       "data-content-title-default": "CONTENTTITLE", "data-content-title-private": "CONTENTTITLE" };
+      const own = () => {
+        let changed = false;
+        for (const [k, v] of Object.entries(TITLES))
+          if (de.getAttribute(k) !== v) { de.setAttribute(k, v); changed = true; }
+        if (changed) { try { gBrowser.updateTitlebar?.(); } catch (e) {} }
+      };
+      new MutationObserver(own).observe(de, { attributes: true, attributeFilter: Object.keys(TITLES) });
+      own();
+      // Anything left over ending in the brand is trimmed off the title too.
+      const titleEl = doc.querySelector("head > title, title");
+      if (titleEl) new MutationObserver(() => {
+        const t = doc.title, m = t.match(/^(.*?)\s+[—–-]\s+(Mozilla Firefox|Firefox)( Private Browsing)?$/);
+        if (m) doc.title = m[1];
+        else if (/^(Mozilla Firefox|Firefox)( Private Browsing)?$/.test(t)) doc.title = "Output Browser";
+      }).observe(titleEl, { childList: true, characterData: true, subtree: true });
     } catch (e) { log("title: " + e); }
     // ---- Groups fold to their name, and can show smaller tabs.
     // Tapping a group's name folds or opens it (Firefox's own). Holding it,
