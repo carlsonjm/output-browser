@@ -353,12 +353,15 @@
       const tab = e.target.closest?.(".tabbrowser-tab");
       if (!tab) return;
       if (!mouse) log("touch: press on a tab, strip bottom " + Math.round(doc.getElementById("TabsToolbar").getBoundingClientRect().bottom));
-      // The mouse keeps Firefox's own drag (reordering, dropping on another
-      // window) whenever Firefox sees the tab; when it doesn't, the pull below
-      // takes over, the same as a finger's.
-      hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false, mouse, ours: !mouse, native: false,
+      // Every pull is ours, the mouse's too: Firefox's own tab drag is a drag
+      // of the whole desktop's, which draws its own picture under the pointer,
+      // holds the row still, makes a window of its own when it ends outside,
+      // and keeps the pointer from whoever would carry the tab's window.
+      const face = (tab.querySelector(".tab-background") || tab).getBoundingClientRect();
+      hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false, mouse, shift: 0,
+               gx: e.clientX - tab.getBoundingClientRect().left, fx: e.clientX - face.left,
                bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom,
-               tabBottom: (tab.querySelector(".tab-background") || tab).getBoundingClientRect().bottom,
+               tabBottom: face.bottom,
                timer: mouse ? 0 : setTimeout(() => {
                  if (!hold || hold.moved) return;
                  openHoldMenu(hold.tab, hold.x, hold.y, "pointer");
@@ -367,40 +370,108 @@
     }, true);
     window.addEventListener("pointermove", e => {
       if (!hold || e.pointerId !== hold.id) return;
+      // A move with no button down is a release this window never saw.
+      if (hold.mouse && !(e.buttons & 1)) { end(e); return; }
       const dx = e.screenX - hold.x, dy = e.screenY - hold.y;
-      if (hold.mouse && !hold.ours) {
-        // Firefox's own drag has it, or hasn't started: past a finger's width
-        // with no drag of Firefox's, the pull is ours.
-        if (hold.native || Math.hypot(dx, dy) < 16) return;
-        hold.ours = true; log("mouse: no drag from Firefox, the tab follows the mouse");
+      if (!hold.moved && Math.hypot(dx, dy) > (hold.mouse ? 6 : 10)) {
+        hold.moved = true; clearTimeout(hold.timer);
+        log((hold.mouse ? "mouse" : "touch") + ": tab follows");
       }
-      if (Math.hypot(dx, dy) > 10) { hold.moved = true; clearTimeout(hold.timer); }
-      // The mouse's tab leaves the row as a piece once the pointer is below
-      // the tab's own bottom edge, and is a tab again back up in the row.
-      if (hold.mouse && hold.moved) {
-        if (!piece && e.clientY > hold.tabBottom) { letGo(hold.tab); liftTab(hold.tab, e.clientX, e.clientY); }
-        else if (piece && !piece.pulled && e.clientY < piece.backAbove) dropPiece(true, "back in the row");
+      if (!hold.moved) return;
+      if (hold.mouse) {
+        // Out of the window by any side, it comes out at once.
+        const away = e.clientX < -24 || e.clientY < -24 || e.clientX > window.innerWidth + 24 || e.clientY > window.innerHeight + 24;
+        // The mouse's tab leaves the row as a piece once the pointer is below
+        // the tab's own bottom edge, and is a tab again back up in the row.
+        if (!piece && (away || e.clientY > hold.tabBottom)) {
+          settle(hold.tab, false);
+          liftTab(hold.tab, Math.max(0, Math.min(e.clientX, window.innerWidth - 1)), Math.max(0, Math.min(e.clientY, window.innerHeight - 1)), hold.fx);
+        } else if (piece && !piece.pulled && !away && e.clientY < piece.backAbove) dropPiece(true, "back in the row");
+        // Past the row by 24 px, where it has ridden as a piece, it is out.
+        if (away || (e.clientY > hold.bottom + 24 && dy > 24)) {
+          const tab = hold.tab, at = { x: e.clientX, y: e.clientY };
+          hold = null;
+          log("mouse: tab pulled " + (away ? "out of the window" : "past the row") + ", it comes out");
+          pullOut(tab, "mouse", at);
+          return;
+        }
+        // In the row it rides along it under the pointer, and takes a
+        // neighbour's place as its middle passes the neighbour's.
+        if (!piece) ride(e.clientX);
+        return;
       }
-      // The tab stays its full size under the finger until it leaves the strip.
-      if (hold.moved && !piece) {
-        if (!hold.tab.hasAttribute("ob-held")) log((hold.mouse ? "mouse" : "touch") + ": tab follows");
-        hold.tab.setAttribute("ob-held", "true");
-        hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
-      }
-      // Pulled down past the strip's bottom edge: by a finger's width for a
-      // finger, by 24 px for the mouse, whose tab rides there as a piece.
-      if (e.clientY > hold.bottom + (hold.mouse ? 24 : 8) && dy > 24) {
-        const tab = hold.tab, how = hold.mouse ? "mouse" : "pointer", at = { x: e.clientX, y: e.clientY };
-        hold = null;
-        if (how === "mouse" && !piece) liftTab(tab, at.x, at.y);
-        letGo(tab);
-        pullOut(tab, how, how === "mouse" ? at : undefined);
+      // A finger's tab stays its full size under the finger until it leaves the strip.
+      hold.tab.setAttribute("ob-held", "true");
+      hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
+      // Pulled down past the strip's bottom edge by a finger's width.
+      if (e.clientY > hold.bottom + 8 && dy > 24) {
+        const tab = hold.tab; hold = null; letGo(tab);
+        pullOut(tab, "pointer");
       }
     }, true);
     const letGo = tab => { tab.removeAttribute("ob-held"); tab.style.transform = ""; };
+    // ---- The mouse's tab in the row. Its place in the row is its slot; it
+    // is drawn `shift` along from there, under the pointer.
+    const slotOf = (el, shift) => { const r = el.getBoundingClientRect(); return { left: r.left - (shift || 0), width: r.width }; };
+    // Where a tab's slot is, while the tab is still sliding into it.
+    const sliding = new WeakMap();
+    const middle = t => { const k = sliding.get(t); if (k && Date.now() < k.until) return k.mid; const r = t.getBoundingClientRect(); return r.left + r.width / 2; };
+    function ride(x) {
+      const tab = hold.tab;
+      tab.setAttribute("ob-held", "true");
+      let slot = slotOf(tab, hold.shift);
+      const mid = x - hold.gx + slot.width / 2;
+      const row = gBrowser.visibleTabs.filter(t => t.isConnected && !t.closing && !t.hidden && !!t.pinned === !!tab.pinned
+        && (t === tab || t.getBoundingClientRect().width > 1));
+      const i = row.indexOf(tab), before = row[i - 1], after = row[i + 1];
+      const own = slot.left + slot.width / 2;
+      let to = null;
+      if (after && after.group === tab.group && mid > middle(after)) to = ["After", after];
+      else if (before && before.group === tab.group && mid < middle(before)) to = ["Before", before];
+      // At its group's end it steps out of the group; a tab outside a group
+      // steps in past the group's nearest tab.
+      else if (tab.group && (!after || after.group !== tab.group) && mid > own + slot.width * 0.6) to = ["After", tab.group];
+      else if (tab.group && (!before || before.group !== tab.group) && mid < own - slot.width * 0.6) to = ["Before", tab.group];
+      else if (!tab.group && after?.group && mid > middle(after)) to = ["After", after];
+      else if (!tab.group && before?.group && mid < middle(before)) to = ["Before", before];
+      if (to && Date.now() - (hold.swapped || 0) > 60) {
+        const others = row.filter(t => t !== tab).map(t => [t, t.getBoundingClientRect().left]);
+        tab.style.transform = "";
+        try {
+          const move = gBrowser["moveTab" + to[0]];
+          if (move) move.call(gBrowser, tab, to[1]);
+          else if (to[1].localName === "tab") gBrowser.moveTabTo(tab, to[1]._tPos);
+        } catch (err) { log("mouse: tab not moved: " + err); }
+        hold.swapped = Date.now();
+        hold.shift = 0;
+        slot = slotOf(tab, 0);
+        // The tabs it passed slide to their new places.
+        for (const [t, was] of others) {
+          if (!t.isConnected) continue;
+          const r = t.getBoundingClientRect(), d = was - r.left;
+          if (Math.abs(d) < 1) continue;
+          sliding.set(t, { mid: r.left + r.width / 2, until: Date.now() + 150 });
+          try { t.animate([{ transform: "translateX(" + d + "px)" }, { transform: "none" }], { duration: 140, easing: "ease-out" }); } catch (err) {}
+        }
+        log("mouse: tab moved " + to[0].toLowerCase() + " " + (to[1].localName === "tab" ? "a tab" : "its group"));
+      }
+      hold.shift = x - hold.gx - slot.left;
+      tab.style.transform = "translateX(" + hold.shift.toFixed(1) + "px)";
+    }
+    // Let go in the row, it slides into its slot.
+    function settle(tab, slide) {
+      const shift = hold?.tab === tab ? hold.shift : 0;
+      if (hold?.tab === tab) hold.shift = 0;
+      letGo(tab);
+      if (slide && Math.abs(shift) > 1)
+        try { tab.animate([{ transform: "translateX(" + shift.toFixed(1) + "px)" }, { transform: "none" }], { duration: 140, easing: "ease-out" }); } catch (err) {}
+    }
     const end = e => {
       if (!hold || e.pointerId !== hold.id) return;
-      clearTimeout(hold.timer); letGo(hold.tab); hold = null;
+      clearTimeout(hold.timer);
+      const h = hold;
+      if (h.mouse) settle(h.tab, !piece); else letGo(h.tab);
+      hold = null;
       if (piece && !piece.pulled) dropPiece(true, "let go before it was out");
     };
     window.addEventListener("pointerup", end, true);
@@ -433,10 +504,9 @@
     };
     for (const ev of ["touchmove", "touchend", "touchcancel"]) strip.addEventListener(ev, cancel, { passive: true });
 
-    // A finger's pull is ours (above), so Firefox's own tab drag never starts
-    // from touch: a native drag begun by a finger, whose tab then leaves for a
-    // new window that Cards carries, never gets its drop, and an unfinished
-    // drag stops every later tab drag, mouse or touch.
+    // Every pull of a tab is ours (above), so Firefox's own tab drag never
+    // starts: a drag whose tab leaves for a new window that Cards carries
+    // never gets its drop, and an unfinished drag stops every later one.
     strip.addEventListener("dragstart", e => {
       const src = e.mozInputSource;
       const node = e.originalTarget || e.target;
@@ -445,17 +515,10 @@
       log("drag start: " + (src === 5 ? "touch" : src === 1 ? "mouse" : "source " + src) +
           (tab ? "" : " (not a tab: " + (el?.localName || node?.nodeName) + "." + (el?.className || "") + ")") +
           " at " + Math.round(e.screenX) + "," + Math.round(e.screenY));
-      // A finger on a tab is ours, whatever source Firefox reports for it.
-      // (Only while a finger is actually down: a stale touch record must
-      // never stop a mouse drag.)
-      if (tab && (src === 5 || (fingerDown && Date.now() - fingerDown < 5000))) {
-        e.preventDefault(); e.stopPropagation(); log("drag start: touch left to our pull");
-      } else if (hold?.mouse) {
-        if (tab) { hold.native = true; return; }
-        // Pressed on a tab, but Firefox's drag lost it (it starts from the
-        // strip's slot, so Firefox can't move or pull the tab): ours instead.
-        e.preventDefault(); e.stopPropagation();
-        hold.ours = true; log("drag start: mouse taken over, Firefox saw no tab");
+      // A tab is never Firefox's to drag, by finger or by mouse: the pull
+      // above has it.
+      if (tab || hold) {
+        e.preventDefault(); e.stopPropagation(); log("drag start: left to our pull");
       }
     }, true);
     window.addEventListener("drop", e => {
@@ -524,73 +587,6 @@
       }
       log("carry: no gdbus, so Cards can't be asked to carry the window");
     }
-    // Firefox's own tab drag (reordering, dropping on another window) keeps
-    // running until the tab is pulled down past the row: then the drag ends
-    // there and the tab comes out as a window Cards carries, the same as the
-    // pull Firefox doesn't see.
-    let dragTab = null, ourPull = 0;
-    strip.addEventListener("dragstart", e => {
-      const t = (e.originalTarget?.nodeType === 1 ? e.originalTarget : e.originalTarget?.parentElement)?.closest?.(".tabbrowser-tab");
-      dragTab = e.defaultPrevented ? null : t || null;
-    });
-    let noPicture = null;
-    window.addEventListener("dragstart", e => {
-      if (!dragTab || e.defaultPrevented || !e.dataTransfer) return;
-      try {
-        if (!noPicture) {
-          // A clear picture of a real size: one too small (or none) gets the
-          // desktop's grey stand-in instead.
-          noPicture = doc.createElementNS(HTML, "canvas");
-          noPicture.width = noPicture.height = 24;
-          const g = noPicture.getContext("2d");
-          g.fillStyle = "rgba(0,0,0,0.004)"; g.fillRect(0, 0, 24, 24);
-        }
-        const dt = e.dataTransfer;
-        dt.setDragImage(noPicture, 12, 12);
-        // Firefox swaps in a page thumbnail once it has one: not here.
-        dt.updateDragImage = () => {};
-      } catch (err) { log("drag: no picture: " + err); }
-    });
-    window.addEventListener("dragover", e => {
-      if (!dragTab || !dragTab.isConnected) return;
-      const bottom = doc.getElementById("TabsToolbar").getBoundingClientRect().bottom;
-      // Below its own bottom edge the tab lifts out of the row as a piece
-      // under the pointer; back up in the row it is a tab again.
-      if (!piece && e.clientY > dragTab.getBoundingClientRect().bottom) {
-        liftTab(dragTab, e.clientX, e.clientY);
-        // Firefox holds the other tabs where they stood while its drag runs;
-        // with the tab out of the row they close up behind it.
-        try {
-          const c = gBrowser.tabContainer, d = c.tabDragAndDrop;
-          if (d?.finishAnimateTabMove) d.finishAnimateTabMove(); else (c.finishAnimateTabMove || c._finishAnimateTabMove)?.call(c);
-        } catch (err) {}
-      }
-      else if (piece && !piece.pulled && e.clientY < piece.backAbove) { dropPiece(true, "back in the row"); return; }
-      if (e.clientY > bottom + 24) {
-        const tab = dragTab; dragTab = null; ourPull = Date.now();
-        log("mouse: tab dragged past the row, it comes out");
-        pullOut(tab, "mouse", { x: e.clientX, y: e.clientY });
-      }
-    }, true);
-    // Firefox would make its own window from the same tab at the drag's end.
-    // A tab whose drag leaves the window by any way at all, past the row
-    // or straight out in one jump, comes out as a window Cards carries, the
-    // same as one pulled down past the row.
-    window.addEventListener("dragleave", e => {
-      if (!dragTab || !dragTab.isConnected || e.relatedTarget) return;
-      const inside = e.clientX >= 0 && e.clientY >= 0 && e.clientX < window.innerWidth && e.clientY < window.innerHeight
-        && (e.clientX || e.clientY);
-      if (inside) return;
-      const tab = dragTab; dragTab = null; ourPull = Date.now();
-      log("mouse: tab dragged out of the window, it comes out");
-      if (!piece) liftTab(tab, Math.max(0, Math.min(e.clientX, window.innerWidth - 1)), Math.max(0, Math.min(e.clientY, window.innerHeight - 1)));
-      pullOut(tab, "mouse");
-    }, true);
-    strip.addEventListener("dragend", e => {
-      dragTab = null;
-      if (piece && !piece.pulled) dropPiece(true, "drag ended in the row");
-      if (Date.now() - ourPull < 10000) { ourPull = 0; e.stopPropagation(); log("drag end: ours, Firefox's own left out"); }
-    }, true);
     // ---- The piece: a tab pulled down by the mouse leaves the row as a small
     // piece of its own, drawn in this window under the pointer, and the row
     // closes behind it. The piece stays until the new window has drawn, which
@@ -598,7 +594,7 @@
     // go before it is out, it is a tab again.
     let piece = null;
     const HTML = "http://www.w3.org/1999/xhtml";
-    function liftTab(tab, x, y) {
+    function liftTab(tab, x, y, grab) {
       if (piece || !tab?.isConnected || gBrowser.visibleTabs.length <= 1) return;
       // Pictured where it stands in the row: riding below it, the strip
       // clips it, and the page under it (drawn by another process) is no picture.
@@ -639,7 +635,8 @@
         const t = doc.createElementNS(HTML, "span"); t.textContent = tab.label || ""; el.appendChild(t);
       }
       doc.documentElement.appendChild(el);
-      const ox = Math.min(Math.max(0, x - r.left), r.width), oy = Math.min(Math.max(0, y - r.top), r.height);
+      // Held where the tab was held, wherever along the row it had ridden.
+      const ox = Math.min(Math.max(0, grab ?? x - r.left), r.width), oy = Math.min(Math.max(0, y - r.top), r.height);
       piece = { el, tab, ox, oy, from: r.bottom, backAbove: r.top + r.height / 2, pulled: false, timer: 0 };
       tab.setAttribute("ob-lifted", "true");
       movePiece(x, y);
@@ -677,7 +674,7 @@
       }, 140);
       log("lift: the piece fades (" + why + ")");
     }
-    for (const ev of ["dragover", "mousemove", "pointermove"])
+    for (const ev of ["mousemove", "pointermove"])
       window.addEventListener(ev, e => { if (piece && !piece.fading) movePiece(e.clientX, e.clientY); }, true);
     // The button let go before the card stood: the window lands by itself.
     window.addEventListener("mouseup", () => {

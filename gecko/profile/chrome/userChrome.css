@@ -476,7 +476,6 @@
 #TabsToolbar tab-group[collapsed] { gap: 0 !important; }
 #TabsToolbar tab-group[collapsed] .tabbrowser-tab { display: none !important; }
 
-/* A tab under a finger rides with it at full size, above its neighbours. */
 /* A tab pulled down out of the row: the row closes where it was, and the piece
    under the pointer is the tab from then on (output.uc.js, liftTab). */
 #TabsToolbar#TabsToolbar .tabbrowser-tab[ob-lifted] {
@@ -484,11 +483,6 @@
   min-width: 0.1px !important; max-width: 0.1px !important;
   padding-inline: 0 !important; margin-inline: 0 !important;
   transition: min-width 120ms ease-out, max-width 120ms ease-out !important;
-}
-/* Firefox holds the other tabs aside while its drag runs; once the tab has
-   lifted out of the row they close up behind it. */
-#tabbrowser-tabs:has(.tabbrowser-tab[ob-lifted]) :is(.tabbrowser-tab, tab-group, .tab-group-label-container):not([ob-lifted]) {
-  transform: none !important;
 }
 #ob-piece {
   position: fixed; left: 0; top: 0; z-index: 2147483647; pointer-events: none;
@@ -503,6 +497,7 @@
 #ob-piece[ob-drawn] > img { width: 16px; height: 16px; flex: none; }
 #ob-piece[ob-drawn] > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { #ob-piece, #TabsToolbar#TabsToolbar .tabbrowser-tab[ob-lifted] { transition: none !important; } }
+/* A tab under a finger or the mouse rides with it at full size, above its neighbours. */
 #TabsToolbar .tabbrowser-tab[ob-held] { z-index: 3 !important; transition: none !important; position: relative; }
 
 /* ---- A loading tab keeps still. Firefox swaps the 12 px site icon for a
