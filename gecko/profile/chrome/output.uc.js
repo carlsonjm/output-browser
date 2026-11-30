@@ -538,12 +538,17 @@
       if (!dragTab || e.defaultPrevented || !e.dataTransfer) return;
       try {
         if (!noPicture) {
+          // A clear picture of a real size: one too small (or none) gets the
+          // desktop's grey stand-in instead.
           noPicture = doc.createElementNS(HTML, "canvas");
-          noPicture.width = noPicture.height = 1;
-          noPicture.style.cssText = "position:fixed;left:-10px;top:-10px;width:1px;height:1px;";
-          doc.documentElement.appendChild(noPicture);
+          noPicture.width = noPicture.height = 24;
+          const g = noPicture.getContext("2d");
+          g.fillStyle = "rgba(0,0,0,0.004)"; g.fillRect(0, 0, 24, 24);
         }
-        e.dataTransfer.setDragImage(noPicture, 0, 0);
+        const dt = e.dataTransfer;
+        dt.setDragImage(noPicture, 12, 12);
+        // Firefox swaps in a page thumbnail once it has one: not here.
+        dt.updateDragImage = () => {};
       } catch (err) { log("drag: no picture: " + err); }
     });
     window.addEventListener("dragover", e => {
@@ -555,7 +560,10 @@
         liftTab(dragTab, e.clientX, e.clientY);
         // Firefox holds the other tabs where they stood while its drag runs;
         // with the tab out of the row they close up behind it.
-        try { const c = gBrowser.tabContainer; (c.finishAnimateTabMove || c._finishAnimateTabMove)?.call(c); } catch (err) {}
+        try {
+          const c = gBrowser.tabContainer, d = c.tabDragAndDrop;
+          if (d?.finishAnimateTabMove) d.finishAnimateTabMove(); else (c.finishAnimateTabMove || c._finishAnimateTabMove)?.call(c);
+        } catch (err) {}
       }
       else if (piece && !piece.pulled && e.clientY < piece.backAbove) { dropPiece(true, "back in the row"); return; }
       if (e.clientY > bottom + 24) {
@@ -565,6 +573,19 @@
       }
     }, true);
     // Firefox would make its own window from the same tab at the drag's end.
+    // A tab whose drag leaves the window by any way at all, past the row
+    // or straight out in one jump, comes out as a window Cards carries, the
+    // same as one pulled down past the row.
+    window.addEventListener("dragleave", e => {
+      if (!dragTab || !dragTab.isConnected || e.relatedTarget) return;
+      const inside = e.clientX >= 0 && e.clientY >= 0 && e.clientX < window.innerWidth && e.clientY < window.innerHeight
+        && (e.clientX || e.clientY);
+      if (inside) return;
+      const tab = dragTab; dragTab = null; ourPull = Date.now();
+      log("mouse: tab dragged out of the window, it comes out");
+      if (!piece) liftTab(tab, Math.max(0, Math.min(e.clientX, window.innerWidth - 1)), Math.max(0, Math.min(e.clientY, window.innerHeight - 1)));
+      pullOut(tab, "mouse");
+    }, true);
     strip.addEventListener("dragend", e => {
       dragTab = null;
       if (piece && !piece.pulled) dropPiece(true, "drag ended in the row");
@@ -654,7 +675,7 @@
         // A tab still here after all never left: it is a tab again.
         setTimeout(() => { if (p.tab.isConnected && p.tab.ownerGlobal === window) p.tab.removeAttribute("ob-lifted"); }, 2500);
       }, 140);
-      log("lift: the card has it (" + why + ")");
+      log("lift: the piece fades (" + why + ")");
     }
     for (const ev of ["dragover", "mousemove", "pointermove"])
       window.addEventListener(ev, e => { if (piece && !piece.fading) movePiece(e.clientX, e.clientY); }, true);

@@ -485,6 +485,11 @@
   padding-inline: 0 !important; margin-inline: 0 !important;
   transition: min-width 120ms ease-out, max-width 120ms ease-out !important;
 }
+/* Firefox holds the other tabs aside while its drag runs; once the tab has
+   lifted out of the row they close up behind it. */
+#tabbrowser-tabs:has(.tabbrowser-tab[ob-lifted]) :is(.tabbrowser-tab, tab-group, .tab-group-label-container):not([ob-lifted]) {
+  transform: none !important;
+}
 #ob-piece {
   position: fixed; left: 0; top: 0; z-index: 2147483647; pointer-events: none;
   border-radius: 8px; overflow: clip; transform-origin: 0 0;
