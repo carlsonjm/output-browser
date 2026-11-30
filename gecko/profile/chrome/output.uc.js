@@ -367,9 +367,20 @@
                  openHoldMenu(hold.tab, hold.x, hold.y, "pointer");
                  hold = null;
                }, 500) };
+      if (mouse) { try { strip.previewPanel?.deactivate?.(); } catch (err) {} }
     }, true);
+    // Nothing pops up over a tab in hand: Firefox's tab preview and tooltip
+    // open under the pointer as it rests, are windows of their own to the
+    // desktop, and moves over them are measured from them, not this window.
+    window.addEventListener("popupshowing", e => {
+      if (!hold?.mouse && !piece) return;
+      const n = e.target?.localName;
+      if (n === "panel" || n === "tooltip") { e.preventDefault(); log("mouse: no " + (e.target.id || n) + " while a tab is in hand"); }
+    }, true);
+    window.addEventListener("TabHoverStart", e => { if (hold?.mouse || piece) e.stopImmediatePropagation(); }, true);
     window.addEventListener("pointermove", e => {
       if (!hold || e.pointerId !== hold.id) return;
+      if (hold.mouse && e.target?.closest?.("panel, tooltip, menupopup")) return;
       // A move with no button down is a release this window never saw.
       if (hold.mouse && !(e.buttons & 1)) { end(e); return; }
       const dx = e.screenX - hold.x, dy = e.screenY - hold.y;
@@ -386,8 +397,11 @@
         // The mouse's tab leaves the row as a piece once the pointer is below
         // the tab's own bottom edge, and is a tab again back up in the row.
         if (!piece && (away || e.clientY > hold.tabBottom)) {
+          log("mouse: below the tab at " + Math.round(e.clientX) + "," + Math.round(e.clientY) + " (tab bottom " + Math.round(hold.tabBottom) +
+              ", pressed " + Math.round(dy) + " px up, over " + (e.target?.localName || "?") + (e.target?.id ? "#" + e.target.id : "") + ")");
           settle(hold.tab, false);
           liftTab(hold.tab, Math.max(0, Math.min(e.clientX, window.innerWidth - 1)), Math.max(0, Math.min(e.clientY, window.innerHeight - 1)), hold.fx);
+          showPiece(e);
         } else if (piece && !piece.pulled && !away && e.clientY < piece.backAbove) dropPiece(true, "back in the row");
         // Past the row by 24 px, where it has ridden as a piece, it is out.
         if (away || (e.clientY > hold.bottom + 24 && dy > 24)) {
@@ -679,8 +693,19 @@
       }, 140);
       log("lift: the piece fades (" + why + ")");
     }
+    // Outside this window the piece cannot be drawn where the pointer is, and
+    // the desktop draws the card's bar there: the piece is not left behind
+    // at the window's edge.
+    function showPiece(e) {
+      if (!piece) return;
+      const inside = e.clientX >= 0 && e.clientY >= 0 && e.clientX < window.innerWidth && e.clientY < window.innerHeight;
+      piece.el.style.visibility = inside ? "" : "hidden";
+    }
     for (const ev of ["mousemove", "pointermove"])
-      window.addEventListener(ev, e => { if (piece && !piece.fading) movePiece(e.clientX, e.clientY); }, true);
+      window.addEventListener(ev, e => {
+        if (!piece || piece.fading || e.target?.closest?.("panel, tooltip, menupopup")) return;
+        movePiece(e.clientX, e.clientY); showPiece(e);
+      }, true);
     // The button let go before the card stood: the window lands by itself.
     window.addEventListener("mouseup", () => {
       if (!piece) return;
