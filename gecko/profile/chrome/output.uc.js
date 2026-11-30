@@ -379,8 +379,10 @@
       }
       if (!hold.moved) return;
       if (hold.mouse) {
-        // Out of the window by any side, it comes out at once.
-        const away = e.clientX < -24 || e.clientY < -24 || e.clientX > window.innerWidth + 24 || e.clientY > window.innerHeight + 24;
+        // Out of the window by a side or the bottom, it comes out at once.
+        // The row is at the window's top, where a sideways drag drifts over
+        // the edge, so upward it comes out only well clear of the window.
+        const away = e.clientX < -24 || e.clientY < -64 || e.clientX > window.innerWidth + 24 || e.clientY > window.innerHeight + 24;
         // The mouse's tab leaves the row as a piece once the pointer is below
         // the tab's own bottom edge, and is a tab again back up in the row.
         if (!piece && (away || e.clientY > hold.tabBottom)) {
@@ -426,14 +428,17 @@
       const i = row.indexOf(tab), before = row[i - 1], after = row[i + 1];
       const own = slot.left + slot.width / 2;
       let to = null;
-      if (after && after.group === tab.group && mid > middle(after)) to = ["After", after];
-      else if (before && before.group === tab.group && mid < middle(before)) to = ["Before", before];
+      // It takes a neighbour's place a little before their middles meet, so
+      // carried back to where it started it is back in its own place.
+      const near = slot.width * 0.15;
+      if (after && after.group === tab.group && mid > middle(after) - near) to = ["After", after];
+      else if (before && before.group === tab.group && mid < middle(before) + near) to = ["Before", before];
       // At its group's end it steps out of the group; a tab outside a group
       // steps in past the group's nearest tab.
       else if (tab.group && (!after || after.group !== tab.group) && mid > own + slot.width * 0.6) to = ["After", tab.group];
       else if (tab.group && (!before || before.group !== tab.group) && mid < own - slot.width * 0.6) to = ["Before", tab.group];
-      else if (!tab.group && after?.group && mid > middle(after)) to = ["After", after];
-      else if (!tab.group && before?.group && mid < middle(before)) to = ["Before", before];
+      else if (!tab.group && after?.group && mid > middle(after) - near) to = ["After", after];
+      else if (!tab.group && before?.group && mid < middle(before) + near) to = ["Before", before];
       if (to && Date.now() - (hold.swapped || 0) > 60) {
         const others = row.filter(t => t !== tab).map(t => [t, t.getBoundingClientRect().left]);
         tab.style.transform = "";
