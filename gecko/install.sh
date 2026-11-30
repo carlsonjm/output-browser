@@ -53,6 +53,11 @@ cat > "$DEST/run.sh" <<RUN
 # The name the desktop knows the browser by: its media player, its windows and
 # its Card name output-browser-gecko, not Firefox.
 export MOZ_APP_REMOTINGNAME=output-browser-gecko
+# The desktop's session restore must never start the program on its own: it
+# would come up without this script, on Firefox's default profile under the
+# name firefox. Without a session manager to register with, it isn't saved
+# into the desktop session; the browser brings back its own tabs when opened.
+unset SESSION_MANAGER
 # The dock matches a window to its launcher by the systemd scope it runs in,
 # then by its program's file name. Both say output-browser-gecko, never
 # firefox: its own app scope, and the program under its own name.
