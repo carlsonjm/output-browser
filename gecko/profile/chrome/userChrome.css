@@ -476,7 +476,28 @@
 #TabsToolbar tab-group[collapsed] { gap: 0 !important; }
 #TabsToolbar tab-group[collapsed] .tabbrowser-tab { display: none !important; }
 
-/* A tab under a finger rides with it at full size, above its neighbours. */
+/* A tab pulled down out of the row: the row closes where it was, and the piece
+   under the pointer is the tab from then on (output.uc.js, liftTab). */
+#TabsToolbar#TabsToolbar .tabbrowser-tab[ob-lifted] {
+  visibility: hidden !important; overflow: clip !important;
+  min-width: 0.1px !important; max-width: 0.1px !important;
+  padding-inline: 0 !important; margin-inline: 0 !important;
+  transition: min-width 120ms ease-out, max-width 120ms ease-out !important;
+}
+#ob-piece {
+  position: fixed; left: 0; top: 0; z-index: 2147483647; pointer-events: none;
+  border-radius: 8px; overflow: clip; transform-origin: 0 0;
+  transition: scale 140ms ease-out, filter 140ms ease-out, outline-color 140ms ease-out, opacity 120ms ease-out;
+  outline: 1px solid transparent; outline-offset: 0;
+}
+#ob-piece[ob-up] { scale: 1.04; filter: brightness(1.25); outline-color: rgba(248, 248, 255, 0.25); }
+#ob-piece[ob-gone] { opacity: 0; }
+#ob-piece > canvas { display: block; width: 100%; height: 100%; }
+#ob-piece[ob-drawn] { display: flex; align-items: center; gap: 6px; padding-inline: 8px; box-sizing: border-box; white-space: nowrap; }
+#ob-piece[ob-drawn] > img { width: 16px; height: 16px; flex: none; }
+#ob-piece[ob-drawn] > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { #ob-piece, #TabsToolbar#TabsToolbar .tabbrowser-tab[ob-lifted] { transition: none !important; } }
+/* A tab under a finger or the mouse rides with it at full size, above its neighbours. */
 #TabsToolbar .tabbrowser-tab[ob-held] { z-index: 3 !important; transition: none !important; position: relative; }
 
 /* ---- A loading tab keeps still. Firefox swaps the 12 px site icon for a
