@@ -27,6 +27,10 @@
   const B = () => PU.bookmarks;
   const SPACES_PREF = "outputbrowser.spaces.folder";
   const COLOURS_PREF = "outputbrowser.spaces.colours";
+  // Bookmarks shown on the bar as their icon only. Their names stay in the
+  // bookmarks, so finding them by name still works.
+  const ICON_PREF = "outputbrowser.bar.iconOnly";
+  const iconOnly = () => { try { const v = JSON.parse(Services.prefs.getStringPref(ICON_PREF, "[]")); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const PALETTE = ["#6fa8c9", "#7fc8a9", "#9b86c9", "#d9a35b", "#c98a9b", "#8fb86f", "#c9b86f", "#6fc9c2"];
   const FOLDER = "text/x-moz-place-container";
   const SITE = "text/x-moz-place";
@@ -35,7 +39,7 @@
   // This window's own record. (Nothing is shared between windows: what a
   // window made goes away with it.) The file's version is the time it was
   // written, so writes from any window order themselves.
-  const shared = { answers: [], icons: new Map(), seen: new Set(), writing: null, again: false };
+  const shared = { answers: [], icons: new Map(), seen: new Set(), writing: null, again: false, undo: new Map() };
 
   function colours() {
     try { return JSON.parse(Services.prefs.getStringPref(COLOURS_PREF, "{}")) || {}; } catch (e) { return {}; }
@@ -86,7 +90,7 @@
     const unsorted = [];
     for (const root of [B().menuGuid, B().unfiledGuid, B().mobileGuid])
       for (const n of await tree(root)) if (n.g !== sg) { n.rp = root; unsorted.push(n); }
-    return { bar, spaces, unsorted, palette: PALETTE };
+    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly() };
   }
 
   async function icon(url) {
@@ -205,14 +209,62 @@
         return true;
       case "add": {
         const parentGuid = await parentFor(d.to);
+        let made;
         if (d.url) {
           const u = goodUrl(d.url);
           if (!u) return false;
-          await B().insert({ parentGuid, url: u, title: String(d.t || new URL(u).host.replace(/^www\./, "")).slice(0, 200) });
+          made = await B().insert({ parentGuid, url: u, title: String(d.t || new URL(u).host.replace(/^www\./, "")).slice(0, 200) });
         } else {
-          await B().insert({ parentGuid, type: B().TYPE_FOLDER, title: String(d.t || "New folder").slice(0, 200) });
+          made = await B().insert({ parentGuid, type: B().TYPE_FOLDER, title: String(d.t || "New folder").slice(0, 200) });
         }
         log("added an item");
+        return made.guid;
+      }
+      case "remove": {
+        // Kept for Undo while this window is open: the whole item, and where it was.
+        const item = await B().fetch(d.g);
+        if (!item) return false;
+        const tree = await PU.promiseBookmarksTree(d.g);
+        const id = "u" + Date.now().toString(36);
+        shared.undo.set(id, { parentGuid: item.parentGuid, index: item.index, tree });
+        await B().remove(d.g);
+        log("deleted " + (item.type === B().TYPE_FOLDER ? "a folder" : "a bookmark"));
+        return id;
+      }
+      case "restore": {
+        const u = shared.undo.get(d.u);
+        if (!u) return false;
+        shared.undo.delete(d.u);
+        const strip = n => n.type === FOLDER
+          ? { type: B().TYPE_FOLDER, title: n.title || "", children: (n.children || []).map(strip).filter(Boolean) }
+          : n.type === SITE ? { url: n.uri, title: n.title || "" } : null;
+        const [made] = await B().insertTree({ guid: u.parentGuid, children: [strip(u.tree)] });
+        if (made) await B().update({ guid: made.guid, parentGuid: u.parentGuid, index: u.index });
+        log("put back what was deleted");
+        return made ? made.guid : true;
+      }
+      case "setUrl": {
+        const u = goodUrl(d.url);
+        if (!u) return false;
+        await B().update({ guid: d.g, url: u });
+        return true;
+      }
+      case "iconOnly": {
+        const list = iconOnly().filter(g => g !== d.g);
+        if (d.on) list.push(d.g);
+        Services.prefs.setStringPref(ICON_PREF, JSON.stringify(list));
+        return true;
+      }
+      case "copy": {
+        const u = goodUrl(d.url);
+        if (!u) return false;
+        Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(u);
+        return true;
+      }
+      case "openPrivate": {
+        const u = goodUrl(d.url);
+        if (!u) return false;
+        openTrustedLinkIn(u, "window", { private: true });
         return true;
       }
       case "open": {

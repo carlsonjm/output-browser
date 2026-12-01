@@ -96,12 +96,27 @@ button,input{font-family:inherit}
 .it.before::before,.chip.before::before{content:"";position:absolute;background:var(--ghost);border-radius:1px}
 .it.before::before{left:8px;right:8px;top:-1px;height:2px}
 .chip.before::before{top:4px;bottom:4px;left:-4px;width:2px}
+.chip.after::before{content:"";position:absolute;top:4px;bottom:4px;right:-4px;width:2px;background:var(--ghost);border-radius:1px}
+.moved{animation:moved 900ms ease-out}
+@keyframes moved{from{background:#3a3a3a}}
 .it.after::before{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--ghost);border-radius:1px}
 .addrow{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;font-size:12.5px;color:var(--hint);border-radius:10px;cursor:pointer}
 .addrow:hover{background:var(--hover);color:var(--sec)}
 .addrow input{flex:1;min-width:0;height:26px;border-radius:8px;border:0;outline:1.5px solid #4a4a52;background:var(--pop);color:var(--ghost);font-size:12.5px;padding:0 8px}
 .note{font-size:12px;color:var(--hint);padding:2px 8px 6px}
 .none{font-size:12.5px;color:var(--hint);padding:6px 8px 8px}
+.chip.icon{padding:0;width:28px;justify-content:center;gap:0}
+.chip.icon .fi{background:none}
+.chip.editing{background:#262626;outline:1.5px solid #5a5a62;outline-offset:-1.5px;padding-right:6px}
+input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;color:var(--ghost);font:inherit;padding:0 2px}
+.it input.inl{background:var(--pop);border-radius:7px;outline:1.5px solid #4a4a52;padding:0 8px;height:24px}
+.pop.ctx{width:240px}
+.pop .cmd small{margin-left:auto;padding-left:12px;color:var(--hint);font-size:11.5px}
+.pop .cmd.del{color:#e8a0a0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;pointer-events:none;transition:opacity 180ms,transform 180ms;background:var(--pop);border:1px solid var(--popedge);border-radius:20px;height:40px;display:flex;align-items:center;gap:12px;padding:0 8px 0 18px;font-size:13px;color:var(--ghost);font-family:var(--ui)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{height:28px;border-radius:14px;border:0;background:#383838;color:var(--ghost);font-size:12.5px;padding:0 12px;cursor:pointer}
+#toast:not(:has(button)){padding-right:18px}
 .msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
 </style>
 </head>
@@ -148,7 +163,7 @@ const np=$("np");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const UNSORTED={g:"unsorted",t:"Not sorted yet",c:"#9a9a9a"};
 let data=null, nodes=new Map(), parentOf=new Map();
-let openSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null;
+let openSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null, editing=null;
 const icons=new Map();
 try{barOpen=localStorage.getItem("ob-bar-open")==="1"}catch(e){}
 
@@ -185,12 +200,15 @@ function sub(n){
 }
 const q=()=>find.toLowerCase();
 const matches=n=>!find||name(n).toLowerCase().includes(q())||(n.u||"").toLowerCase().includes(q())||(isF(n)&&n.k.some(matches));
+const addRow=()=>`<div class="addrow"><input id="addin" placeholder="An address, or a name for a new folder" spellcheck="false" autocomplete="off"></div>`;
 function item(n){
   if(!matches(n)) return "";
-  const folder=isF(n), can=folder&&n.k.length, open=can&&(openSet.has(n.g)||(find&&n.k.some(matches)));
-  const tag=folder?"div":"a", href=folder?"":` href="${esc(n.u)}"`;
-  let h=`<${tag} class="it${open?" open":""}" draggable="true" data-g="${esc(n.g)}"${href} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${can?CV:'<i class="gap"></i>'}${fi(n)}<span>${esc(name(n))}</span><small>${sub(n)}</small></${tag}>`;
-  if(open) h+=`<div class="kids">${n.k.map(item).join("")}</div>`;
+  const folder=isF(n), addHere=adding===n.g, can=folder&&(n.k.length||addHere), open=can&&(openSet.has(n.g)||addHere||(find&&n.k.some(matches)));
+  const edit=renaming===n.g||editing===n.g;
+  const tag=folder||edit?"div":"a", href=tag==="a"?` href="${esc(n.u)}"`:"";
+  const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" spellcheck="false">`:`<span>${esc(name(n))}</span><small>${sub(n)}</small>`;
+  let h=`<${tag} class="it${open?" open":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${href} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${can?CV:'<i class="gap"></i>'}${fi(n)}${label}</${tag}>`;
+  if(open) h+=`<div class="kids">${n.k.map(item).join("")}${addHere?addRow():""}</div>`;
   return h;
 }
 function render(){
@@ -201,24 +219,28 @@ function render(){
   np.innerHTML=`
   <div class="hd"><b>Bookmarks bar</b><small>${data.bar.length}</small><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>
   <div class="barw" id="barw"><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
-    const folder=isF(n);
-    return `<${folder?"div":"a"} class="chip${pop&&pop.kind==="folder"&&pop.g===n.g?" on":""}" draggable="true" data-g="${esc(n.g)}"${folder?"":` href="${esc(n.u)}"`} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}<span>${esc(name(n))}</span>${folder?DN:""}</${folder?"div":"a"}>`}).join(""):'<div class="empty">Drag a bookmark here to keep it on the bar</div>'}</div></div>
+    const folder=isF(n), edit=renaming===n.g||editing===n.g, iconOnly=!edit&&(data.iconOnly||[]).includes(n.g);
+    const tag=folder||edit?"div":"a";
+    const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name" size="${Math.max(6,name(n).length)}">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" size="28" spellcheck="false">`:iconOnly?"":`<span>${esc(name(n))}</span>${folder?DN:""}`;
+    return `<${tag} class="chip${iconOnly?" icon":""}${edit?" editing":""}${pop&&(pop.kind==="folder"||pop.kind==="ctx")&&pop.g===n.g?" on":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${tag==="a"?` href="${esc(n.u)}"`:""} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}${label}</${tag}>`}).join(""):'<div class="empty">Drag a bookmark here to keep it on the bar</div>'}</div></div>
   <div class="sect"><div class="hd"><b>Spaces</b><small>${data.spaces.length}</small></div></div>
   <div class="tools">${spaces.map(s=>`<button class="sp" data-jump="${esc(s.g)}" style="--c:${esc(s.c)}"><i></i>${esc(s.t)}</button>`).join("")}<button class="sp add" id="newspace">+ New space</button>
     <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a bookmark" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>
   <div class="coll">${spaces.map(s=>{
     const v=s.k.filter(matches), un=s.g==="unsorted";
     if(un&&!s.k.length&&!find) return "";
-    const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Space name">`:`<b>${esc(s.t)}</b><small>${s.k.length}</small>`;
+    const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Space name">`:`<b>${esc(s.t)}</b>`;
     const body=v.map(item).join("")||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag bookmarks here</div>');
-    const add=un?"":adding===s.g?`<div class="addrow"><input id="addin" placeholder="An address, or a name for a new folder" spellcheck="false" autocomplete="off"></div>`:`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
+    const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
     return `<div class="space" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things into a Space, or make a Space from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>`;
   if(pop) drawPop();
   fitBar();
   if(keepFind){const f=$("find");f.focus();f.setSelectionRange(pos,pos)}
   if(renaming){const r=$("rename");if(r&&document.activeElement!==r){r.focus();r.select()}}
+  if(editing){const r=$("editurl");if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(adding){const a=$("addin");if(a&&document.activeElement!==a)a.focus()}
+  if(moved){const m=np.querySelector(`[data-g="${CSS.escape(moved)}"]`);if(m){m.classList.add("moved");setTimeout(()=>m.classList.remove("moved"),900)}if(nodes.has(moved))moved=null}
 }
 // Show all appears only when the bar holds more than one row.
 function fitBar(){
@@ -236,17 +258,24 @@ let popScroll=0;
 function drawPop(){
   // Redrawn in place: it keeps where it was scrolled to.
   let el=$("pop"); if(el) popScroll=el.dataset.for===pop.kind+pop.g?el.scrollTop:0; if(el) el.remove();
-  const anchor=pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
-  if(!anchor){pop=null;return}
+  const anchor=pop.kind==="ctx"?null:pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
+  if(!anchor&&pop.kind!=="ctx"){pop=null;return}
   el=document.createElement("div"); el.className="pop"; el.id="pop";
   if(pop.kind==="folder"){
     const f=nodes.get(pop.g);
-    el.innerHTML=(f.k.length?f.k.map(item).join(""):'<div class="none">This folder is empty</div>')+
+    el.innerHTML=(f.k.length||adding===f.g?f.k.map(item).join("")+(adding===f.g?addRow():""):'<div class="none">This folder is empty</div>')+
       (countSites(f)?`<div class="sep"></div><div class="cmd" data-cmd="openAll">Open all in a tab group</div>`:"");
-  }else el.innerHTML=menuFor(pop.g);
+  }else if(pop.kind==="ctx"){el.classList.add("ctx");el.innerHTML=ctxFor(pop.g)}
+  else el.innerHTML=menuFor(pop.g);
   el.dataset.for=pop.kind+pop.g;
   np.appendChild(el);
   el.scrollTop=popScroll;
+  if(pop.kind==="ctx"){
+    const w=np.getBoundingClientRect();
+    const x=Math.min(pop.x,innerWidth-el.offsetWidth-8), y=pop.y+el.offsetHeight>innerHeight-8?pop.y-el.offsetHeight:pop.y;
+    el.style.left=(x-w.left)+"px"; el.style.top=(y-w.top)+"px";
+    return;
+  }
   const r=anchor.getBoundingClientRect(), w=np.getBoundingClientRect();
   const left=pop.kind==="folder"?r.left-w.left:r.right-w.left-el.offsetWidth;
   el.style.left=Math.max(0,Math.min(left,np.clientWidth-el.offsetWidth))+"px";
@@ -264,6 +293,63 @@ function menuFor(g){
   if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a Space</div>`;
   return h;
 }
+// Right-click on a bookmark or folder, anywhere on the page.
+function ctxFor(g){
+  const n=nodes.get(g); if(!n) return "";
+  const onBar=parentOf.get(g)?.p==="bar", io=(data.iconOnly||[]).includes(g);
+  const C=(c,t,x)=>`<div class="cmd${x||""}" data-ctx="${c}">${t}</div>`, S='<div class="sep"></div>';
+  if(isF(n)){
+    const sites=countSites(n);
+    return (sites?C("openAll","Open all in a tab group")+S:"")+
+      C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+
+      C("make","Make a Space from this folder")+S+
+      C("newFolder","New folder in here")+C("addSite","Add a site in here")+S+
+      `<div class="cmd del" data-ctx="delete">Delete folder${sites?`<small>${sites} site${sites===1?"":"s"}</small>`:""}</div>`;
+  }
+  return C("open","Open")+C("tab","Open in a new tab")+C("private","Open in a private window")+S+
+    C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+C("url","Edit address")+C("copy","Copy link")+S+
+    `<div class="cmd del" data-ctx="delete">Delete</div>`;
+}
+function doCtx(c,g){
+  const n=nodes.get(g); if(!n) return;
+  closePop();
+  switch(c){
+    case "openAll": ask("openAll",{g});break;
+    case "open": location.href=n.u;break;
+    case "tab": ask("open",{url:n.u,where:"tab",background:false});break;
+    case "private": ask("openPrivate",{url:n.u});break;
+    case "rename": renaming=g;editing=null;adding=null;reveal(g);render();break;
+    case "url": editing=g;renaming=null;adding=null;reveal(g);render();break;
+    case "icon": {const on=!(data.iconOnly||[]).includes(g);data.iconOnly=(data.iconOnly||[]).filter(x=>x!==g);if(on)data.iconOnly.push(g);render();ask("iconOnly",{g,on});break}
+    case "copy": ask("copy",{url:n.u}).then(()=>toast("Link copied"));break;
+    case "make": ask("makeSpace",{g}).then(()=>{show();jump(g)});break;
+    case "newFolder": ask("add",{to:g,t:"New folder"}).then(ng=>{openSet.add(g);renaming=ng;shown=0;show()});break;
+    case "addSite": adding=g;renaming=null;editing=null;reveal(g);openSet.add(g);if(parentOf.get(g)?.p==="bar"){pop={kind:"folder",g}}render();break;
+    case "delete": ask("remove",{g}).then(u=>{show();if(u)toast("Deleted "+name(n),()=>ask("restore",{u}).then(show))});break;
+  }
+}
+// Something being edited inside a closed bar folder: open its drop-down.
+function reveal(g){
+  for(let p=parentOf.get(g)?.p;p&&p!=="bar"&&nodes.has(p);p=parentOf.get(p)?.p){
+    openSet.add(p);
+    if(parentOf.get(p)?.p==="bar"){pop={kind:"folder",g:p};return}
+  }
+}
+let toastTimer=null;
+function toast(t,undo){
+  let el=$("toast"); if(!el){el=document.createElement("div");el.id="toast";document.body.appendChild(el)}
+  el.innerHTML=esc(t)+(undo?' <button id="undo">Undo</button>':"");
+  el.classList.add("on");
+  if(undo) $("undo").onclick=()=>{el.classList.remove("on");undo()};
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("on"),undo?6000:1800);
+}
+np.addEventListener("contextmenu",e=>{
+  const el=e.target.closest(".it,.chip"); if(!el||e.target.tagName==="INPUT") return;
+  e.preventDefault();
+  closePop(); pop={kind:"ctx",g:el.dataset.g,x:e.clientX,y:e.clientY};
+  if(el.classList.contains("chip")) el.classList.add("on");
+  drawPop();
+});
 function closePop(){if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on").forEach(x=>x.classList.remove("on"))}}
 
 // ---- clicks
@@ -273,6 +359,8 @@ function openUrl(u,e){
 }
 np.addEventListener("click",e=>{
   const t=e.target;
+  if(t.tagName==="INPUT") return;
+  const cx=t.closest("[data-ctx]"); if(cx&&pop&&pop.kind==="ctx"){e.preventDefault();doCtx(cx.dataset.ctx,pop.g);return}
   if(t.closest("#tg")){barOpen=!barOpen;try{localStorage.setItem("ob-bar-open",barOpen?"1":"0")}catch(x){}closePop();render();return}
   if(t.closest("#pop")){
     const c=t.closest("[data-cmd]"), col=t.closest("[data-colour]"), mk=t.closest("[data-make]");
@@ -314,8 +402,13 @@ function jump(g){
 np.addEventListener("input",e=>{if(e.target.id==="find"){find=e.target.value.trim();render()}});
 np.addEventListener("keydown",e=>{
   if(e.target.id==="rename"){
-    if(e.key==="Enter"){const g=renaming,t=e.target.value.trim();renaming=null;if(t){spaceById(g).t=t;ask("rename",{g,t})}render()}
+    if(e.key==="Enter"){commitRename(e.target.value);render()}
     if(e.key==="Escape"){renaming=null;render()}
+  }
+  if(e.target.id==="editurl"){
+    if(e.key==="Escape"){editing=null;render()}
+    if(e.key==="Enter"){const g=editing,u=toUrl(e.target.value.trim());editing=null;
+      if(u&&u!==nodes.get(g).u){nodes.get(g).u=u;ask("setUrl",{g,url:u}).then(show)} render()}
   }
   if(e.target.id==="addin"){
     if(e.key==="Escape"){adding=null;render();return}
@@ -326,8 +419,15 @@ np.addEventListener("keydown",e=>{
   }
   if(e.target.id==="find"&&e.key==="Escape"){find="";render()}
 });
+// A new name for a Space, a folder or a bookmark. An empty name leaves it as it was.
+function commitRename(v){
+  const g=renaming,t=v.trim(); renaming=null;
+  const n=spaceById(g)||nodes.get(g);
+  if(n&&t&&t!==n.t){n.t=t;ask("rename",{g,t})}
+}
 np.addEventListener("focusout",e=>{
-  if(e.target.id==="rename"&&renaming){const g=renaming,t=e.target.value.trim();renaming=null;if(t&&t!==spaceById(g).t){spaceById(g).t=t;ask("rename",{g,t})}setTimeout(render)}
+  if(e.target.id==="rename"&&renaming){commitRename(e.target.value);setTimeout(render)}
+  if(e.target.id==="editurl"&&editing){editing=null;setTimeout(render)}
   if(e.target.id==="addin"&&adding&&!e.target.value.trim()){adding=null;setTimeout(render)}
 });
 document.addEventListener("keydown",e=>{
@@ -341,7 +441,7 @@ function toUrl(t){
 }
 
 // ---- drag and drop: between Spaces, into folders, onto and along the bar
-let drag=null, mark=null;
+let drag=null, mark=null, moved=null;
 function clearMarks(){np.querySelectorAll(".drop,.into,.before,.after").forEach(x=>x.classList.remove("drop","into","before","after"));mark=null}
 np.addEventListener("dragstart",e=>{
   const el=e.target.closest&&e.target.closest(".it,.chip"); if(!el||renaming) return;
@@ -356,21 +456,38 @@ np.addEventListener("dragend",()=>{drag=null;np.querySelectorAll(".dragging").fo
 // The folder an item really sits in (Not sorted yet gathers several).
 function realParent(g){const p=parentOf.get(g)?.p;return p==="unsorted"?nodes.get(g).rp:p}
 const inside=(g,anc)=>{for(let p=g;p&&nodes.has(p);p=parentOf.get(p)?.p) if(p===anc) return true;return false};
-// Where the pointer would drop: {to, index, el, how}.
-function target(e){
-  const box=e.target.closest&&e.target.closest(".space,#bar"); if(!box) return null;
-  const to=box.dataset.to;
-  const row=e.target.closest(box.id==="bar"?".chip":".it");
-  if(row&&row.dataset.g!==drag.g){
-    const n=nodes.get(row.dataset.g), r=row.getBoundingClientRect();
-    if(box.id==="bar"){const after=e.clientX>r.left+r.width/2;return {to:"bar",index:n.i+(after?1:0),el:after?row.nextElementSibling:row,how:"before",box}}
-    const y=(e.clientY-r.top)/r.height;
-    if(isF(n)&&y>.25&&y<.75&&!inside(n.g,drag.g)) return {to:n.g,index:-1,el:row,how:"into",box};
-    return {to:realParent(n.g),index:n.i+(y>=.5?1:0),el:row,how:y>=.5?"after":"before",box};
-  }
-  return {to,index:to==="bar"||to==="unsorted"?-1:0,el:null,how:null,box};
+// Where the pointer would drop: {to, index, el, how, box}. Worked out from
+// where things are on screen, not from what is under the pointer, so the
+// marker holds steady in the gaps and a little above or below the bar.
+const SLACK=28;
+function barTarget(e){
+  const bar=$("bar"), r=bar.getBoundingClientRect();
+  if(e.clientX<r.left-SLACK||e.clientX>r.right+SLACK||e.clientY<r.top-SLACK||e.clientY>r.bottom+SLACK) return null;
+  const chips=[...bar.querySelectorAll(".chip")].filter(c=>c.dataset.g!==drag.g&&c.getBoundingClientRect().bottom<=r.bottom+1);
+  if(!chips.length) return {to:"bar",index:-1,el:null,how:null,box:bar};
+  // the row of chips nearest the pointer, then the nearest gap along it
+  const rows=new Map();
+  for(const c of chips){const t=Math.round(c.getBoundingClientRect().top);(rows.get(t)||rows.set(t,[]).get(t)).push(c)}
+  let best=null,bd=1e9;
+  for(const [t,list] of rows){const d=Math.abs(e.clientY-(t+14));if(d<bd){bd=d;best=list}}
+  for(const c of best){const cr=c.getBoundingClientRect();
+    if(e.clientX<cr.left+cr.width/2) return {to:"bar",index:nodes.get(c.dataset.g).i,el:c,how:"before",box:bar}}
+  const last=best[best.length-1];
+  return {to:"bar",index:nodes.get(last.dataset.g).i+1,el:last,how:"after",box:bar};
 }
-np.addEventListener("dragover",e=>{
+function spaceTarget(e){
+  const box=e.target.closest&&e.target.closest(".space"); if(!box) return null;
+  const rows=[...box.querySelectorAll(".it")].filter(x=>x.dataset.g!==drag.g&&!x.closest(".dragging+.kids"));
+  if(!rows.length) return {to:box.dataset.to,index:box.dataset.to==="unsorted"?-1:0,el:null,how:null,box};
+  let row=rows.find(x=>{const r=x.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<r.bottom});
+  if(!row){let bd=1e9;for(const x of rows){const r=x.getBoundingClientRect(),d=Math.abs(e.clientY-(r.top+r.height/2));if(d<bd){bd=d;row=x}}}
+  const n=nodes.get(row.dataset.g), r=row.getBoundingClientRect(), y=(e.clientY-r.top)/r.height;
+  if(isF(n)&&y>.25&&y<.75&&!inside(n.g,drag.g)) return {to:n.g,index:-1,el:row,how:"into",box};
+  const after=y>=.5;
+  return {to:realParent(n.g),index:n.i+(after?1:0),el:row,how:after?"after":"before",box};
+}
+function target(e){return barTarget(e)||spaceTarget(e)}
+document.addEventListener("dragover",e=>{
   if(!drag) return;
   const t=target(e); if(!t) return;
   if(inside(t.to,drag.g)) return;
@@ -384,7 +501,7 @@ np.addEventListener("dragover",e=>{
   if(t.el&&t.how) t.el.classList.add(t.how);
 });
 np.addEventListener("dragleave",e=>{if(!e.relatedTarget||!np.contains(e.relatedTarget))clearMarks()});
-np.addEventListener("drop",e=>{
+document.addEventListener("drop",e=>{
   if(!drag) return;
   const t=target(e); if(!t||inside(t.to,drag.g)) return;
   e.preventDefault();
@@ -395,6 +512,7 @@ np.addEventListener("drop",e=>{
   if(fromP===t.to&&index===fromI) {clearMarks();return}
   if(t.how==="into") openSet.add(t.to);
   clearMarks();
+  moved=t.to==="bar"&&fromP!=="bar"?null:g;
   ask("move",{g,to:t.to,index}).then(show);
 });
 

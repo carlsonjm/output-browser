@@ -529,3 +529,28 @@
 #TabsToolbar tab-group[ob-small] .tabbrowser-tab .tab-icon-stack { margin-inline-end: 0 !important; }
 /* The label never fades or slides while a page loads. */
 #TabsToolbar .tabbrowser-tab .tab-label-container { transition: none !important; }
+
+/* The star's job is in the menu (Bookmark); the row has no star. */
+#star-button-box, #star-button-box.ob-star { display: none !important; }
+/* The new tab button, at the end of the address. */
+#ob-newtab {
+  -moz-appearance: none !important; appearance: none !important;
+  width: 23px !important; height: 23px !important; min-width: 0 !important;
+  margin: 0 0 0 4px !important; padding: 5px !important; border-radius: 12px !important;
+  background: transparent !important; color: #f8f8ff !important;
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 4v14M4 11h14' fill='none' stroke='%23f8f8ff' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  align-self: center !important;
+}
+#ob-newtab:hover { background: #333333 !important; }
+#ob-newtab:active { background: #3c3c3c !important; }
+#ob-newtab > .toolbarbutton-icon { width: 13px !important; height: 13px !important; padding: 0 !important; }
+#ob-newtab > .toolbarbutton-text { display: none !important; }
+/* The menu's Bookmark row: slim, a small label after the star. */
+#ob-bookmark {
+  min-height: 28px !important; font-size: 0.92em !important; color: #c9ccd3 !important;
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z' fill='none' stroke='%23f8f8ff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#ob-bookmark[starred] {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z' fill='%23f8f8ff' stroke='%23f8f8ff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#ob-bookmark > .toolbarbutton-icon { width: 13px !important; height: 13px !important; margin-inline-end: 8px !important; }

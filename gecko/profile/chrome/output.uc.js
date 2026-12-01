@@ -76,6 +76,22 @@
     };
     moveStar(10);
 
+    // A new tab button at the end of the address.
+    const field = doc.getElementById("urlbar-input-container") || gURLBar?.querySelector(".urlbar-input-container");
+    if (field && !doc.getElementById("ob-newtab")) {
+      const plus = doc.createXULElement("toolbarbutton");
+      plus.id = "ob-newtab";
+      plus.setAttribute("tooltiptext", "New tab (Ctrl+T)");
+      plus.addEventListener("mousedown", e => e.stopPropagation());
+      plus.addEventListener("click", e => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        doc.getElementById("cmd_newNavigatorTab")?.doCommand();
+      });
+      field.appendChild(plus);
+      log("new tab button: at the end of the address");
+    }
+
     // The tab button: the logo, at the left end of the row.
     if (!doc.getElementById("ob-tabs")) {
       const b = doc.createXULElement("toolbarbutton");
@@ -241,24 +257,61 @@
 
   // ---- the menu: only the rows the mock-up has, in its groups:
   // open something new, read the page, find things again, settings.
+  // Bookmark (the star's job) starts it; Pop out as a pane is a window action.
   const MENU = [
+    [/^ob-bookmark$/, null],
+    "-",
     [/new-tab/, "New tab"],
     [/private-window/, "New private window"],
+    [/^ob-popout$/, null],
     "-",
     [/find/, "Find on page"],
     [/zoom/, null],
     "-",
     [/history/, "History"],
-    [/bookmarks/, "Bookmarks and pinned sites"],
     [/downloads/, "Downloads"],
     "-",
+    [/bookmarks/, "Bookmarks and pinned sites"],
     [/settings|preferences/, "Browser settings"],
   ];
+  // Our own rows: Bookmark, and Pop out as a pane.
+  function ourMenuRows(body) {
+    const row = (id, label, fn) => {
+      let b = doc.getElementById(id);
+      if (b) return b;
+      b = doc.createXULElement("toolbarbutton");
+      b.id = id;
+      b.className = "subviewbutton";
+      b.setAttribute("label", label);
+      b.addEventListener("command", () => { try { PanelUI.hide(); } catch (e) {} fn(); });
+      body.appendChild(b);
+      return b;
+    };
+    const bm = row("ob-bookmark", "Bookmark", () => {
+      try { PlacesCommandHook.bookmarkPage(); log("menu: bookmark this page"); } catch (e) { log("menu: bookmark: " + e); }
+    });
+    bm.setAttribute("shortcut", "Ctrl+D");
+    bm.classList.add("subviewbutton-iconic");
+    const pop = row("ob-popout", "Pop out as a pane", () => {
+      const tab = gBrowser.selectedTab;
+      if (gBrowser.visibleTabs.length < 2) return;
+      try { gBrowser.replaceTabWithWindow(tab); log("menu: popped the tab out as a pane"); } catch (e) { log("menu: pop out: " + e); }
+    });
+    pop.toggleAttribute("disabled", gBrowser.visibleTabs.length < 2);
+    // The star fills, and the row reads Edit bookmark, on a bookmarked page.
+    try {
+      PlacesUtils.bookmarks.fetch({ url: gBrowser.currentURI.spec }).then(found => {
+        bm.toggleAttribute("starred", !!found);
+        bm.setAttribute("label", found ? "Edit bookmark" : "Bookmark");
+      }, () => {});
+    } catch (e) {}
+  }
   let menuLogged = false, menuShownLogged = false;
   function shapeMenu() {
     const view = doc.getElementById("appMenu-mainView");
     const body = view?.querySelector(".panel-subview-body") || view;
     if (!body) return;
+    ourMenuRows(body);
     const items = [...body.children];
     if (!menuLogged) { menuLogged = true; log("menu rows: " + items.map(e => e.id || e.localName).join(" ")); }
     const used = new Set();
