@@ -19,6 +19,9 @@
   --toolbar-color: var(--ob-ghost) !important;
   --lwt-accent-color: var(--ob-chrome) !important;
   --lwt-accent-color-inactive: var(--ob-chrome) !important;
+  --chrome-content-separator-color: transparent !important;
+  --tabs-navbar-separator-color: transparent !important;
+  --toolbox-border-bottom-color: transparent !important;
   --toolbar-field-background-color: var(--ob-raised) !important;
   --toolbar-field-focus-background-color: var(--ob-raised) !important;
   --toolbar-field-color: var(--ob-ghost) !important;
@@ -125,6 +128,12 @@
   outline: none !important;
 }
 #tabbrowser-tabpanels, .browserStack, browser[type="content"] { background: var(--ob-surface) !important; }
+/* No hairline where the toolbar meets the page: the page box starts clean. */
+#navigator-toolbox, #nav-bar, #PersonalToolbar, #titlebar, #TabsToolbar, #browser, #tabbrowser-tabbox,
+#tabbrowser-tabpanels, .browserContainer, .browserStack, #tab-notification-deck {
+  border-top: 0 !important; border-bottom: 0 !important;
+}
+#navigator-toolbox::after, #navigator-toolbox::before { display: none !important; }
 :root[inFullscreen] #tabbrowser-tabbox, :root[inDOMFullscreen] #tabbrowser-tabbox,
 :root[sizemode="fullscreen"] #tabbrowser-tabbox { margin: 0 !important; border-radius: 0 !important; }
 #sidebar-box, #sidebar-main, #sidebar-splitter { display: none !important; }

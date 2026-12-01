@@ -208,8 +208,24 @@
     walk(item, 0);
     log("extension layers: " + out.join(" || "));
   }
+  // Everything that draws an edge where the toolbar meets the page box.
+  function describePageTop() {
+    const box = document.getElementById("tabbrowser-tabbox");
+    if (!box) return "no tabbox";
+    const top = box.getBoundingClientRect().top, out = [];
+    for (const e of document.querySelectorAll("*")) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || Math.abs(r.top - top) > 3 && Math.abs(r.bottom - top) > 3) continue;
+      const cs = getComputedStyle(e);
+      const edge = [cs.borderTopWidth + " " + cs.borderTopColor, cs.borderBottomWidth + " " + cs.borderBottomColor,
+        "sh " + cs.boxShadow, "ol " + cs.outlineWidth + " " + cs.outlineColor, "bg " + cs.backgroundColor];
+      out.push((e.id || e.localName + "." + e.className) + " " + Math.round(r.top * 10) / 10 + "-" +
+        Math.round(r.bottom * 10) / 10 + " " + edge.join(" / "));
+    }
+    return "top " + top + " :: " + out.join(" || ");
+  }
   window.addEventListener("keydown", e => {
-    if (e.ctrlKey && e.shiftKey && e.code === "KeyL") { describeExtension(); log("strip: " + describeStrip()); e.preventDefault(); }
+    if (e.ctrlKey && e.shiftKey && e.code === "KeyL") { describeExtension(); log("strip: " + describeStrip()); log("page top: " + describePageTop()); e.preventDefault(); }
   }, true);
 
   // An extension shown later (a new install, or Show in the list) goes to the
