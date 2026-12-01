@@ -580,7 +580,7 @@
       // holds the row still, makes a window of its own when it ends outside,
       // and keeps the pointer from whoever would carry the tab's window.
       const face = (tab.querySelector(".tab-background") || tab).getBoundingClientRect();
-      hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false, mouse, shift: 0,
+      hold = { tab, x: e.screenX, y: e.screenY, id: e.pointerId, moved: false, mouse, shift: 0, at: Date.now(),
                gx: e.clientX - tab.getBoundingClientRect().left, fx: e.clientX - face.left,
                bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom,
                tabBottom: face.bottom,
@@ -608,9 +608,21 @@
       const dx = e.screenX - hold.x, dy = e.screenY - hold.y;
       if (!hold.moved && Math.hypot(dx, dy) > (hold.mouse ? 6 : 10)) {
         hold.moved = true; clearTimeout(hold.timer);
-        log((hold.mouse ? "mouse" : "touch") + ": tab follows");
+        // A finger that sweeps sideways straight away scrolls the row; a tab
+        // is moved by holding it a moment first, then dragging.
+        if (!hold.mouse && Date.now() - hold.at < 250 && Math.abs(dx) > Math.abs(dy)) {
+          const sb = gBrowser.tabContainer.arrowScrollbox?.scrollbox;
+          hold.swipe = { from: sb ? sb.scrollLeft : 0, sb, lastX: e.screenX, lastT: Date.now(), v: 0 };
+          log("touch: swipe scrolls the row");
+        } else log((hold.mouse ? "mouse" : "touch") + ": tab follows");
       }
       if (!hold.moved) return;
+      if (hold.swipe) {
+        const w = hold.swipe, now = Date.now();
+        if (w.sb) w.sb.scrollLeft = w.from - dx;
+        if (now > w.lastT) { w.v = (e.screenX - w.lastX) / (now - w.lastT); w.lastX = e.screenX; w.lastT = now; }
+        return;
+      }
       if (hold.mouse) {
         // Out of the window by a side or the bottom, it comes out at once.
         // The row is at the window's top, where a sideways drag drifts over
@@ -638,6 +650,10 @@
         if (!piece) ride(e.clientX);
         return;
       }
+      // Held first, a finger's tab moves along the row like the mouse's,
+      // until it is pulled down out of the strip.
+      if (dy < 24 && e.clientY <= hold.bottom) { hold.rode = true; ride(e.clientX); return; }
+      if (hold.rode) { settle(hold.tab, false); hold.rode = false; }
       // A finger's tab stays its full size under the finger until it leaves the strip.
       hold.tab.setAttribute("ob-held", "true");
       hold.tab.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(Math.max(0, dy)) + "px)";
@@ -711,7 +727,16 @@
       if (!hold || e.pointerId !== hold.id) return;
       clearTimeout(hold.timer);
       const h = hold;
-      if (h.mouse) settle(h.tab, !piece); else letGo(h.tab);
+      if (h.swipe) {
+        // Let go mid-swipe, the row glides on a little and slows to a stop.
+        const w = h.swipe; let v = -w.v * 16;
+        if (w.sb && Math.abs(v) > 2) {
+          const step = () => { w.sb.scrollLeft += v; v *= 0.92; if (Math.abs(v) > 0.5) requestAnimationFrame(step); };
+          requestAnimationFrame(step);
+        }
+        hold = null; return;
+      }
+      if (h.mouse || h.rode) settle(h.tab, !piece); else letGo(h.tab);
       hold = null;
       if (piece && !piece.pulled) dropPiece(true, "let go before it was out");
     };

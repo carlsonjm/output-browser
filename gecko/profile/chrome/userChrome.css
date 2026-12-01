@@ -772,3 +772,6 @@
 /* No fade at the strip's ends when it scrolls. */
 #tabbrowser-arrowscrollbox::part(overflow-start-indicator),
 #tabbrowser-arrowscrollbox::part(overflow-end-indicator) { display: none !important; }
+/* No arrows: a crowded strip scrolls by wheel, touchpad or finger swipe. */
+#tabbrowser-arrowscrollbox::part(scrollbutton-up),
+#tabbrowser-arrowscrollbox::part(scrollbutton-down) { display: none !important; }
