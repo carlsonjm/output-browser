@@ -102,8 +102,7 @@
   box-shadow: none !important;
   outline: none !important;
 }
-.tabbrowser-tab[selected] .tab-background,
-.tabbrowser-tab[multiselected] .tab-background { background: var(--ob-surface) !important; }
+.tabbrowser-tab[multiselected]:not([selected]) .tab-background { background: var(--ob-surface) !important; }
 .tab-content { padding: 0 8px 0 10px !important; font-size: 12px !important; color: var(--ob-sec); }
 .tabbrowser-tab[selected] .tab-content { color: var(--ob-ghost); }
 .tab-icon-image { width: 12px !important; height: 12px !important; border-radius: 3px; }
@@ -136,6 +135,11 @@
 #navigator-toolbox::after, #navigator-toolbox::before { display: none !important; }
 :root[inFullscreen] #tabbrowser-tabbox, :root[inDOMFullscreen] #tabbrowser-tabbox,
 :root[sizemode="fullscreen"] #tabbrowser-tabbox { margin: 0 !important; border-radius: 0 !important; }
+/* The page's corner under a joined tab at the far left (or right) is square,
+   so the tab and the page make one straight side (output.uc.js, joinTabs). */
+#tabbrowser-tabbox { transition: border-radius 240ms cubic-bezier(.65,0,.35,1) !important; }
+#tabbrowser-tabbox[ob-square-left] { border-top-left-radius: 0 !important; }
+#tabbrowser-tabbox[ob-square-right] { border-top-right-radius: 0 !important; }
 #sidebar-box, #sidebar-main, #sidebar-splitter { display: none !important; }
 
 /* ---- the row's buttons: round, 32 px */
@@ -565,3 +569,71 @@
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z' fill='%23f8f8ff' stroke='%23f8f8ff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 #ob-bookmark > .toolbarbutton-icon { width: 13px !important; height: 13px !important; margin-inline-end: 8px !important; }
+
+/* ---- Joined tab. The tab you're on is the page's own colour (--ob-page,
+   read from the top of the page by output.uc.js) and runs down the 6 px to
+   the page box with no gap, curving out where it meets the page's top edge.
+   Switching: the tab you leave lifts back into a plain pill while the one
+   you pick sinks into the page, overlapping so the page always has its tab.
+   Nothing slides sideways. */
+#TabsToolbar .tabbrowser-tab .tab-background {
+  position: relative !important;
+  --ob-join: var(--ob-page, var(--ob-surface));
+  --ob-flare: 5px;
+  transition: background-color 240ms cubic-bezier(.65,0,.35,1),
+              border-bottom-left-radius 240ms cubic-bezier(.65,0,.35,1),
+              border-bottom-right-radius 240ms cubic-bezier(.65,0,.35,1) !important;
+}
+#TabsToolbar .tabbrowser-tab .tab-background::after {
+  content: "" !important; display: block !important; position: absolute !important;
+  top: 100% !important; height: 6px !important;
+  left: calc(-1 * var(--ob-flare)) !important; right: calc(-1 * var(--ob-flare)) !important;
+  pointer-events: none !important;
+  background:
+    radial-gradient(circle at 0 0, transparent var(--ob-flare), var(--ob-join) calc(var(--ob-flare) + .5px)) left bottom / var(--ob-flare) var(--ob-flare) no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--ob-flare), var(--ob-join) calc(var(--ob-flare) + .5px)) right bottom / var(--ob-flare) var(--ob-flare) no-repeat,
+    linear-gradient(var(--ob-join), var(--ob-join)) center / calc(100% - 2 * var(--ob-flare)) 100% no-repeat !important;
+  /* Rises out of the page's top edge as the tab joins. */
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 240ms cubic-bezier(.65,0,.35,1) !important;
+}
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
+  background-color: var(--ob-join) !important;
+  border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important;
+  transition-delay: 40ms !important;
+}
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::after {
+  clip-path: inset(0 0 0 0);
+  transition-delay: 40ms !important;
+}
+/* At the page's edge there is nothing to curve out into: the side runs straight. */
+#TabsToolbar .tabbrowser-tab[ob-edge-left] .tab-background::after { left: 0 !important;
+  background: linear-gradient(var(--ob-join), var(--ob-join)) left / calc(100% - var(--ob-flare)) 100% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--ob-flare), var(--ob-join) calc(var(--ob-flare) + .5px)) right bottom / var(--ob-flare) var(--ob-flare) no-repeat !important; }
+#TabsToolbar .tabbrowser-tab[ob-edge-right] .tab-background::after { right: 0 !important;
+  background: linear-gradient(var(--ob-join), var(--ob-join)) right / calc(100% - var(--ob-flare)) 100% no-repeat,
+    radial-gradient(circle at 0 0, transparent var(--ob-flare), var(--ob-join) calc(var(--ob-flare) + .5px)) left bottom / var(--ob-flare) var(--ob-flare) no-repeat !important; }
+/* Words and the close cross on a light page's tab are dark. */
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-content { color: #141414 !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-close-button { fill: #141414 !important; color: #141414 !important; }
+.tab-content, .tab-close-button { transition: color 240ms cubic-bezier(.65,0,.35,1), fill 240ms cubic-bezier(.65,0,.35,1); }
+/* A grouped tab you're on: its ring follows the joined shape down the
+   sides and stops at the page (no ring across the join). */
+#navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
+  outline-color: transparent !important; --ob-flare: 0px;
+}
+#TabsToolbar tab-group .tabbrowser-tab .tab-background::before {
+  content: "" !important; display: block !important; position: absolute !important; pointer-events: none !important;
+  left: -3px !important; right: -3px !important; top: -3px !important; bottom: -6px !important;
+  border: 1px solid var(--tab-group-color) !important; border-bottom: 0 !important;
+  border-radius: 13px 13px 0 0 !important; box-sizing: border-box !important;
+  opacity: 0; transition: opacity 240ms cubic-bezier(.65,0,.35,1) !important;
+}
+#navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::before {
+  opacity: 1; transition-delay: 40ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #TabsToolbar .tabbrowser-tab .tab-background,
+  #TabsToolbar .tabbrowser-tab .tab-background::after,
+  #TabsToolbar .tabbrowser-tab .tab-background::before, #tabbrowser-tabbox { transition: none !important; }
+}

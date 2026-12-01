@@ -257,6 +257,93 @@
     new MutationObserver(put).observe(input, { attributes: true, attributeFilter: ["placeholder", "data-l10n-id"] });
   }
 
+  // ---- The tab you're on joins its page: it takes the page's own colour
+  // and runs down into the page box, curving out where they meet (the CSS
+  // under "joined tab"). The colour is read from the top of the page each
+  // time it can change; a tab at the far left squares the page's corner.
+  function joinTabs() {
+    const box = () => doc.getElementById("tabbrowser-tabbox");
+    const canvas = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    const seen = new WeakMap();
+    const apply = (tab, rgb) => {
+      const [r, g, b] = rgb;
+      tab.style.setProperty("--ob-page", `rgb(${r},${g},${b})`);
+      // Dark words on a light page's tab.
+      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      tab.toggleAttribute("ob-light-page", lum > 0.6);
+    };
+    const sample = async (tab, why) => {
+      const wg = tab?.linkedBrowser?.browsingContext?.currentWindowGlobal;
+      if (!wg || tab !== gBrowser.selectedTab) return;
+      let bmp;
+      try { bmp = await wg.drawSnapshot(null, 0.25, "rgb(20,20,20)"); }
+      catch (e) { log("joined tab: no picture of the page (" + why + "): " + e); return; }
+      try {
+        canvas.width = bmp.width; canvas.height = Math.min(2, bmp.height);
+        const cx = canvas.getContext("2d", { willReadFrequently: true });
+        cx.drawImage(bmp, 0, 0);
+        const px = cx.getImageData(0, 0, canvas.width, 1).data, count = new Map();
+        let best = null, most = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          const k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2], n = (count.get(k) || 0) + 1;
+          count.set(k, n); if (n > most) { most = n; best = k; }
+        }
+        bmp.close?.();
+        if (best === null) return;
+        const rgb = [best >> 16 & 255, best >> 8 & 255, best & 255], key = rgb.join(",");
+        if (seen.get(tab) !== key) {
+          seen.set(tab, key); apply(tab, rgb);
+          log("joined tab: page colour " + key + " (" + why + ", " + Math.round(100 * most / (px.length / 4)) + "% of the top edge)");
+        }
+      } catch (e) { log("joined tab: reading the colour failed: " + e); }
+    };
+    // Which page corners the tab you're on stands over.
+    let queued = 0;
+    const edges = () => {
+      if (queued) return;
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        const sel = gBrowser.selectedTab, b = box();
+        for (const t of gBrowser.tabs) if (t !== sel) t.removeAttribute("ob-edge-left"), t.removeAttribute("ob-edge-right");
+        let L = false, R = false;
+        const bg = sel?.querySelector(".tab-background");
+        if (bg && b && folded()) {
+          const r = bg.getBoundingClientRect(), p = b.getBoundingClientRect();
+          L = r.width > 0 && Math.abs(r.left - p.left) < 2;
+          R = r.width > 0 && Math.abs(r.right - p.right) < 2;
+        }
+        sel?.toggleAttribute("ob-edge-left", L); sel?.toggleAttribute("ob-edge-right", R);
+        b?.toggleAttribute("ob-square-left", L); b?.toggleAttribute("ob-square-right", R);
+      });
+    };
+    const strip = gBrowser.tabContainer;
+    strip.addEventListener("TabSelect", () => { sample(gBrowser.selectedTab, "tab chosen"); edges(); });
+    for (const ev of ["TabOpen", "TabClose", "TabMove", "TabGrouped", "TabUngrouped", "TabGroupExpand", "TabGroupCollapse"])
+      strip.addEventListener(ev, () => setTimeout(edges, 0));
+    strip.addEventListener("transitionend", edges);
+    doc.getElementById("tabbrowser-arrowscrollbox")?.addEventListener("scroll", edges, { passive: true });
+    window.addEventListener("resize", edges);
+    new MutationObserver(edges).observe(toolbox(), { attributes: true, attributeFilter: ["ob-folded"] });
+    const F = Ci.nsIWebProgressListener;
+    gBrowser.addTabsProgressListener({
+      onStateChange(browser, wp, req, flags) {
+        if (!wp?.isTopLevel || !(flags & F.STATE_STOP) || !(flags & F.STATE_IS_WINDOW)) return;
+        const tab = gBrowser.getTabForBrowser?.(browser);
+        if (tab !== gBrowser.selectedTab) return;
+        sample(tab, "page in");
+        // Pages often paint their real colours a moment after they say they're in.
+        setTimeout(() => sample(tab, "page settled"), 700);
+      },
+      onLocationChange(browser, wp, req, loc, flags) {
+        if (!wp?.isTopLevel) return;
+        const tab = gBrowser.getTabForBrowser?.(browser);
+        if (tab === gBrowser.selectedTab) setTimeout(() => sample(tab, "address changed"), 350);
+      },
+    });
+    sample(gBrowser.selectedTab, "window opened"); edges();
+    log("joined tab: on");
+  }
+
   // ---- the tab strip
   const toolbox = () => doc.getElementById("navigator-toolbox");
   const folded = () => toolbox().hasAttribute("ob-folded");
@@ -1239,6 +1326,7 @@
     try { trimMenu(); } catch (e) { log("menu: " + e); }
     try { holdTabs(); } catch (e) { log("tab menu: " + e); }
     try { loadRings(); } catch (e) { log("load rings: " + e); }
+    try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     startPageAndSearch().then(() => setTimeout(placeholder, 300));
     placeholder();
     // For the self-check: say when the menu opens and closes.
