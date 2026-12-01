@@ -15,8 +15,9 @@ frame from its own profile.
   It works on Firefox's own bookmarks, so it syncs with the Firefox account:
   the bar is the bookmarks toolbar folder, each Space is a folder inside a
   "Spaces" folder in Other Bookmarks, and Not sorted yet is everything else.
-  `OBStartParent.sys.mjs` and `OBStartChild.sys.mjs` carry its requests to
-  the bookmarks and answer only this page.
+  `organiser.js` is the browser's side of it: it reads a request the page
+  puts in its own address for a moment, and writes what the page shows to
+  `ob-data.js` beside it. Nothing of the browser's runs inside the page.
 - `autoconfig/` is Firefox's settings file that loads `output.uc.js` into
   each window. It goes into the private copy only.
 

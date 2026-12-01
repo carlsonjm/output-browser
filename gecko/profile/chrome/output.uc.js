@@ -1124,24 +1124,13 @@
     } catch (e) { log("new tab page: " + e); }
   }
 
-  // The organiser reaches the real bookmarks through a pair of helpers, one on
-  // each side of the page (OBStartParent/OBStartChild.sys.mjs). They answer only
-  // our start page.
-  function registerOrganiser() {
+  // The organiser's browser side (organiser.js): it reads and changes the
+  // real bookmarks for the page.
+  function loadOrganiser() {
     try {
-      ChromeUtils.registerWindowActor("OBStart", {
-        parent: { esModuleURI: "resource://outputbrowser/OBStartParent.sys.mjs" },
-        child: {
-          esModuleURI: "resource://outputbrowser/OBStartChild.sys.mjs",
-          events: { OBRequest: { wantUntrusted: true } },
-        },
-        matches: [START + "*"],
-        messageManagerGroups: ["browsers"],
-      });
-      log("organiser: helpers ready for " + START);
-    } catch (e) {
-      if (!/already|NotSupported/i.test(String(e))) log("organiser: " + e);
-    }
+      window.obStartURL = START;
+      Services.scriptloader.loadSubScript("resource://outputbrowser/organiser.js", window);
+    } catch (e) { log("organiser: " + e); }
   }
   window.obOpenOrganiser = () => {
     const tab = gBrowser.tabs.find(t => t.linkedBrowser?.currentURI?.spec?.startsWith(START));
@@ -1153,7 +1142,7 @@
   // ---- start page and search
   async function startPageAndSearch() {
     holdNewTabPage();
-    registerOrganiser();
+    loadOrganiser();
     // Our start page shows an empty address, as a new tab should.
     if (window.gInitialPages && !gInitialPages.includes(START)) gInitialPages.push(START);
     try {
@@ -1299,7 +1288,13 @@
     // still comes back next time.
     setTimeout(() => {
       try {
-        const { SessionSaver } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionSaver.sys.mjs");
+        // Firefox moved this module; look in both places.
+        let SessionSaver = null;
+        for (const url of ["moz-src:///browser/components/sessionstore/SessionSaver.sys.mjs",
+                           "resource:///modules/sessionstore/SessionSaver.sys.mjs"]) {
+          try { ({ SessionSaver } = ChromeUtils.importESModule(url)); break; } catch (e) {}
+        }
+        if (!SessionSaver) throw new Error("SessionSaver not found");
         SessionSaver.run();
         log("session: saved with this window (" + [...Services.wm.getEnumerator("navigator:browser")].length + " windows open)");
       } catch (e) { log("session save: " + e); }

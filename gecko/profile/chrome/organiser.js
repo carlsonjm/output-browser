@@ -1,0 +1,273 @@
+// Output Browser: the browser's side of the bookmark organiser (start.html).
+// Loaded into each browser window by output.uc.js.
+//
+// No code of ours runs beside the page. The page and the browser talk
+// through two plain things:
+//   page to browser: the page puts a request in its own address, after
+//     "#ob=", and takes it out again at once. Each window watches its tabs'
+//     addresses and acts on requests from our start page only.
+//   browser to page: the browser writes everything the page shows to
+//     ob-data.js next to start.html, with the answers to recent requests.
+//     The page reads that file again when it is waiting for one.
+//
+// Where things live, all in Firefox's own bookmarks so they sync:
+//   the bar            the bookmarks toolbar folder
+//   each Space         a folder inside one "Spaces" folder in Other Bookmarks;
+//                      its order is the folders' order there
+//   a Space's colour   a setting kept by this browser, by folder
+//   Not sorted yet     everything in the bookmarks menu, Other Bookmarks and
+//                      Mobile bookmarks that isn't in a Space
+(function () {
+  "use strict";
+  if (window.__obOrganiser) return;
+  window.__obOrganiser = true;
+  const START = window.obStartURL;
+  const log = m => console.log("[output-browser] organiser: " + m);
+  const PU = window.PlacesUtils;
+  const B = () => PU.bookmarks;
+  const SPACES_PREF = "outputbrowser.spaces.folder";
+  const COLOURS_PREF = "outputbrowser.spaces.colours";
+  const PALETTE = ["#6fa8c9", "#7fc8a9", "#9b86c9", "#d9a35b", "#c98a9b", "#8fb86f", "#c9b86f", "#6fc9c2"];
+  const FOLDER = "text/x-moz-place-container";
+  const SITE = "text/x-moz-place";
+  const dataFile = PathUtils.join(Services.dirsvc.get("UChrm", Ci.nsIFile).path, "ob-data.js");
+
+  // This window's own record. (Nothing is shared between windows: what a
+  // window made goes away with it.) The file's version is the time it was
+  // written, so writes from any window order themselves.
+  const shared = { answers: [], icons: new Map(), seen: new Set(), writing: null, again: false };
+
+  function colours() {
+    try { return JSON.parse(Services.prefs.getStringPref(COLOURS_PREF, "{}")) || {}; } catch (e) { return {}; }
+  }
+  function setColour(guid, c) {
+    const all = colours();
+    all[guid] = c;
+    Services.prefs.setStringPref(COLOURS_PREF, JSON.stringify(all));
+  }
+
+  // The Spaces folder: found by the guid kept here, or by name (it may arrive
+  // through sync from another device), or made the first time it's needed.
+  async function spacesFolder(make) {
+    const kept = Services.prefs.getStringPref(SPACES_PREF, "");
+    if (kept) {
+      const f = await B().fetch(kept);
+      if (f && f.type === B().TYPE_FOLDER) return f.guid;
+    }
+    const tree = await PU.promiseBookmarksTree(B().unfiledGuid);
+    const found = (tree.children || []).find(n => n.type === FOLDER && n.title === "Spaces");
+    if (found) { Services.prefs.setStringPref(SPACES_PREF, found.guid); return found.guid; }
+    if (!make) return null;
+    const f = await B().insert({ parentGuid: B().unfiledGuid, type: B().TYPE_FOLDER, title: "Spaces", index: 0 });
+    Services.prefs.setStringPref(SPACES_PREF, f.guid);
+    log("made the Spaces folder in Other Bookmarks");
+    return f.guid;
+  }
+
+  const node = n => n.type === FOLDER
+    ? { g: n.guid, i: n.index, t: n.title || "Folder", k: (n.children || []).map(node).filter(Boolean) }
+    : n.type === SITE ? { g: n.guid, i: n.index, t: n.title || "", u: n.uri } : null;
+  async function tree(guid) {
+    const t = await PU.promiseBookmarksTree(guid);
+    return t ? (t.children || []).map(node).filter(Boolean) : [];
+  }
+  async function snapshot() {
+    const sg = await spacesFolder(false);
+    const bar = await tree(B().toolbarGuid);
+    const c = colours();
+    let spaces = [];
+    if (sg) {
+      const t = await PU.promiseBookmarksTree(sg);
+      spaces = (t.children || []).filter(n => n.type === FOLDER).map((n, i) => ({
+        g: n.guid, t: n.title || "Space", c: c[n.guid] || PALETTE[i % PALETTE.length],
+        k: (n.children || []).map(node).filter(Boolean),
+      }));
+    }
+    const unsorted = [];
+    for (const root of [B().menuGuid, B().unfiledGuid, B().mobileGuid])
+      for (const n of await tree(root)) if (n.g !== sg) { n.rp = root; unsorted.push(n); }
+    return { bar, spaces, unsorted, palette: PALETTE };
+  }
+
+  async function icon(url) {
+    if (shared.icons.has(url)) return shared.icons.get(url);
+    let d = null;
+    try {
+      const uri = Services.io.newURI(url);
+      const f = PU.favicons;
+      if (typeof f.getFaviconForPage === "function") {
+        const r = await f.getFaviconForPage(uri, 32);
+        d = r?.dataURI?.spec || null;
+      } else if (typeof f.getFaviconDataForPage === "function") {
+        d = await new Promise(res => f.getFaviconDataForPage(uri, (iu, len, data, mime) => {
+          if (!len || !mime) { res(null); return; }
+          let s = "";
+          for (const b of data) s += String.fromCharCode(b);
+          res("data:" + mime + ";base64," + btoa(s));
+        }, 32));
+      }
+    } catch (e) {}
+    if (d && !/^data:image\//.test(d)) d = null;
+    shared.icons.set(url, d);
+    return d;
+  }
+
+  // Write what the page shows. Writes never overlap; a request made during a
+  // write gets one more write after it.
+  async function write(why) {
+    if (shared.writing) { shared.again = true; return shared.writing; }
+    shared.writing = (async () => {
+      do {
+        shared.again = false;
+        try {
+          const data = await snapshot();
+          const icons = {}, urls = new Set();
+          const walk = l => { for (const n of l) { if (n.k) walk(n.k); else if (n.u) urls.add(n.u); } };
+          walk(data.bar); walk(data.unsorted); data.spaces.forEach(s => walk(s.k));
+          for (const u of urls) { const d = await icon(u); if (d) icons[u] = d; }
+          const body = { v: Date.now(), data, icons, answers: shared.answers };
+          await IOUtils.writeUTF8(dataFile, "obData(" + JSON.stringify(body) + ");\n", { tmpPath: dataFile + ".tmp" });
+          log("wrote the page's bookmarks (" + why + "): bar " + data.bar.length + ", " + data.spaces.length +
+              " Spaces, not sorted " + data.unsorted.length + ", " + Object.keys(icons).length + " icons");
+        } catch (e) { log("write: " + e); }
+      } while (shared.again);
+      shared.writing = null;
+    })();
+    return shared.writing;
+  }
+
+  function answer(id, ok, r) {
+    shared.answers.push({ id, ok, r: r === undefined ? null : r });
+    if (shared.answers.length > 30) shared.answers.splice(0, shared.answers.length - 30);
+  }
+
+  async function parentFor(to) {
+    if (to === "bar") return B().toolbarGuid;
+    if (to === "unsorted") return B().unfiledGuid;
+    return to;
+  }
+  async function copyTo(guid, parentGuid, index) {
+    const t = await PU.promiseBookmarksTree(guid);
+    const strip = n => n.type === FOLDER
+      ? { type: B().TYPE_FOLDER, title: n.title || "", children: (n.children || []).map(strip).filter(Boolean) }
+      : n.type === SITE ? { url: n.uri, title: n.title || "" } : null;
+    const item = strip(t);
+    if (!item) return;
+    const [made] = await B().insertTree({ guid: parentGuid, children: [item] });
+    if (made && index >= 0) await B().update({ guid: made.guid, parentGuid, index });
+  }
+  const goodUrl = s => { try { const u = new URL(s); return /^(https?|ftp|file):$/.test(u.protocol) ? u.href : null; } catch (e) { return null; } };
+
+  async function act(d) {
+    switch (d.c) {
+      case "load": return true;
+      case "move": {
+        const parentGuid = await parentFor(d.to);
+        const index = Number.isInteger(d.index) ? d.index : -1;
+        const item = await B().fetch(d.g);
+        if (!item || parentGuid === d.g) return false;
+        // Onto the bar from anywhere else, a copy: it stays in its Space too.
+        if (parentGuid === B().toolbarGuid && item.parentGuid !== B().toolbarGuid) {
+          await copyTo(d.g, parentGuid, index);
+          log("copied to the bar");
+        } else {
+          await B().update({ guid: d.g, parentGuid, index: index < 0 ? B().DEFAULT_INDEX : index });
+          log("moved an item");
+        }
+        return true;
+      }
+      case "newSpace": {
+        const sg = await spacesFolder(true);
+        const f = await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(d.t || "New space").slice(0, 80) });
+        const n = (await PU.promiseBookmarksTree(sg)).children.filter(x => x.type === FOLDER).length;
+        setColour(f.guid, PALETTE[(n - 1) % PALETTE.length]);
+        log("new Space");
+        return f.guid;
+      }
+      case "makeSpace": {
+        const sg = await spacesFolder(true);
+        await B().update({ guid: d.g, parentGuid: sg, index: B().DEFAULT_INDEX });
+        const n = (await PU.promiseBookmarksTree(sg)).children.filter(x => x.type === FOLDER).length;
+        if (!colours()[d.g]) setColour(d.g, PALETTE[(n - 1) % PALETTE.length]);
+        log("made a Space from a folder");
+        return true;
+      }
+      case "unmakeSpace":
+        // The folder and everything in it go back to Not sorted yet. Nothing is deleted.
+        await B().update({ guid: d.g, parentGuid: B().unfiledGuid, index: B().DEFAULT_INDEX });
+        log("a Space went back to Not sorted yet");
+        return true;
+      case "rename":
+        await B().update({ guid: d.g, title: String(d.t || "").slice(0, 200) });
+        return true;
+      case "colour":
+        if (/^#[0-9a-f]{6}$/i.test(d.colour)) setColour(d.g, d.colour);
+        return true;
+      case "add": {
+        const parentGuid = await parentFor(d.to);
+        if (d.url) {
+          const u = goodUrl(d.url);
+          if (!u) return false;
+          await B().insert({ parentGuid, url: u, title: String(d.t || new URL(u).host.replace(/^www\./, "")).slice(0, 200) });
+        } else {
+          await B().insert({ parentGuid, type: B().TYPE_FOLDER, title: String(d.t || "New folder").slice(0, 200) });
+        }
+        log("added an item");
+        return true;
+      }
+      case "open": {
+        const u = goodUrl(d.url);
+        if (!u) return false;
+        openTrustedLinkIn(u, "tab", { inBackground: !!d.background });
+        return true;
+      }
+      case "openAll": {
+        const t = await PU.promiseBookmarksTree(d.g);
+        const urls = [];
+        const walk = n => { if (n.type === SITE && /^https?:/.test(n.uri)) urls.push(n.uri); (n.children || []).forEach(walk); };
+        walk(t);
+        if (!urls.length) return 0;
+        const tabs = urls.slice(0, 40).map(u => gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
+        try { gBrowser.addTabGroup(tabs, { label: t.title || "", color: "blue", isUserTriggered: true }); }
+        catch (e) { log("tab group: " + e); }
+        gBrowser.selectedTab = tabs[0];
+        log("opened " + tabs.length + " sites in a tab group");
+        return tabs.length;
+      }
+    }
+    return null;
+  }
+
+  async function handle(d) {
+    if (!d || typeof d.c !== "string" || typeof d.id !== "string") return;
+    if (shared.seen.has(d.id)) return;
+    shared.seen.add(d.id);
+    if (shared.seen.size > 500) shared.seen = new Set([...shared.seen].slice(-200));
+    try { answer(d.id, true, await act(d)); }
+    catch (e) { log(d.c + ": " + e); answer(d.id, false, String(e)); }
+    await write(d.c);
+  }
+
+  // Requests arrive in the start page's own address.
+  gBrowser.addTabsProgressListener({
+    onLocationChange(browser, webProgress, request, location) {
+      if (!webProgress?.isTopLevel || !location) return;
+      let spec;
+      try { spec = location.spec; } catch (e) { return; }
+      if (!spec.startsWith(START + "#ob=")) return;
+      let d;
+      try { d = JSON.parse(decodeURIComponent(location.ref.slice(3))); } catch (e) { log("unreadable request"); return; }
+      handle(d);
+    },
+  });
+
+  // Changes made anywhere (the Library, another device through sync) reach
+  // the page on its next look.
+  let soon = null;
+  const onChange = () => { clearTimeout(soon); soon = setTimeout(() => write("bookmarks changed"), 300); };
+  const KINDS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed"];
+  PU.observers.addListener(KINDS, onChange);
+  window.addEventListener("unload", () => PU.observers.removeListener(KINDS, onChange), { once: true });
+  write("window opened");
+  log("ready in this window");
+})();

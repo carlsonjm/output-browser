@@ -50,3 +50,5 @@ user_pref("browser.tabs.groups.smart.userEnabled", false);
 
 // Our [output-browser] lines also go to run.log, for reading without the screen.
 user_pref("devtools.console.stdout.chrome", true);
+// Errors from pages (the start page among them) go to run.log too.
+user_pref("devtools.console.stdout.content", true);

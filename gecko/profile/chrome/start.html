@@ -110,20 +110,36 @@ button,input{font-family:inherit}
 <div class="msg" id="msg" hidden></div>
 <script>
 "use strict";
-// ---- talking to the browser: OBStartChild/OBStartParent answer this page.
-let seq=0;
-const waiting=new Map();
-window.addEventListener("OBResponse",e=>{
-  let o; try{o=JSON.parse(e.detail)}catch(x){return}
-  if(o.changed){reload();return}
-  const w=waiting.get(o.id); if(!w) return;
-  waiting.delete(o.id); o.ok?w.res(o.r):w.rej(new Error(o.err));
-});
-function ask(c,o){
-  return new Promise((res,rej)=>{
-    const id=++seq; waiting.set(id,{res,rej});
-    document.dispatchEvent(new CustomEvent("OBRequest",{bubbles:true,detail:JSON.stringify(Object.assign({c,id},o||{}))}));
+// ---- talking to the browser (organiser.js). Nothing of the browser's runs
+// in this page. A request goes into this page's own address for a moment,
+// where the browser reads it; the browser writes what this page shows, with
+// its answers, to ob-data.js beside this file, and the page reads it again.
+let file=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function readFile(){
+  return new Promise(res=>{
+    const s=document.createElement("script");
+    window.obData=o=>{if(o&&(!file||o.v>=file.v))file=o};
+    s.src="ob-data.js?"+Date.now()+"-"+Math.random().toString(36).slice(2);
+    s.onload=s.onerror=()=>{s.remove();res(file)};
+    document.head.appendChild(s);
   });
+}
+async function ask(c,o){
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8), sent=Date.now();
+  const clean=location.pathname+location.search;
+  history.replaceState(history.state,"","#ob="+encodeURIComponent(JSON.stringify(Object.assign({c,id},o||{}))));
+  setTimeout(()=>history.replaceState(history.state,"",clean),40);
+  for(let waited=0;waited<8000;waited+=120){
+    await sleep(waited<600?60:120);
+    const f=await readFile();
+    const a=f&&(f.answers||[]).find(x=>x.id===id);
+    if(a){if(!a.ok) throw new Error(a.r);return a.r}
+    // Another window may have written over the answer: anything written
+    // well after the request already holds its result.
+    if(f&&waited>2500&&f.v>sent+1500) return null;
+  }
+  throw new Error("the browser didn't answer");
 }
 
 // ---- state
@@ -133,7 +149,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const UNSORTED={g:"unsorted",t:"Not sorted yet",c:"#9a9a9a"};
 let data=null, nodes=new Map(), parentOf=new Map();
 let openSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null;
-const icons=new Map(), asked=new Set();
+const icons=new Map();
 try{barOpen=localStorage.getItem("ob-bar-open")==="1"}catch(e){}
 
 const FOLDER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>';
@@ -202,7 +218,6 @@ function render(){
   if(keepFind){const f=$("find");f.focus();f.setSelectionRange(pos,pos)}
   if(renaming){const r=$("rename");if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(adding){const a=$("addin");if(a&&document.activeElement!==a)a.focus()}
-  wantIcons();
 }
 // Show all appears only when the bar holds more than one row.
 function fitBar(){
@@ -214,20 +229,6 @@ function fitBar(){
   bar.classList.toggle("fade",more&&!barOpen);
 }
 addEventListener("resize",()=>{fitBar();if(pop)drawPop()});
-
-function wantIcons(){
-  const urls=[];
-  const walk=l=>l.forEach(n=>{if(isF(n))walk(n.k);else if(!asked.has(n.u)){asked.add(n.u);urls.push(n.u)}});
-  walk(data.bar);walk(data.unsorted);data.spaces.forEach(s=>walk(s.k));
-  if(!urls.length) return;
-  for(let i=0;i<urls.length;i+=200){
-    ask("icons",{urls:urls.slice(i,i+200)}).then(m=>{
-      let any=false;
-      for(const u in m){const d=m[u];if(typeof d==="string"&&/^data:image\//.test(d)){icons.set(u,d);any=true}}
-      if(any&&!renaming&&!adding) render();
-    }).catch(()=>{});
-  }
-}
 
 // ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
 function drawPop(){
@@ -272,9 +273,9 @@ np.addEventListener("click",e=>{
     const c=t.closest("[data-cmd]"), col=t.closest("[data-colour]"), mk=t.closest("[data-make]");
     if(c&&c.dataset.cmd==="openAll"){const g=pop.g;closePop();ask("openAll",{g});e.preventDefault();return}
     if(c&&c.dataset.cmd==="rename"){renaming=pop.g;closePop();render();return}
-    if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeSpace",{g}).then(reload);return}
+    if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeSpace",{g}).then(show);return}
     if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
-    if(mk){const g=mk.dataset.make;closePop();ask("makeSpace",{g}).then(()=>reload().then(()=>jump(g)));return}
+    if(mk){const g=mk.dataset.make;closePop();ask("makeSpace",{g}).then(()=>{show();jump(g)});return}
   }
   const chip=t.closest(".chip");
   if(chip&&!t.closest("#pop")){
@@ -286,7 +287,7 @@ np.addEventListener("click",e=>{
   if(more){const same=pop&&pop.kind==="space"&&pop.g===more.dataset.more;closePop();if(!same){pop={kind:"space",g:more.dataset.more};more.classList.add("on");drawPop()}return}
   if(pop&&!t.closest("#pop")) closePop();
   const j=t.closest("[data-jump]"); if(j){jump(j.dataset.jump);return}
-  if(t.closest("#newspace")){ask("newSpace",{t:"New space"}).then(g=>{renaming=g;return reload()}).then(()=>jump(renaming));return}
+  if(t.closest("#newspace")){ask("newSpace",{t:"New space"}).then(g=>{renaming=g;show()}).then(()=>jump(renaming));return}
   const ad=t.closest("[data-add]"); if(ad){adding=ad.dataset.add;renaming=null;render();return}
   const it=t.closest(".it");
   if(it){
@@ -316,7 +317,7 @@ np.addEventListener("keydown",e=>{
     if(e.key!=="Enter") return;
     const v=e.target.value.trim(), to=adding; if(!v){adding=null;render();return}
     const u=toUrl(v); adding=null;
-    ask("add",u?{to,url:u}:{to,t:v}).then(reload);
+    ask("add",u?{to,url:u}:{to,t:v}).then(show);
   }
   if(e.target.id==="find"&&e.key==="Escape"){find="";render()}
 });
@@ -389,23 +390,30 @@ np.addEventListener("drop",e=>{
   if(fromP===t.to&&index===fromI) {clearMarks();return}
   if(t.how==="into") openSet.add(t.to);
   clearMarks();
-  ask("move",{g,to:t.to,index}).then(reload);
+  ask("move",{g,to:t.to,index}).then(show);
 });
 
 // ---- loading
-async function reload(){
-  try{
-    data=await ask("load");
-    index();
-    if(pop&&!nodes.has(pop.g)&&!spaceById(pop.g)) pop=null;
-    $("msg").hidden=true; np.hidden=false;
-    render();
-  }catch(e){showMsg("Your bookmarks couldn't be read: "+e.message)}
+let shown=0;
+function show(){
+  if(!file||!file.data) return;
+  if(file.v===shown) return;
+  shown=file.v;
+  data=file.data;
+  for(const u in file.icons||{}){const d=file.icons[u];if(typeof d==="string"&&/^data:image\//.test(d))icons.set(u,d)}
+  index();
+  if(pop&&!nodes.has(pop.g)&&!spaceById(pop.g)) pop=null;
+  $("msg").hidden=true; np.hidden=false;
+  render();
 }
+const reload=()=>ask("load").then(show);
 function showMsg(t){$("msg").textContent=t;$("msg").hidden=false}
-const slow=setTimeout(()=>{if(!data)showMsg("Your bookmarks open in Output Browser's own new tab.")},2500);
-reload().then(()=>clearTimeout(slow));
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)reload()});
+// What the browser wrote last shows at once; then it is brought up to date.
+readFile().then(show);
+reload().catch(e=>{if(!data)showMsg("Your bookmarks couldn't be reached ("+e.message+"). They open in Output Browser's own new tab.")});
+// Changes made elsewhere (another window, the Library, sync) show here too.
+setInterval(()=>{if(!document.hidden&&!drag&&!renaming&&!adding)readFile().then(show)},3000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)readFile().then(show)});
 </script>
 </body>
 </html>
