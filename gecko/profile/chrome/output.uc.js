@@ -1474,6 +1474,16 @@
       return page ? "strip edges: first tab " + Math.round((first?.left ?? 0) - page.left) + " px from the page's left, + " +
         Math.round(page.right - (plus?.right ?? 0)) + " px from its right" : "";
     };
+    // No hover card or tooltip pops up under a tab: the tab shows its name,
+    // and the hover card was a second, larger copy of it.
+    window.addEventListener("popupshowing", e => {
+      const id = e.target?.id || "";
+      if (id === "tabbrowser-tab-tooltip" || id === "tab-preview-panel" || id === "tabgroup-preview-panel" ||
+          (e.target?.localName === "tooltip" && e.target.triggerNode?.closest?.(".tabbrowser-tab, tab-group"))) {
+        e.preventDefault();
+      }
+    }, true);
+    try { gBrowser.tabContainer.previewPanel?.deactivate?.(); } catch (e) {}
     // No arrows: Firefox's scroll buttons live inside the strip's own shadow
     // tree, where the stylesheet can't reach them, so they are hidden here.
     const hideArrows = () => {

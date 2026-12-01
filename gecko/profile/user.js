@@ -59,3 +59,7 @@ user_pref("browser.tabs.warnOnClose", false);
 user_pref("browser.warnOnQuit", false);
 user_pref("browser.warnOnQuitShortcut", false);
 user_pref("browser.sessionstore.warnOnQuit", false);
+// No hover card under a tab: the tab already shows its name.
+user_pref("browser.tabs.hoverPreview.enabled", false);
+user_pref("browser.tabs.hoverPreview.showThumbnails", false);
+user_pref("browser.tabs.groups.hoverPreview.enabled", false);
