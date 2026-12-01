@@ -463,7 +463,7 @@
 #TabsToolbar tab-group[collapsed] { padding-inline-end: 0 !important; }
 #TabsToolbar tab-group { flex: 0 1 auto !important; min-width: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab[fadein]:not([closing]) {
-  flex: 0 1 210px !important; width: 210px !important; min-width: 76px !important;
+  flex: 0 1 210px !important; width: 210px !important; min-width: 32px !important;
 }
 /* A finger on a tab holds or pulls the tab; it doesn't pan the strip. */
 #TabsToolbar .tabbrowser-tab { touch-action: none !important; }
@@ -685,3 +685,16 @@
    grey icon and name. */
 #TabsToolbar .tabbrowser-tab[pending]:not([selected]) :is(.tab-icon-image, .tab-icon-stack) { opacity: .42 !important; filter: grayscale(1) !important; }
 #TabsToolbar .tabbrowser-tab[pending]:not([selected]) .tab-label-container { opacity: .6 !important; }
+
+/* ---- Too many tabs: every tab gives up width before the row scrolls. Tabs
+   share the row and shrink, names first, down to an icon-sized 32 px; only
+   when every tab is that small and they still don't fit do the arrows show. */
+#tabbrowser-tabs { --tab-min-width: 32px !important; }
+#TabsToolbar .tabbrowser-tab[fadein]:not([closing]):not([pinned]) { min-width: 32px !important; }
+#TabsToolbar .tabbrowser-tab:not(tab-group .tabbrowser-tab)[fadein]:not([closing]):not([pinned]) { flex: 1 1 210px !important; }
+#TabsToolbar .tabbrowser-tab:not([pinned]) { container-type: inline-size; }
+@container (max-width: 64px) {
+  #TabsToolbar .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
+  #TabsToolbar .tabbrowser-tab :is(.tab-label-container, .tab-close-button) { display: none !important; }
+  #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin: 0 !important; }
+}
