@@ -197,6 +197,7 @@ function render(){
   if(!data) return;
   const spaces=spaceList();
   const keepFind=document.activeElement&&document.activeElement.id==="find", pos=keepFind?document.activeElement.selectionStart:0;
+  const was=$("pop"); popScroll=was&&pop&&was.dataset.for===pop.kind+pop.g?was.scrollTop:0;
   np.innerHTML=`
   <div class="hd"><b>Bookmarks bar</b><small>${data.bar.length}</small><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>
   <div class="barw" id="barw"><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
@@ -231,8 +232,10 @@ function fitBar(){
 addEventListener("resize",()=>{fitBar();if(pop)drawPop()});
 
 // ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
+let popScroll=0;
 function drawPop(){
-  let el=$("pop"); if(el) el.remove();
+  // Redrawn in place: it keeps where it was scrolled to.
+  let el=$("pop"); if(el) popScroll=el.dataset.for===pop.kind+pop.g?el.scrollTop:0; if(el) el.remove();
   const anchor=pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
   if(!anchor){pop=null;return}
   el=document.createElement("div"); el.className="pop"; el.id="pop";
@@ -241,7 +244,9 @@ function drawPop(){
     el.innerHTML=(f.k.length?f.k.map(item).join(""):'<div class="none">This folder is empty</div>')+
       (countSites(f)?`<div class="sep"></div><div class="cmd" data-cmd="openAll">Open all in a tab group</div>`:"");
   }else el.innerHTML=menuFor(pop.g);
+  el.dataset.for=pop.kind+pop.g;
   np.appendChild(el);
+  el.scrollTop=popScroll;
   const r=anchor.getBoundingClientRect(), w=np.getBoundingClientRect();
   const left=pop.kind==="folder"?r.left-w.left:r.right-w.left-el.offsetWidth;
   el.style.left=Math.max(0,Math.min(left,np.clientWidth-el.offsetWidth))+"px";
