@@ -311,7 +311,8 @@
         for (const t of gBrowser.tabs) if (t !== sel) t.removeAttribute("ob-edge-left"), t.removeAttribute("ob-edge-right");
         let L = false, R = false;
         const bg = sel?.querySelector(".tab-background");
-        if (bg && b && folded()) {
+        // A grouped tab doesn't join its page, so it never squares a corner.
+        if (bg && b && folded() && !sel.group) {
           const r = bg.getBoundingClientRect(), p = b.getBoundingClientRect();
           L = r.width > 0 && Math.abs(r.left - p.left) < 2;
           R = r.width > 0 && Math.abs(r.right - p.right) < 2;

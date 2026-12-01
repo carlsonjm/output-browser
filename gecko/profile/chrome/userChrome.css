@@ -437,7 +437,17 @@
   font-size: 11px !important; font-weight: 600 !important; line-height: 20px !important;
   max-width: 96px !important; overflow: hidden !important; text-overflow: ellipsis !important;
   outline: none !important; box-shadow: none !important; text-decoration: none !important;
+  transition: max-width 220ms cubic-bezier(.65,0,.35,1), min-width 220ms cubic-bezier(.65,0,.35,1),
+              height 220ms cubic-bezier(.65,0,.35,1), padding 220ms cubic-bezier(.65,0,.35,1),
+              border-radius 220ms cubic-bezier(.65,0,.35,1), color 120ms linear !important;
 }
+/* A folded group's name pill shrinks to a dot in the group's colour; opening
+   the group fills it back out to its pill and name. */
+#TabsToolbar tab-group[collapsed] .tab-group-label {
+  height: 12px !important; min-height: 12px !important; min-width: 12px !important; max-width: 12px !important;
+  padding: 0 !important; border-radius: 6px !important; color: transparent !important;
+}
+#TabsToolbar tab-group[collapsed] .tab-group-label-container { min-width: 24px !important; justify-content: center !important; }
 #TabsToolbar tab-group .tab-group-line, #TabsToolbar .tab-group-line,
 #TabsToolbar tab-group .tab-group-overflow-count-container { display: none !important; }
 /* A grouped tab is a full tab: the same width and height as any other. */
@@ -623,20 +633,13 @@
    tab's fill is half way, so they never fade into it. */
 #TabsToolbar .tabbrowser-tab :is(.tab-content, .tab-close-button) { transition: color 0s linear 110ms, fill 0s linear 110ms !important; }
 #navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected] :is(.tab-content, .tab-close-button) { transition-delay: 150ms !important; }
-/* A grouped tab you're on: its ring follows the joined shape down the
-   sides and stops at the page (no ring across the join). */
+/* A grouped tab you're on keeps its ring in the group's colour and takes its
+   page's colour, but stays a whole pill: it doesn't run down into the page. */
 #navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
-  outline-color: transparent !important; --ob-flare: 0px;
+  border-bottom-left-radius: 10px !important; border-bottom-right-radius: 10px !important;
 }
-#TabsToolbar tab-group .tabbrowser-tab .tab-background::before {
-  content: "" !important; display: block !important; position: absolute !important; pointer-events: none !important;
-  left: -3px !important; right: -3px !important; top: -3px !important; bottom: -6px !important;
-  border: 1px solid var(--tab-group-color) !important; border-bottom: 0 !important;
-  border-radius: 13px 13px 0 0 !important; box-sizing: border-box !important;
-  opacity: 0; transition: opacity 240ms cubic-bezier(.65,0,.35,1) !important;
-}
-#navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::before {
-  opacity: 1; transition-delay: 40ms !important;
+#navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::after {
+  clip-path: inset(100% 0 0 0) !important;
 }
 @media (prefers-reduced-motion: reduce) {
   #TabsToolbar .tabbrowser-tab .tab-background,
