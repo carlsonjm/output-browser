@@ -1474,7 +1474,41 @@
       return page ? "strip edges: first tab " + Math.round((first?.left ?? 0) - page.left) + " px from the page's left, + " +
         Math.round(page.right - (plus?.right ?? 0)) + " px from its right" : "";
     };
-    setTimeout(() => log(window.obDescribeEdges()), 1500);
+    // No arrows: Firefox's scroll buttons live inside the strip's own shadow
+    // tree, where the stylesheet can't reach them, so they are hidden here.
+    const hideArrows = () => {
+      const root = gBrowser.tabContainer.arrowScrollbox?.shadowRoot;
+      if (!root) return;
+      for (const el of root.querySelectorAll("#scrollbutton-up, #scrollbutton-down, .scrollbutton-up, .scrollbutton-down, [part~='scrollbutton-up'], [part~='scrollbutton-down'], [part~='overflow-start-indicator'], [part~='overflow-end-indicator']"))
+        el.style.setProperty("display", "none", "important");
+    };
+    hideArrows();
+    new MutationObserver(hideArrows).observe(gBrowser.tabContainer, { attributes: true, attributeFilter: ["overflow"] });
+    // Each time the strip opens, its two ends are measured against the page
+    // box below; a few px out is put right, anything more is logged with the
+    // widths of the boxes between, so it can be found.
+    let nudgeL = 0, nudgeR = 0;
+    const alignEdges = () => {
+      if (!folded()) return;
+      const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect();
+      const firstTab = gBrowser.visibleTabs?.[0] || gBrowser.tabs[0];
+      const first = firstTab?.querySelector(".tab-background")?.getBoundingClientRect();
+      const plus = doc.querySelector("#new-tab-button .toolbarbutton-icon")?.getBoundingClientRect();
+      if (!page || !first || !first.width) return;
+      const dl = page.left - first.left, dr = plus?.width ? page.right - plus.right : NaN;
+      const tb = doc.getElementById("TabsToolbar");
+      if (Math.abs(dl) >= 1 && Math.abs(dl) <= 12) { nudgeL += dl; tb.style.setProperty("--ob-nudge-l", nudgeL + "px"); }
+      if (Math.abs(dr) >= 1 && Math.abs(dr) <= 12) { nudgeR += dr; tb.style.setProperty("--ob-nudge-r", Math.max(-3, nudgeR) + "px"); }
+      const w = sel => { const r = doc.querySelector(sel)?.getBoundingClientRect(); return r ? Math.round(r.left) + "+" + Math.round(r.width) : "none"; };
+      log("strip edges: first tab " + Math.round(-dl) + " px from the page's left, + " + (isNaN(dr) ? "missing" : Math.round(dr) + " px") +
+          " from its right (page " + w("#tabbrowser-tabbox") + ", toolbar " + w("#TabsToolbar") + ", items " + w("#TabsToolbar > .toolbar-items") +
+          ", target " + w("#TabsToolbar-customization-target") + ", tabs " + w("#tabbrowser-tabs") + ", + " + w("#new-tab-button") +
+          ", after +: " + [...(doc.getElementById("new-tab-button")?.parentNode?.children || [])].filter(c => c.id !== "new-tab-button" &&
+            c.compareDocumentPosition(doc.getElementById("new-tab-button")) & 2 && c.getBoundingClientRect().width).map(c => c.id || c.localName).join(" ") + ")");
+    };
+    new MutationObserver(() => setTimeout(alignEdges, 350)).observe(toolbox(), { attributes: true, attributeFilter: ["ob-folded"] });
+    window.addEventListener("resize", () => setTimeout(alignEdges, 350));
+    setTimeout(alignEdges, 1500);
     const groupsFirst = () => {
       timer = 0;
       if (ordering) return;
