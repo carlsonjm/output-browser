@@ -225,7 +225,7 @@
     return "top " + top + " :: " + out.join(" || ");
   }
   window.addEventListener("keydown", e => {
-    if (e.ctrlKey && e.shiftKey && e.code === "KeyL") { describeExtension(); log("strip: " + describeStrip()); log("page top: " + describePageTop()); e.preventDefault(); }
+    if (e.ctrlKey && e.shiftKey && e.code === "KeyL") { describeExtension(); log("strip: " + describeStrip()); log("page top: " + describePageTop()); try { log("open: " + window.obDescribeOpen()); } catch (x) { log("open: " + x); } e.preventDefault(); }
   }, true);
 
   // An extension shown later (a new install, or Show in the list) goes to the
@@ -370,6 +370,21 @@
     window.addEventListener("close", () => log("closing: window asked to close (" + gBrowser.tabs.length + " tabs)"), true);
     window.addEventListener("DOMWillOpenModalDialog", e => log("closing: a question opened over " + (e.target?.localName || "the window")), true);
     log("closing: watched");
+    // What Gecko itself has open: every window it keeps (shown or not) and
+    // every menu or panel still open in this one. A close from the window
+    // manager can be swallowed by an open pop-up nobody can see.
+    window.obDescribeOpen = () => {
+      const wins = [];
+      for (const w of Services.wm.getEnumerator(null)) {
+        let shown = "?";
+        try { shown = w.windowState + (w.document.hidden ? " hidden" : " shown"); } catch (e) {}
+        wins.push((w.document?.documentElement?.getAttribute("windowtype") || w.location?.href?.slice(0, 60)) + " [" + shown + "]" +
+          (w === window ? " (this)" : "") + (w.closed ? " closed" : ""));
+      }
+      const pops = [...doc.querySelectorAll("panel, menupopup, tooltip")].filter(p => p.state && p.state !== "closed")
+        .map(p => (p.id || p.localName) + ":" + p.state);
+      return "windows " + wins.join(" | ") + " :: open pop-ups " + (pops.join(" ") || "none");
+    };
   }
 
   // ---- the tab strip
