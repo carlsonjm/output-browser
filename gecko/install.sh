@@ -47,6 +47,9 @@ mkdir -p "$DEST/firefox/distribution"
 echo '{"policies":{"SearchEngines":{"Default":"DuckDuckGo"}}}' > "$DEST/firefox/distribution/policies.json"
 mkdir -p "$DEST/profile/chrome"
 cp "$HERE"/profile/chrome/* "$DEST/profile/chrome/"
+# Firefox keeps compiled copies of the code it loads; drop them so the files
+# just copied are the ones it runs.
+rm -rf "$DEST/profile/startupCache"
 sed "s|@START@|file://$DEST/profile/chrome/start.html|" "$HERE/profile/user.js" > "$DEST/profile/user.js"
 cat > "$DEST/run.sh" <<RUN
 #!/usr/bin/env bash

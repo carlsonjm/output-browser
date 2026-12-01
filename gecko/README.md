@@ -10,8 +10,13 @@ frame from its own profile.
   strip folds down under the row from the tab button.
 - `profile/chrome/userChrome.css` is the look: Box in a box, the colours and
   sizes of the mock-up.
-- `profile/chrome/start.html` is the start page. On Firefox it keeps its own
-  bookmarks.
+- `profile/chrome/start.html` is the start page and every new tab: the
+  bookmark organiser. The bookmarks bar on top, then every Space in one view.
+  It works on Firefox's own bookmarks, so it syncs with the Firefox account:
+  the bar is the bookmarks toolbar folder, each Space is a folder inside a
+  "Spaces" folder in Other Bookmarks, and Not sorted yet is everything else.
+  `OBStartParent.sys.mjs` and `OBStartChild.sys.mjs` carry its requests to
+  the bookmarks and answer only this page.
 - `autoconfig/` is Firefox's settings file that loads `output.uc.js` into
   each window. It goes into the private copy only.
 

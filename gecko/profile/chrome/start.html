@@ -2,100 +2,410 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New tab</title>
 <style>
+/* The new tab: a full page for organising bookmarks. The bookmarks bar on
+   top, then every Space in one collection view. Itasca: Piano and Ghost, no
+   shadows. */
 :root{
-  --surface:#141414; --raised:#242424; --edge:#5a5a5a; --ghost:#f8f8ff;
-  --sec:rgba(255,255,255,.66); --hint:rgba(255,255,255,.53); --subtle:rgba(255,255,255,.075);
-  --body:"Inter",system-ui,sans-serif; color-scheme:dark;
+  --piano:#141414; --card:#1c1c1c; --chip:#1f1f1f; --hover:#242424; --on:#2c2c2c;
+  --pop:#262626; --popedge:#383838; --line:#2c2c2c;
+  --ghost:#f8f8ff; --sec:#b4b4bc; --hint:#8e8e96; --count:#6a6a72;
+  --ui:"Manrope","Inter",system-ui,sans-serif; color-scheme:dark;
 }
-html,body{margin:0;min-height:100%;background:var(--surface);color:var(--ghost);font-family:var(--body)}
-.newtab{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:120px;gap:30px}
-.bigsearch{width:560px;height:52px;border-radius:26px;background:var(--raised);border:1px solid var(--edge);display:flex;align-items:center;gap:12px;padding:0 20px;font-size:16px;color:var(--hint)}
-.bigsearch svg{width:18px;height:18px;color:var(--sec);flex:none}
-.bigsearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0;font:16px var(--body);color:var(--ghost)}
-.bigsearch input::placeholder{color:var(--hint)}
-.engine{font-size:12px;color:var(--hint);margin-top:-18px}
-.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--hint)}
-.bm{display:grid;grid-template-columns:repeat(8,80px);gap:18px}
-.bmi{display:grid;justify-items:center;gap:8px;font-size:12px;color:var(--sec);text-decoration:none;text-align:center;position:relative;min-width:0}
-.bmi span{max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bmi b{position:absolute;top:-6px;right:8px;width:20px;height:20px;border-radius:10px;background:var(--raised);border:1px solid var(--edge);display:none;place-items:center;font-weight:400;font-size:12px;color:var(--sec)}
-.bmi b:hover{color:var(--ghost)}
-a.bmi:hover b{display:grid}
-.bmi.add{cursor:default}
-.bmi.add:hover i,.bmi.add.on i{background:rgba(255,255,255,.125)}
-.bmi i{width:52px;height:52px;border-radius:10px;background:var(--subtle);display:grid;place-items:center;font-style:normal;font-weight:600;font-size:18px;color:var(--ghost)}
-a.bmi:hover i{background:rgba(255,255,255,.125)}
+html,body{margin:0;min-height:100%;background:var(--piano);color:var(--ghost);font-family:var(--ui)}
+button,input{font-family:inherit}
+.wrap{padding:28px 32px 60px;max-width:2200px;margin:0 auto;box-sizing:border-box}
+.hd{display:flex;align-items:center;gap:8px;height:24px;padding:0 2px}
+.hd b{font-size:12px;font-weight:600;color:var(--sec);letter-spacing:.02em}
+.hd small{font-size:12px;color:var(--count)}
+.tg{margin-left:auto;height:24px;display:flex;align-items:center;gap:6px;padding:0 8px 0 10px;border-radius:12px;border:0;background:none;color:var(--sec);font-size:12px;cursor:pointer}
+.tg:hover{background:var(--hover)}
+.tg svg{width:10px;height:10px;transition:transform 220ms cubic-bezier(.2,0,0,1)}
+.tg.on svg{transform:rotate(180deg)}
+.tg[hidden]{display:none}
+
+/* The bar: one slim row at rest that fades at its end; Show all opens it. */
+.barw{position:relative;margin-top:6px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;max-height:28px;overflow:hidden;transition:max-height 260ms cubic-bezier(.2,0,0,1);border-radius:14px;min-height:28px}
+.bar.fade{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.bar.open{max-height:var(--full,600px)}
+.chip{height:28px;display:flex;align-items:center;gap:7px;padding:0 10px 0 6px;border-radius:14px;background:var(--chip);font-size:12.5px;white-space:nowrap;cursor:pointer;flex:none;color:var(--ghost);text-decoration:none;max-width:220px;box-sizing:border-box;position:relative}
+.chip>span{overflow:hidden;text-overflow:ellipsis}
+.chip:hover{background:#262626}
+.chip.on{background:var(--on)}
+.chip .fi{width:18px;height:18px;border-radius:5px;font-size:10px}
+.chip .fi img{width:14px;height:14px}
+.chip .fi svg{width:13px;height:13px}
+.chip .dn{width:8px;height:8px;color:var(--hint);margin-left:-1px;flex:none}
+.bar .empty{font-size:12.5px;color:var(--hint);height:28px;display:flex;align-items:center;padding:0 4px}
+
+.pop{position:absolute;z-index:5;width:260px;max-height:360px;overflow:auto;border-radius:14px;background:var(--pop);border:1px solid var(--popedge);padding:6px;scrollbar-width:thin;box-sizing:border-box}
+.pop .it{height:30px}
+.pop .sep{height:1px;background:var(--line);margin:4px 6px}
+.pop .cmd{display:flex;align-items:center;height:30px;padding:0 10px;border-radius:10px;font-size:13px;color:var(--sec);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .cmd:hover{background:#2e2e2e;color:var(--ghost)}
+.pop .cmd.off{color:var(--count);cursor:default}
+.pop .cmd.off:hover{background:none}
+.pop .lbl{font-size:11.5px;color:var(--count);padding:6px 10px 2px}
+.dots{display:flex;gap:8px;padding:6px 10px 8px;flex-wrap:wrap}
+.dots button{width:20px;height:20px;border-radius:50%;border:0;background:var(--c);cursor:pointer;padding:0;outline-offset:2px}
+.dots button.on{outline:2px solid var(--ghost)}
+
+.sect{margin-top:24px}
+.tools{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.sp{height:32px;display:flex;align-items:center;gap:7px;padding:0 12px;border-radius:16px;font-size:13px;color:var(--sec);cursor:pointer;border:0;background:none;white-space:nowrap}
+.sp i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sp:hover{background:var(--hover);color:var(--ghost)}
+.sp.add{color:var(--hint)}
+.find{margin-left:auto;height:32px;width:220px;border-radius:16px;background:var(--pop);display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;box-sizing:border-box}
+.find svg{width:13px;height:13px;color:var(--hint);flex:none}
+.find input{border:0;outline:0;background:none;color:var(--ghost);font-size:13px;width:100%;min-width:0;padding:0}
+.find input::placeholder{color:var(--hint)}
+.find:focus-within{outline:1.5px solid #4a4a52}
+
+/* Spaces roll into as many columns as fit, each packed under the last, so a
+   long Space and a short one never leave a gap. */
+.coll{columns:250px;column-gap:10px;margin-top:10px}
+.space{border-radius:16px;background:var(--card);padding:6px;min-width:0;break-inside:avoid;margin-bottom:10px;display:inline-block;width:100%;box-sizing:border-box;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color 600ms}
+.space.flash{outline-color:var(--c);transition:none}
+.space.drop{outline:1.5px dashed var(--count);outline-offset:2px}
+.sh{display:flex;align-items:center;gap:9px;height:32px;padding:0 4px 0 8px}
+.sh i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.sh b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh small{font-size:12px;color:var(--hint);flex:none}
+.sh input{flex:1;min-width:0;height:26px;border-radius:8px;border:0;outline:1.5px solid #4a4a52;background:var(--pop);color:var(--ghost);font-size:14px;font-weight:600;padding:0 8px}
+.more{margin-left:auto;width:28px;height:28px;border-radius:14px;border:0;background:none;color:var(--hint);font-size:16px;letter-spacing:1px;cursor:pointer;flex:none;display:grid;place-items:center;padding:0 0 6px;box-sizing:border-box}
+.more:hover,.more.on{background:var(--hover);color:var(--ghost)}
+
+.it{display:flex;align-items:center;gap:9px;height:32px;padding:0 8px;border-radius:10px;font-size:13px;cursor:pointer;min-width:0;color:var(--ghost);text-decoration:none;position:relative}
+.it:hover{background:var(--hover)}
+.fi{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--on);flex:none;color:var(--ghost)}
+.fi.img{background:none}
+.fi img{width:16px;height:16px}
+.fi svg{width:15px;height:15px;color:var(--sec)}
+.it>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it small{font-size:11.5px;color:var(--hint);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.cv{width:14px;height:14px;color:var(--hint);transition:transform 160ms;flex:none}
+.it.open>.cv{transform:rotate(90deg)}
+.gap{width:14px;flex:none}
+.kids{margin-left:18px;border-left:1px solid var(--line);padding-left:6px}
+.dragging{opacity:.4}
+.it.into{background:#2e2e2e;outline:1.5px dashed var(--count);outline-offset:-1.5px}
+.it.before::before,.chip.before::before{content:"";position:absolute;background:var(--ghost);border-radius:1px}
+.it.before::before{left:8px;right:8px;top:-1px;height:2px}
+.chip.before::before{top:4px;bottom:4px;left:-4px;width:2px}
+.it.after::before{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--ghost);border-radius:1px}
+.addrow{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;font-size:12.5px;color:var(--hint);border-radius:10px;cursor:pointer}
+.addrow:hover{background:var(--hover);color:var(--sec)}
+.addrow input{flex:1;min-width:0;height:26px;border-radius:8px;border:0;outline:1.5px solid #4a4a52;background:var(--pop);color:var(--ghost);font-size:12.5px;padding:0 8px}
+.note{font-size:12px;color:var(--hint);padding:2px 8px 6px}
+.none{font-size:12.5px;color:var(--hint);padding:6px 8px 8px}
+.msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
 </style>
 </head>
 <body>
-<div class="newtab">
-  <form class="bigsearch" id="f"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="m12.2 12.2 3.8 3.8"/></svg><input id="q" autofocus spellcheck="false" autocomplete="off" placeholder="Search the web or type an address"></form>
-  <div class="engine" id="eng">Searches with DuckDuckGo, the same as Search's web line</div>
-  <div class="lbl">Bookmarks</div>
-  <div class="bm" id="bm"></div>
-</div>
+<div class="wrap" id="np" hidden></div>
+<div class="msg" id="msg" hidden></div>
 <script>
-function toUrl(t){
-  t=t.trim(); if(!t) return null;
-  if(/^[a-z][a-z0-9+.-]*:\/\//i.test(t)||/^(about|chrome|data|view-source):/i.test(t)) return t;
-  if(!/\s/.test(t)&&(/^[^\s\/:]+\.[a-z]{2,}(:\d+)?([\/?#].*)?$/i.test(t)||/^localhost(:\d+)?([\/?#].*)?$/i.test(t)||/^\d{1,3}(\.\d{1,3}){3}(:\d+)?([\/?#].*)?$/.test(t))) return 'https://'+t;
-  return 'https://duckduckgo.com/?q='+encodeURIComponent(t);
+"use strict";
+// ---- talking to the browser: OBStartChild/OBStartParent answer this page.
+let seq=0;
+const waiting=new Map();
+window.addEventListener("OBResponse",e=>{
+  let o; try{o=JSON.parse(e.detail)}catch(x){return}
+  if(o.changed){reload();return}
+  const w=waiting.get(o.id); if(!w) return;
+  waiting.delete(o.id); o.ok?w.res(o.r):w.rej(new Error(o.err));
+});
+function ask(c,o){
+  return new Promise((res,rej)=>{
+    const id=++seq; waiting.set(id,{res,rej});
+    document.dispatchEvent(new CustomEvent("OBRequest",{bubbles:true,detail:JSON.stringify(Object.assign({c,id},o||{}))}));
+  });
 }
+
+// ---- state
 const $=id=>document.getElementById(id);
-// On Firefox the start page keeps its own bookmarks, in this browser's storage.
-const DEFAULTS=[{u:'https://mail.google.com/',t:'Mail'},{u:'https://www.youtube.com/',t:'YouTube'},
-  {u:'https://weather.com/',t:'Weather'},{u:'https://www.netflix.com/',t:'Netflix'},{u:'https://docs.google.com/',t:'Docs'}];
-function load(){try{const v=JSON.parse(localStorage.getItem('ob-bookmarks')||'null');if(Array.isArray(v))return v}catch(e){}return DEFAULTS.slice()}
-function save(){try{localStorage.setItem('ob-bookmarks',JSON.stringify(bookmarks))}catch(e){}}
-function send(o){
-  if(o.c==='bmadd'&&!bookmarks.some(b=>b.u===o.u)){let h=o.u;try{h=new URL(o.u).host.replace(/^www\./,'')}catch(e){}bookmarks.push({u:o.u,t:h})}
-  else if(o.c==='bmdel')bookmarks=bookmarks.filter(b=>b.u!==o.u);
-  else return;
-  save();showBookmarks();
-}
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ENGINE=$('eng').textContent, PLACEHOLDER=$('q').placeholder;
-let bookmarks=load(), adding=false;
+const np=$("np");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const UNSORTED={g:"unsorted",t:"Not sorted yet",c:"#9a9a9a"};
+let data=null, nodes=new Map(), parentOf=new Map();
+let openSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null;
+const icons=new Map(), asked=new Set();
+try{barOpen=localStorage.getItem("ob-bar-open")==="1"}catch(e){}
 
-function showBookmarks(){
-  $('bm').innerHTML=bookmarks.map(b=>{
-    const name=b.t||b.u;
-    return '<a class="bmi" href="'+esc(b.u)+'" title="'+esc(name)+'"><i>'+esc(name.trim().charAt(0).toUpperCase())+'</i><span>'+esc(name)+'</span><b data-del="'+esc(b.u)+'" title="Remove">×</b></a>';
-  }).join('')+'<div class="bmi add'+(adding?' on':'')+'" id="add"><i>+</i><span>Add</span></div>';
-}
+const FOLDER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>';
+const CV='<svg class="cv" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 4 4-4 4"/></svg>';
+const DN='<svg class="dn" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg>';
+const isF=n=>Array.isArray(n.k);
+const host=u=>{try{return new URL(u).host.replace(/^www\./,"")}catch(e){return u}};
+const name=n=>n.t||(n.u?host(n.u):"Untitled");
 
-// The Add tile uses the search box: type an address and press Enter to add
-// it; Esc, or clicking Add again, goes back to searching.
-function setAdding(on){
-  adding=on;
-  $('q').placeholder=on?'Type the address of a site to add':PLACEHOLDER;
-  $('eng').textContent=on?'Press Enter to add it to your bookmarks, or Esc to cancel':ENGINE;
-  if(on){$('q').value='';$('q').focus()}
-  showBookmarks();
+function index(){
+  nodes=new Map(); parentOf=new Map();
+  const walk=(list,p)=>list.forEach((n,i)=>{nodes.set(n.g,n);parentOf.set(n.g,{p,i});if(isF(n))walk(n.k,n.g)});
+  walk(data.bar,"bar"); walk(data.unsorted,"unsorted");
+  data.spaces.forEach(s=>{nodes.set(s.g,s);walk(s.k,s.g)});
 }
+const spaceList=()=>[...data.spaces,Object.assign({},UNSORTED,{k:data.unsorted})];
+const spaceById=g=>spaceList().find(s=>s.g===g);
 
-$('bm').addEventListener('click',e=>{
-  const d=e.target.closest('[data-del]');
-  if(d){e.preventDefault();send({c:'bmdel',u:d.dataset.del});return}
-  if(e.target.closest('#add')) setAdding(!adding);
-});
-$('q').addEventListener('keydown',e=>{if(e.key==='Escape'&&adding)setAdding(false)});
-$('f').addEventListener('submit',e=>{
-  e.preventDefault();
-  const t=$('q').value.trim();
-  if(adding){
-    const u=toUrl(t);
-    if(!u||u.startsWith('https://duckduckgo.com/?q=')){$('eng').textContent='That does not look like an address. Try one like example.com';return}
-    send({c:'bmadd',u:new URL(u).href});
-    $('q').value='';
-    setAdding(false);
-    return;
+// ---- drawing
+function fi(n){
+  if(isF(n)) return `<div class="fi">${FOLDER}</div>`;
+  const ic=icons.get(n.u);
+  if(ic) return `<div class="fi img"><img src="${esc(ic)}" alt=""></div>`;
+  const t=name(n).trim();
+  const first=/^\p{Extended_Pictographic}/u.test(t)?[...t][0]:t.charAt(0).toUpperCase();
+  return `<div class="fi">${esc(first)}</div>`;
+}
+const countSites=n=>isF(n)?n.k.reduce((a,k)=>a+countSites(k),0):1;
+function sub(n){
+  if(!isF(n)) return esc(host(n.u));
+  if(!n.k.length) return "Empty";
+  return n.k.every(k=>!isF(k))?n.k.length+(n.k.length===1?" site":" sites"):n.k.length+" inside";
+}
+const q=()=>find.toLowerCase();
+const matches=n=>!find||name(n).toLowerCase().includes(q())||(n.u||"").toLowerCase().includes(q())||(isF(n)&&n.k.some(matches));
+function item(n){
+  if(!matches(n)) return "";
+  const folder=isF(n), can=folder&&n.k.length, open=can&&(openSet.has(n.g)||(find&&n.k.some(matches)));
+  const tag=folder?"div":"a", href=folder?"":` href="${esc(n.u)}"`;
+  let h=`<${tag} class="it${open?" open":""}" draggable="true" data-g="${esc(n.g)}"${href} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${can?CV:'<i class="gap"></i>'}${fi(n)}<span>${esc(name(n))}</span><small>${sub(n)}</small></${tag}>`;
+  if(open) h+=`<div class="kids">${n.k.map(item).join("")}</div>`;
+  return h;
+}
+function render(){
+  if(!data) return;
+  const spaces=spaceList();
+  const keepFind=document.activeElement&&document.activeElement.id==="find", pos=keepFind?document.activeElement.selectionStart:0;
+  np.innerHTML=`
+  <div class="hd"><b>Bookmarks bar</b><small>${data.bar.length}</small><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>
+  <div class="barw" id="barw"><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
+    const folder=isF(n);
+    return `<${folder?"div":"a"} class="chip${pop&&pop.kind==="folder"&&pop.g===n.g?" on":""}" draggable="true" data-g="${esc(n.g)}"${folder?"":` href="${esc(n.u)}"`} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}<span>${esc(name(n))}</span>${folder?DN:""}</${folder?"div":"a"}>`}).join(""):'<div class="empty">Drag a bookmark here to keep it on the bar</div>'}</div></div>
+  <div class="sect"><div class="hd"><b>Spaces</b><small>${data.spaces.length}</small></div></div>
+  <div class="tools">${spaces.map(s=>`<button class="sp" data-jump="${esc(s.g)}" style="--c:${esc(s.c)}"><i></i>${esc(s.t)}</button>`).join("")}<button class="sp add" id="newspace">+ New space</button>
+    <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a bookmark" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>
+  <div class="coll">${spaces.map(s=>{
+    const v=s.k.filter(matches), un=s.g==="unsorted";
+    if(un&&!s.k.length&&!find) return "";
+    const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Space name">`:`<b>${esc(s.t)}</b><small>${s.k.length}</small>`;
+    const body=v.map(item).join("")||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag bookmarks here</div>');
+    const add=un?"":adding===s.g?`<div class="addrow"><input id="addin" placeholder="An address, or a name for a new folder" spellcheck="false" autocomplete="off"></div>`:`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
+    return `<div class="space" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things into a Space, or make a Space from a folder with ⋯.</div>':""}${body}${add}</div>`;
+  }).join("")}</div>`;
+  if(pop) drawPop();
+  fitBar();
+  if(keepFind){const f=$("find");f.focus();f.setSelectionRange(pos,pos)}
+  if(renaming){const r=$("rename");if(r&&document.activeElement!==r){r.focus();r.select()}}
+  if(adding){const a=$("addin");if(a&&document.activeElement!==a)a.focus()}
+  wantIcons();
+}
+// Show all appears only when the bar holds more than one row.
+function fitBar(){
+  const bar=$("bar"), tg=$("tg"); if(!bar) return;
+  const full=bar.scrollHeight;
+  bar.style.setProperty("--full",full+"px");
+  const more=full>32;
+  tg.hidden=!more;
+  bar.classList.toggle("fade",more&&!barOpen);
+}
+addEventListener("resize",()=>{fitBar();if(pop)drawPop()});
+
+function wantIcons(){
+  const urls=[];
+  const walk=l=>l.forEach(n=>{if(isF(n))walk(n.k);else if(!asked.has(n.u)){asked.add(n.u);urls.push(n.u)}});
+  walk(data.bar);walk(data.unsorted);data.spaces.forEach(s=>walk(s.k));
+  if(!urls.length) return;
+  for(let i=0;i<urls.length;i+=200){
+    ask("icons",{urls:urls.slice(i,i+200)}).then(m=>{
+      let any=false;
+      for(const u in m){const d=m[u];if(typeof d==="string"&&/^data:image\//.test(d)){icons.set(u,d);any=true}}
+      if(any&&!renaming&&!adding) render();
+    }).catch(()=>{});
   }
-  const u=toUrl(t); if(u) location.href=u;
+}
+
+// ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
+function drawPop(){
+  let el=$("pop"); if(el) el.remove();
+  const anchor=pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
+  if(!anchor){pop=null;return}
+  el=document.createElement("div"); el.className="pop"; el.id="pop";
+  if(pop.kind==="folder"){
+    const f=nodes.get(pop.g);
+    el.innerHTML=(f.k.length?f.k.map(item).join(""):'<div class="none">This folder is empty</div>')+
+      (countSites(f)?`<div class="sep"></div><div class="cmd" data-cmd="openAll">Open all in a tab group</div>`:"");
+  }else el.innerHTML=menuFor(pop.g);
+  np.appendChild(el);
+  const r=anchor.getBoundingClientRect(), w=np.getBoundingClientRect();
+  const left=pop.kind==="folder"?r.left-w.left:r.right-w.left-el.offsetWidth;
+  el.style.left=Math.max(0,Math.min(left,np.clientWidth-el.offsetWidth))+"px";
+  el.style.top=(r.bottom-w.top+6)+"px";
+}
+function menuFor(g){
+  const s=spaceById(g), un=g==="unsorted";
+  const folders=s.k.filter(isF);
+  let h="";
+  if(!un){
+    h+=`<div class="cmd" data-cmd="rename">Rename</div><div class="lbl">Colour</div><div class="dots">${data.palette.map(c=>`<button data-colour="${c}" style="--c:${c}" class="${c===s.c?"on":""}" aria-label="Colour ${c}"></button>`).join("")}</div><div class="sep"></div>`;
+  }
+  h+=`<div class="lbl">Make a Space from a folder</div>`;
+  h+=folders.length?folders.map(f=>`<div class="cmd" data-make="${esc(f.g)}">${esc(name(f))}</div>`).join(""):`<div class="cmd off">No folders in this Space</div>`;
+  if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a Space</div>`;
+  return h;
+}
+function closePop(){if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on").forEach(x=>x.classList.remove("on"))}}
+
+// ---- clicks
+function openUrl(u,e){
+  if(e.button===1||e.ctrlKey||e.metaKey) ask("open",{url:u,where:"tab",background:!e.shiftKey});
+  else location.href=u;
+}
+np.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.closest("#tg")){barOpen=!barOpen;try{localStorage.setItem("ob-bar-open",barOpen?"1":"0")}catch(x){}closePop();render();return}
+  if(t.closest("#pop")){
+    const c=t.closest("[data-cmd]"), col=t.closest("[data-colour]"), mk=t.closest("[data-make]");
+    if(c&&c.dataset.cmd==="openAll"){const g=pop.g;closePop();ask("openAll",{g});e.preventDefault();return}
+    if(c&&c.dataset.cmd==="rename"){renaming=pop.g;closePop();render();return}
+    if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeSpace",{g}).then(reload);return}
+    if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
+    if(mk){const g=mk.dataset.make;closePop();ask("makeSpace",{g}).then(()=>reload().then(()=>jump(g)));return}
+  }
+  const chip=t.closest(".chip");
+  if(chip&&!t.closest("#pop")){
+    const n=nodes.get(chip.dataset.g); if(!n) return;
+    if(isF(n)){e.preventDefault();const same=pop&&pop.kind==="folder"&&pop.g===n.g;closePop();if(!same){pop={kind:"folder",g:n.g};chip.classList.add("on");drawPop()}return}
+    e.preventDefault();openUrl(n.u,e);return;
+  }
+  const more=t.closest("[data-more]");
+  if(more){const same=pop&&pop.kind==="space"&&pop.g===more.dataset.more;closePop();if(!same){pop={kind:"space",g:more.dataset.more};more.classList.add("on");drawPop()}return}
+  if(pop&&!t.closest("#pop")) closePop();
+  const j=t.closest("[data-jump]"); if(j){jump(j.dataset.jump);return}
+  if(t.closest("#newspace")){ask("newSpace",{t:"New space"}).then(g=>{renaming=g;return reload()}).then(()=>jump(renaming));return}
+  const ad=t.closest("[data-add]"); if(ad){adding=ad.dataset.add;renaming=null;render();return}
+  const it=t.closest(".it");
+  if(it){
+    const n=nodes.get(it.dataset.g); if(!n) return;
+    if(isF(n)){if(n.k.length){openSet.has(n.g)?openSet.delete(n.g):openSet.add(n.g);render()}return}
+    e.preventDefault();openUrl(n.u,e);
+  }
 });
-showBookmarks();
+np.addEventListener("auxclick",e=>{
+  if(e.button!==1) return;
+  const a=e.target.closest("a.it,a.chip"); if(!a) return;
+  const n=nodes.get(a.dataset.g); if(n&&n.u){e.preventDefault();openUrl(n.u,e)}
+});
+function jump(g){
+  const el=document.getElementById("sp-"+g); if(!el) return;
+  scrollTo({top:el.getBoundingClientRect().top+scrollY-20,behavior:"smooth"});
+  el.classList.add("flash"); requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove("flash")));
+}
+np.addEventListener("input",e=>{if(e.target.id==="find"){find=e.target.value.trim();render()}});
+np.addEventListener("keydown",e=>{
+  if(e.target.id==="rename"){
+    if(e.key==="Enter"){const g=renaming,t=e.target.value.trim();renaming=null;if(t){spaceById(g).t=t;ask("rename",{g,t})}render()}
+    if(e.key==="Escape"){renaming=null;render()}
+  }
+  if(e.target.id==="addin"){
+    if(e.key==="Escape"){adding=null;render();return}
+    if(e.key!=="Enter") return;
+    const v=e.target.value.trim(), to=adding; if(!v){adding=null;render();return}
+    const u=toUrl(v); adding=null;
+    ask("add",u?{to,url:u}:{to,t:v}).then(reload);
+  }
+  if(e.target.id==="find"&&e.key==="Escape"){find="";render()}
+});
+np.addEventListener("focusout",e=>{
+  if(e.target.id==="rename"&&renaming){const g=renaming,t=e.target.value.trim();renaming=null;if(t&&t!==spaceById(g).t){spaceById(g).t=t;ask("rename",{g,t})}setTimeout(render)}
+  if(e.target.id==="addin"&&adding&&!e.target.value.trim()){adding=null;setTimeout(render)}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&pop){closePop();return}
+  if(e.key==="/"&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();$("find")?.focus()}
+});
+function toUrl(t){
+  if(/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+  if(!/\s/.test(t)&&(/^[^\s\/:]+\.[a-z]{2,}(:\d+)?([\/?#].*)?$/i.test(t)||/^localhost(:\d+)?([\/?#].*)?$/i.test(t))) return "https://"+t;
+  return null;
+}
+
+// ---- drag and drop: between Spaces, into folders, onto and along the bar
+let drag=null, mark=null;
+function clearMarks(){np.querySelectorAll(".drop,.into,.before,.after").forEach(x=>x.classList.remove("drop","into","before","after"));mark=null}
+np.addEventListener("dragstart",e=>{
+  const el=e.target.closest&&e.target.closest(".it,.chip"); if(!el||renaming) return;
+  const n=nodes.get(el.dataset.g); if(!n) return;
+  drag={g:n.g,el}; closePop();
+  el.classList.add("dragging");
+  e.dataTransfer.effectAllowed="copyMove";
+  if(n.u){e.dataTransfer.setData("text/uri-list",n.u);e.dataTransfer.setData("text/plain",n.u)}
+  else e.dataTransfer.setData("text/plain",name(n));
+});
+np.addEventListener("dragend",()=>{drag=null;np.querySelectorAll(".dragging").forEach(x=>x.classList.remove("dragging"));clearMarks()});
+// The folder an item really sits in (Not sorted yet gathers several).
+function realParent(g){const p=parentOf.get(g)?.p;return p==="unsorted"?nodes.get(g).rp:p}
+const inside=(g,anc)=>{for(let p=g;p&&nodes.has(p);p=parentOf.get(p)?.p) if(p===anc) return true;return false};
+// Where the pointer would drop: {to, index, el, how}.
+function target(e){
+  const box=e.target.closest&&e.target.closest(".space,#bar"); if(!box) return null;
+  const to=box.dataset.to;
+  const row=e.target.closest(box.id==="bar"?".chip":".it");
+  if(row&&row.dataset.g!==drag.g){
+    const n=nodes.get(row.dataset.g), r=row.getBoundingClientRect();
+    if(box.id==="bar"){const after=e.clientX>r.left+r.width/2;return {to:"bar",index:n.i+(after?1:0),el:after?row.nextElementSibling:row,how:"before",box}}
+    const y=(e.clientY-r.top)/r.height;
+    if(isF(n)&&y>.25&&y<.75&&!inside(n.g,drag.g)) return {to:n.g,index:-1,el:row,how:"into",box};
+    return {to:realParent(n.g),index:n.i+(y>=.5?1:0),el:row,how:y>=.5?"after":"before",box};
+  }
+  return {to,index:to==="bar"||to==="unsorted"?-1:0,el:null,how:null,box};
+}
+np.addEventListener("dragover",e=>{
+  if(!drag) return;
+  const t=target(e); if(!t) return;
+  if(inside(t.to,drag.g)) return;
+  e.preventDefault();
+  const fromBar=realParent(drag.g)==="bar";
+  e.dataTransfer.dropEffect=(t.to==="bar"&&!fromBar)?"copy":"move";
+  const key=t.to+"|"+t.index+"|"+t.how;
+  if(mark===key) return;
+  clearMarks(); mark=key;
+  t.box.classList.add("drop");
+  if(t.el&&t.how) t.el.classList.add(t.how);
+});
+np.addEventListener("dragleave",e=>{if(!e.relatedTarget||!np.contains(e.relatedTarget))clearMarks()});
+np.addEventListener("drop",e=>{
+  if(!drag) return;
+  const t=target(e); if(!t||inside(t.to,drag.g)) return;
+  e.preventDefault();
+  const g=drag.g, fromP=realParent(g), fromI=nodes.get(g).i;
+  let index=t.index;
+  // Firefox counts the new place after the item has left its old one.
+  if(fromP===t.to&&index>fromI) index--;
+  if(fromP===t.to&&index===fromI) {clearMarks();return}
+  if(t.how==="into") openSet.add(t.to);
+  clearMarks();
+  ask("move",{g,to:t.to,index}).then(reload);
+});
+
+// ---- loading
+async function reload(){
+  try{
+    data=await ask("load");
+    index();
+    if(pop&&!nodes.has(pop.g)&&!spaceById(pop.g)) pop=null;
+    $("msg").hidden=true; np.hidden=false;
+    render();
+  }catch(e){showMsg("Your bookmarks couldn't be read: "+e.message)}
+}
+function showMsg(t){$("msg").textContent=t;$("msg").hidden=false}
+const slow=setTimeout(()=>{if(!data)showMsg("Your bookmarks open in Output Browser's own new tab.")},2500);
+reload().then(()=>clearTimeout(slow));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)reload()});
 </script>
 </body>
 </html>

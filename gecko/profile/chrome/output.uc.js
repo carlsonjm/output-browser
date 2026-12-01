@@ -290,7 +290,31 @@
       }, 400);
     }
   }
+  // In the Bookmarks part of the menu, "Show bookmarks toolbar" (the bar is
+  // never shown) becomes "All bookmarks", which opens the organiser.
+  function shapeBookmarksView(view) {
+    const body = view.querySelector(".panel-subview-body") || view;
+    const old = view.querySelector("[id*='BookmarksToolbar' i], [id*='viewBookmarksToolbar' i]");
+    let ours = view.querySelector("#ob-all-bookmarks");
+    if (!ours) {
+      ours = doc.createXULElement("toolbarbutton");
+      ours.id = "ob-all-bookmarks";
+      ours.className = "subviewbutton";
+      ours.setAttribute("label", "All bookmarks");
+      ours.addEventListener("command", () => {
+        try { PanelUI.hide(); } catch (e) {}
+        window.obOpenOrganiser();
+      });
+      if (old) old.parentNode.insertBefore(ours, old);
+      else body.insertBefore(ours, body.firstChild);
+      log("menu: All bookmarks " + (old ? "in place of " + old.id : "added at the top"));
+    }
+    if (old) old.setAttribute("hidden", "true");
+  }
   function trimMenu() {
+    doc.addEventListener("ViewShowing", e => {
+      if (e.target.id === "PanelUI-bookmarks") { try { shapeBookmarksView(e.target); } catch (x) { log("bookmarks menu: " + x); } }
+    }, true);
     doc.addEventListener("ViewShowing", e => { if (e.target.id === "appMenu-mainView") shapeMenu(); }, true);
     doc.addEventListener("popupshowing", e => { if (e.target.id === "appMenu-popup") shapeMenu(); }, true);
   }
@@ -1073,12 +1097,63 @@
     if (moved) target.focus();
   }
 
-  // ---- start page and search
-  async function startPageAndSearch() {
+  // ---- the new tab page: our organiser, never Firefox Home.
+  // Firefox can put its own page back after we set ours (its built-in New Tab
+  // add-on starts after the first window), so ours is set again whenever the
+  // address changes away from it, and each step is logged.
+  function holdNewTabPage() {
     try {
       const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
-      AboutNewTab.newTabURL = START;
+      const put = why => {
+        if (AboutNewTab.newTabURL === START) return;
+        AboutNewTab.newTabURL = START;
+        log("new tab page: ours (" + why + "), now " + AboutNewTab.newTabURL);
+      };
+      put("window opened");
+      if (!AboutNewTab.__obHeld) {
+        AboutNewTab.__obHeld = true;
+        let again = 0;
+        Services.obs.addObserver((s, t, url) => {
+          if (url === START) return;
+          if (++again > 20) { log("new tab page: Firefox keeps changing it (" + url + "); left"); return; }
+          log("new tab page: Firefox set " + url);
+          Services.tm.dispatchToMainThread(() => put("put back"));
+        }, "newtab-url-changed");
+      }
+      if (window.gInitialPages && !gInitialPages.includes(START)) gInitialPages.push(START);
     } catch (e) { log("new tab page: " + e); }
+  }
+
+  // The organiser reaches the real bookmarks through a pair of helpers, one on
+  // each side of the page (OBStartParent/OBStartChild.sys.mjs). They answer only
+  // our start page.
+  function registerOrganiser() {
+    try {
+      ChromeUtils.registerWindowActor("OBStart", {
+        parent: { esModuleURI: "resource://outputbrowser/OBStartParent.sys.mjs" },
+        child: {
+          esModuleURI: "resource://outputbrowser/OBStartChild.sys.mjs",
+          events: { OBRequest: { wantUntrusted: true } },
+        },
+        matches: [START + "*"],
+        messageManagerGroups: ["browsers"],
+      });
+      log("organiser: helpers ready for " + START);
+    } catch (e) {
+      if (!/already|NotSupported/i.test(String(e))) log("organiser: " + e);
+    }
+  }
+  window.obOpenOrganiser = () => {
+    const tab = gBrowser.tabs.find(t => t.linkedBrowser?.currentURI?.spec?.startsWith(START));
+    if (tab) gBrowser.selectedTab = tab;
+    else gBrowser.selectedTab = gBrowser.addTrustedTab(START);
+    log("menu: All bookmarks opened the organiser");
+  };
+
+  // ---- start page and search
+  async function startPageAndSearch() {
+    holdNewTabPage();
+    registerOrganiser();
     // Our start page shows an empty address, as a new tab should.
     if (window.gInitialPages && !gInitialPages.includes(START)) gInitialPages.push(START);
     try {
