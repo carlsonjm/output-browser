@@ -1167,24 +1167,12 @@
     // them, you move first to the nearest tab outside the group (the one
     // after it, else the one before); if every tab is in the group, a new
     // tab opens outside it so the group can still fold.
+    // Folding a group with the tab you're on keeps that tab in the row (the
+    // other tabs tuck away behind the name pill); you stay on your page.
     const leaveGroup = g => {
       const sel = gBrowser.selectedTab;
-      if (!sel || sel.group !== g) return;
-      const tabs = gBrowser.visibleTabs.filter(t => !t.hidden);
-      const i = tabs.indexOf(sel);
-      const out = t => t && t.group !== g && !t.closing;
-      let next = null;
-      for (let d = 1; d < tabs.length && !next; d++) {
-        if (out(tabs[i + d])) next = tabs[i + d];
-        else if (out(tabs[i - d])) next = tabs[i - d];
-      }
-      if (next) { gBrowser.selectedTab = next; log("group: folded, moved to the nearest tab outside it"); return; }
-      try {
-        const t = gBrowser.addTrustedTab((typeof BROWSER_NEW_TAB_URL === "string" && BROWSER_NEW_TAB_URL) || "about:newtab", { index: gBrowser.tabs.length });
-        if (t.group) gBrowser.ungroupTab?.(t);
-        gBrowser.selectedTab = t;
-        log("group: folded, every tab was in it, opened a new tab outside");
-      } catch (e) { log("group: fold, new tab failed: " + e); }
+      setTimeout(() => log("group: folded" + (sel?.group === g ? ", the tab you're on stays shown" : "") +
+        (gBrowser.selectedTab !== sel ? " (Firefox moved you to another tab)" : "")), 0);
     };
     strip.addEventListener("click", e => {
       if (e.button !== 0 || e.defaultPrevented) return;

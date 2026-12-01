@@ -430,24 +430,30 @@
 #TabsToolbar tab-group .tab-group-label-container::before,
 #TabsToolbar tab-group .tab-group-label-container::after,
 #TabsToolbar tab-group .tab-group-label::after { display: none !important; content: none !important; }
-#TabsToolbar tab-group .tab-group-label {
+#TabsToolbar tab-group[collapsed] .tab-group-label {
   height: 20px !important; min-height: 20px !important; padding: 0 7px !important; margin: 0 !important;
   border: 0 !important; border-radius: 10px !important;
   background: var(--tab-group-color) !important; color: #141414 !important;
   font-size: 11px !important; font-weight: 600 !important; line-height: 20px !important;
   max-width: 96px !important; overflow: hidden !important; text-overflow: ellipsis !important;
   outline: none !important; box-shadow: none !important; text-decoration: none !important;
+}
+#TabsToolbar tab-group .tab-group-label {
+  margin: 0 !important; border: 0 !important; background: var(--tab-group-color) !important;
+  outline: none !important; box-shadow: none !important; text-decoration: none !important;
+  font-size: 11px !important; font-weight: 600 !important; line-height: 20px !important;
+  overflow: hidden !important; white-space: nowrap !important;
   transition: max-width 220ms cubic-bezier(.65,0,.35,1), min-width 220ms cubic-bezier(.65,0,.35,1),
               height 220ms cubic-bezier(.65,0,.35,1), padding 220ms cubic-bezier(.65,0,.35,1),
               border-radius 220ms cubic-bezier(.65,0,.35,1), color 120ms linear !important;
 }
-/* A folded group's name pill shrinks to a dot in the group's colour; opening
-   the group fills it back out to its pill and name. */
-#TabsToolbar tab-group[collapsed] .tab-group-label {
+/* An open group's mark is a dot in its colour; folding the group fills the
+   dot out to the name pill. */
+#TabsToolbar tab-group:not([collapsed]) .tab-group-label {
   height: 12px !important; min-height: 12px !important; min-width: 12px !important; max-width: 12px !important;
   padding: 0 !important; border-radius: 6px !important; color: transparent !important;
 }
-#TabsToolbar tab-group[collapsed] .tab-group-label-container { min-width: 24px !important; justify-content: center !important; }
+#TabsToolbar tab-group:not([collapsed]) .tab-group-label-container { min-width: 24px !important; justify-content: center !important; }
 #TabsToolbar tab-group .tab-group-line, #TabsToolbar .tab-group-line,
 #TabsToolbar tab-group .tab-group-overflow-count-container { display: none !important; }
 /* A grouped tab is a full tab: the same width and height as any other. */
@@ -502,7 +508,7 @@
 /* Folded: only the name pill is left. No count; every tab in the group is
    hidden, the one you were on too (the page moves to a tab outside first). */
 #TabsToolbar tab-group[collapsed] { gap: 0 !important; }
-#TabsToolbar tab-group[collapsed] .tabbrowser-tab { display: none !important; }
+#TabsToolbar tab-group[collapsed] .tabbrowser-tab:not([selected]) { display: none !important; }
 
 /* A tab pulled down out of the row: the row closes where it was, and the piece
    under the pointer is the tab from then on (output.uc.js, liftTab). */
@@ -633,10 +639,10 @@
    tab's fill is half way, so they never fade into it. */
 #TabsToolbar .tabbrowser-tab :is(.tab-content, .tab-close-button) { transition: color 0s linear 110ms, fill 0s linear 110ms !important; }
 #navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected] :is(.tab-content, .tab-close-button) { transition-delay: 150ms !important; }
-/* A grouped tab you're on keeps its ring in the group's colour and takes its
-   page's colour, but stays a whole pill: it doesn't run down into the page. */
+/* A grouped tab you're on takes its page's colour but stays a floating
+   segment of its group: it doesn't run down into the page. */
 #navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
-  border-bottom-left-radius: 10px !important; border-bottom-right-radius: 10px !important;
+  border-radius: var(--ob-rl) var(--ob-rr) var(--ob-rr) var(--ob-rl) !important;
 }
 #navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::after {
   clip-path: inset(100% 0 0 0) !important;
@@ -646,3 +652,36 @@
   #TabsToolbar .tabbrowser-tab .tab-background::after,
   #TabsToolbar .tabbrowser-tab .tab-background::before, #tabbrowser-tabbox { transition: none !important; }
 }
+
+/* ---- Groups as floating segments. A group is its dot (or, folded, its
+   name pill) and then its tabs as icon segments 2 px apart, rounded only at
+   the group's two ends. The tab you're on grows to a full tab with its name,
+   in its page's colour, and stays in the row; leaving it shrinks it back to
+   its icon. No ring: the tab you're on already shows which one is open. */
+#TabsToolbar tab-group { gap: 0 !important; }
+#TabsToolbar tab-group .tab-group-label-container { margin-inline-end: 6px !important; }
+#TabsToolbar tab-group .tabbrowser-tab + .tabbrowser-tab { margin-inline-start: 2px !important; }
+#TabsToolbar tab-group .tabbrowser-tab { --ob-rl: 4px; --ob-rr: 4px; }
+#TabsToolbar tab-group .tabbrowser-tab:first-of-type { --ob-rl: 10px; }
+#TabsToolbar tab-group .tabbrowser-tab:last-of-type,
+#TabsToolbar tab-group[collapsed] .tabbrowser-tab { --ob-rr: 10px; }
+#TabsToolbar tab-group[collapsed] .tabbrowser-tab { --ob-rl: 10px; }
+#TabsToolbar tab-group .tabbrowser-tab .tab-background {
+  outline: none !important;
+  border-radius: var(--ob-rl) var(--ob-rr) var(--ob-rr) var(--ob-rl) !important;
+}
+#TabsToolbar tab-group .tabbrowser-tab[fadein]:not([closing]) {
+  transition: width 240ms cubic-bezier(.65,0,.35,1), min-width 240ms cubic-bezier(.65,0,.35,1),
+              max-width 240ms cubic-bezier(.65,0,.35,1), flex-basis 240ms cubic-bezier(.65,0,.35,1) !important;
+}
+#TabsToolbar tab-group .tabbrowser-tab[fadein]:not([closing]):not([selected]) {
+  flex: 0 0 32px !important; width: 32px !important; min-width: 32px !important; max-width: 32px !important;
+}
+#TabsToolbar tab-group .tabbrowser-tab:not([selected]) .tab-content { padding: 0 !important; justify-content: center !important; }
+#TabsToolbar tab-group .tabbrowser-tab:not([selected]) :is(.tab-label-container, .tab-close-button) { display: none !important; }
+#TabsToolbar tab-group .tabbrowser-tab:not([selected]) .tab-icon-stack { margin: 0 !important; }
+
+/* ---- A tab whose page is unloaded (asleep until you tap it) shows a dimmed,
+   grey icon and name. */
+#TabsToolbar .tabbrowser-tab[pending]:not([selected]) :is(.tab-icon-image, .tab-icon-stack) { opacity: .42 !important; filter: grayscale(1) !important; }
+#TabsToolbar .tabbrowser-tab[pending]:not([selected]) .tab-label-container { opacity: .6 !important; }
