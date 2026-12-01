@@ -713,9 +713,11 @@
 #TabsToolbar tab-group .tabbrowser-tab:not([selected]):not([image]) .tab-icon-stack::after { display: block !important; }
 /* A tab with no icon of its own, once it's too small for its name, shows a
    plain page mark so it is never an empty pill. */
+#TabsToolbar .tabbrowser-tab:not([image]) .tab-icon-stack { position: relative !important; min-width: 12px !important; min-height: 12px !important; }
 #TabsToolbar .tabbrowser-tab .tab-icon-stack::after {
-  content: ""; display: none; width: 16px; height: 16px; grid-area: 1 / 1; align-self: center; justify-self: center;
-  background: url("chrome://global/skin/icons/defaultFavicon.svg") center / 16px no-repeat;
+  content: ""; display: none; position: absolute !important; inset: 0 !important; margin: auto !important;
+  width: 12px !important; height: 12px !important; min-width: 0 !important; min-height: 0 !important;
+  background: url("chrome://global/skin/icons/defaultFavicon.svg") center / 12px 12px no-repeat !important;
   -moz-context-properties: fill; fill: var(--ob-sec);
 }
 #TabsToolbar .tabbrowser-tab[pending]:not([image]) .tab-icon-stack::after { opacity: .5; }
@@ -745,3 +747,28 @@
 #tabbrowser-tabs[ob-crowded] .tabbrowser-tab:not(tab-group .tabbrowser-tab)[selected][fadein]:not([closing]):not([pinned]) {
   flex: 0 0 160px !important; min-width: 160px !important;
 }
+
+
+/* ---- The strip lines up with the page box below it: the first tab's edge
+   on the page's left edge, the + on its right edge, nothing past either. */
+#TabsToolbar { padding-inline: 5px !important; }
+#tabbrowser-tabs, #tabbrowser-arrowscrollbox, #pinned-tabs-container {
+  margin-inline: 0 !important; padding-inline: 0 !important;
+}
+#tabbrowser-tabs { flex: 1 1 0 !important; min-width: 0 !important; }
+/* + always sits at the right end of the strip, not after the last tab. */
+#tabs-newtab-button { display: none !important; }
+#TabsToolbar #new-tab-button {
+  display: flex !important; visibility: visible !important;
+  margin: 0 0 0 6px !important; margin-inline-end: 3px !important; padding: 0 !important;
+  -moz-window-dragging: no-drag; align-self: center !important;
+}
+#TabsToolbar #new-tab-button .toolbarbutton-icon {
+  width: 32px !important; height: 32px !important; padding: 8px !important;
+  border-radius: 16px !important; background: transparent !important;
+}
+#TabsToolbar #new-tab-button:hover .toolbarbutton-icon { background: var(--ob-hover) !important; }
+#TabsToolbar #new-tab-button:active .toolbarbutton-icon { background: var(--ob-sel) !important; }
+/* No fade at the strip's ends when it scrolls. */
+#tabbrowser-arrowscrollbox::part(overflow-start-indicator),
+#tabbrowser-arrowscrollbox::part(overflow-end-indicator) { display: none !important; }

@@ -1425,6 +1425,31 @@
     new ResizeObserver(() => requestAnimationFrame(crowdCheck)).observe(gBrowser.tabContainer);
     for (const ev of ["TabOpen", "TabClose", "TabSelect"])
       gBrowser.tabContainer.addEventListener(ev, () => setTimeout(crowdCheck, 300));
+    // + lives at the right end of the strip (Firefox's own new tab button,
+    // put back there if it was moved away).
+    try {
+      if (CustomizableUI.getPlacementOfWidget("new-tab-button")?.area !== "TabsToolbar")
+        CustomizableUI.addWidgetToArea("new-tab-button", "TabsToolbar");
+    } catch (e) { log("new tab button: " + e); }
+    // The mouse wheel and a touchpad scroll a crowded strip sideways.
+    gBrowser.tabContainer.addEventListener("wheel", e => {
+      const asb = gBrowser.tabContainer.arrowScrollbox;
+      if (!asb || !gBrowser.tabContainer.hasAttribute("overflow")) return;
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!d) return;
+      const px = e.deltaMode === 1 ? d * 32 : e.deltaMode === 2 ? d * 400 : d;
+      asb.scrollbox.scrollLeft += px;
+      e.preventDefault(); e.stopPropagation();
+    }, { capture: true, passive: false });
+    // Ctrl+Shift+L's layout line names where the strip meets the page's edges.
+    window.obDescribeEdges = () => {
+      const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect();
+      const first = gBrowser.tabs[0]?.querySelector(".tab-background")?.getBoundingClientRect();
+      const plus = doc.querySelector("#new-tab-button .toolbarbutton-icon")?.getBoundingClientRect();
+      return page ? "strip edges: first tab " + Math.round((first?.left ?? 0) - page.left) + " px from the page's left, + " +
+        Math.round(page.right - (plus?.right ?? 0)) + " px from its right" : "";
+    };
+    setTimeout(() => log(window.obDescribeEdges()), 1500);
     const groupsFirst = () => {
       timer = 0;
       if (ordering) return;
