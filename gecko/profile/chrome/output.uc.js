@@ -1491,6 +1491,14 @@
       if (!root) return;
       for (const el of root.querySelectorAll("#scrollbutton-up, #scrollbutton-down, .scrollbutton-up, .scrollbutton-down, [part~='scrollbutton-up'], [part~='scrollbutton-down'], [part~='overflow-start-indicator'], [part~='overflow-end-indicator']"))
         el.style.setProperty("display", "none", "important");
+      // Scrolled, tabs fade out over a short distance at each end instead of
+      // being cut straight off where they pass the pinned tabs or the +.
+      const sb = gBrowser.tabContainer.arrowScrollbox?.scrollbox;
+      if (sb) {
+        const over = gBrowser.tabContainer.hasAttribute("overflow");
+        const fade = "linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%)";
+        sb.style.maskImage = over ? fade : "";
+      }
     };
     hideArrows();
     new MutationObserver(hideArrows).observe(gBrowser.tabContainer, { attributes: true, attributeFilter: ["overflow"] });

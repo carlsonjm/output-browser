@@ -776,3 +776,5 @@
 /* No arrows: a crowded strip scrolls by wheel, touchpad or finger swipe. */
 #tabbrowser-arrowscrollbox::part(scrollbutton-up),
 #tabbrowser-arrowscrollbox::part(scrollbutton-down) { display: none !important; }
+/* Nothing after +: the toolbar's flexible spaces would push it off the end. */
+#TabsToolbar :is(toolbarspring, .customizableui-special-spring, toolbarspacer, toolbarseparator) { display: none !important; }
