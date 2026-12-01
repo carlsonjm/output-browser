@@ -349,6 +349,29 @@
     log("joined tab: on");
   }
 
+  // ---- Closing and quitting are never held up. Every step is logged, and
+  // if anything turns down a close or a quit, the log says so.
+  function watchClosing() {
+    const obs = {
+      observe(subject, topic) {
+        setTimeout(() => {
+          let held = false;
+          try { held = subject?.QueryInterface(Ci.nsISupportsPRBool).data; } catch (e) {}
+          log("closing: " + topic + (held ? " was TURNED DOWN by something" : " went ahead"));
+        }, 0);
+      },
+    };
+    for (const t of ["quit-application-requested", "browser-lastwindow-close-requested"]) Services.obs.addObserver(obs, t);
+    window.addEventListener("unload", () => {
+      for (const t of ["quit-application-requested", "browser-lastwindow-close-requested"]) {
+        try { Services.obs.removeObserver(obs, t); } catch (e) {}
+      }
+    });
+    window.addEventListener("close", () => log("closing: window asked to close (" + gBrowser.tabs.length + " tabs)"), true);
+    window.addEventListener("DOMWillOpenModalDialog", e => log("closing: a question opened over " + (e.target?.localName || "the window")), true);
+    log("closing: watched");
+  }
+
   // ---- the tab strip
   const toolbox = () => doc.getElementById("navigator-toolbox");
   const folded = () => toolbox().hasAttribute("ob-folded");
@@ -1332,6 +1355,7 @@
     try { holdTabs(); } catch (e) { log("tab menu: " + e); }
     try { loadRings(); } catch (e) { log("load rings: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
+    try { watchClosing(); } catch (e) { log("closing: " + e); }
     startPageAndSearch().then(() => setTimeout(placeholder, 300));
     placeholder();
     // For the self-check: say when the menu opens and closes.

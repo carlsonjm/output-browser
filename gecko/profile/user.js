@@ -52,3 +52,10 @@ user_pref("browser.tabs.groups.smart.userEnabled", false);
 user_pref("devtools.console.stdout.chrome", true);
 // Errors from pages (the start page among them) go to run.log too.
 user_pref("devtools.console.stdout.content", true);
+// Closing and quitting never wait on a question: the session comes back on
+// the next start anyway, and a question that fails to show would leave the
+// browser impossible to close.
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("browser.warnOnQuit", false);
+user_pref("browser.warnOnQuitShortcut", false);
+user_pref("browser.sessionstore.warnOnQuit", false);

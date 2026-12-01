@@ -619,7 +619,10 @@
 /* Words and the close cross on a light page's tab are dark. */
 #navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-content { color: #141414 !important; }
 #navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-close-button { fill: #141414 !important; color: #141414 !important; }
-.tab-content, .tab-close-button { transition: color 240ms cubic-bezier(.65,0,.35,1), fill 240ms cubic-bezier(.65,0,.35,1); }
+/* The words switch colour in one step at the middle of the move, when the
+   tab's fill is half way, so they never fade into it. */
+#TabsToolbar .tabbrowser-tab :is(.tab-content, .tab-close-button) { transition: color 0s linear 110ms, fill 0s linear 110ms !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected] :is(.tab-content, .tab-close-button) { transition-delay: 150ms !important; }
 /* A grouped tab you're on: its ring follows the joined shape down the
    sides and stops at the page (no ring across the join). */
 #navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
