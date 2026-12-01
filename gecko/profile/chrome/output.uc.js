@@ -1178,7 +1178,7 @@
       e.preventDefault(); e.stopPropagation();
       const fold = !g.collapsed;
       g.collapsed = fold;
-      if (fold) leaveGroup(g); else log("group: opened");
+      if (!fold) log("group: opened"); // folding logs from TabGroupCollapse
     }, true);
     // Folded some other way (keyboard, menu, restored): the same rule.
     strip.addEventListener("TabGroupCollapse", e => {
