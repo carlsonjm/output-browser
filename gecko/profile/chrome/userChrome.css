@@ -730,7 +730,7 @@
    when every tab is that small and they still don't fit do the arrows show. */
 #tabbrowser-tabs { --tab-min-width: 32px !important; }
 #TabsToolbar .tabbrowser-tab[fadein]:not([closing]):not([pinned]) { min-width: 32px !important; }
-#TabsToolbar .tabbrowser-tab:not(tab-group .tabbrowser-tab)[fadein]:not([closing]):not([pinned]) { flex: 1 1 210px !important; }
+#TabsToolbar .tabbrowser-tab:not(tab-group .tabbrowser-tab)[fadein]:not([closing]):not([pinned]) { flex: 0 1 210px !important; max-width: 210px !important; }
 #TabsToolbar .tabbrowser-tab:not([pinned]) { container-type: inline-size; }
 @container (max-width: 64px) {
   #TabsToolbar .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
@@ -739,8 +739,9 @@
   #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin: 0 !important; }
 }
 
-/* ---- When the row is crowded, the tab you're on keeps its name and enough
-   width to read as the top of its page; the others shrink around it. */
+/* ---- Every tab is the same size as the one you're on; choosing a tab never
+   resizes the row. Only when the row is crowded do the others shrink, while
+   the tab you're on keeps its name. */
 #TabsToolbar .tabbrowser-tab:not(tab-group .tabbrowser-tab)[selected][fadein]:not([closing]):not([pinned]) {
-  flex: 0 0 160px !important; min-width: 160px !important;
+  flex: 0 1 210px !important; min-width: 160px !important;
 }
