@@ -204,6 +204,12 @@
   content: ""; position: absolute; top: 6px; inset-inline-end: 6px;
   width: 6px; height: 6px; border-radius: 3px; background: var(--ob-ghost);
 }
+/* A pinned extension that needs something (a permission on this site) keeps
+   Firefox's meaning with the same small dot, on its own button. */
+#nav-bar .unified-extensions-item:is([attention], :has([attention])) .toolbarbutton-badge-stack::after {
+  content: ""; position: absolute; top: 5px; inset-inline-end: 5px;
+  width: 6px; height: 6px; border-radius: 3px; background: var(--ob-ghost);
+}
 #ob-extensions[ob-attention]::after {
   content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--ob-ghost);
   margin-inline-start: auto;
@@ -471,7 +477,9 @@
   height: 12px !important; min-height: 12px !important; min-width: 12px !important; max-width: 12px !important;
   padding: 0 !important; border-radius: 6px !important; color: transparent !important;
 }
-#TabsToolbar tab-group:not([collapsed]) .tab-group-label-container { min-width: 24px !important; justify-content: center !important; }
+#TabsToolbar tab-group:not([collapsed]) .tab-group-label-container {
+  min-width: 24px !important; height: 32px !important; justify-content: center !important; align-items: center !important; cursor: default !important;
+}
 #TabsToolbar tab-group .tab-group-line, #TabsToolbar .tab-group-line,
 #TabsToolbar tab-group .tab-group-overflow-count-container { display: none !important; }
 /* A grouped tab is a full tab: the same width and height as any other. */
@@ -479,7 +487,10 @@
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { margin-inline: 0 !important; }
 #TabsToolbar tab-group .tabbrowser-tab .tab-background { min-height: 32px !important; border-radius: 10px !important; }
 #TabsToolbar tab-group[collapsed] { padding-inline-end: 0 !important; }
-#TabsToolbar tab-group { flex: 0 1 auto !important; min-width: 0 !important; }
+/* A group never gives up width when the row is crowded: its icons are
+   already as small as they go, so shrinking it would only pile them on top
+   of each other. The loose tabs shrink instead. */
+#TabsToolbar tab-group { flex: 0 0 auto !important; min-width: max-content !important; }
 #TabsToolbar tab-group .tabbrowser-tab[fadein]:not([closing]) {
   flex: 0 1 210px !important; width: 210px !important; min-width: 32px !important;
 }
@@ -698,6 +709,15 @@
 #TabsToolbar tab-group .tabbrowser-tab:not([selected]) .tab-content { padding: 0 !important; justify-content: center !important; }
 #TabsToolbar tab-group .tabbrowser-tab:not([selected]) :is(.tab-label-container, .tab-close-button) { display: none !important; }
 #TabsToolbar tab-group .tabbrowser-tab:not([selected]) .tab-icon-stack { margin: 0 !important; }
+#TabsToolbar tab-group .tabbrowser-tab:not([selected]):not([image]) .tab-icon-stack::after { display: block !important; }
+/* A tab with no icon of its own, once it's too small for its name, shows a
+   plain page mark so it is never an empty pill. */
+#TabsToolbar .tabbrowser-tab .tab-icon-stack::after {
+  content: ""; display: none; width: 16px; height: 16px; grid-area: 1 / 1; align-self: center; justify-self: center;
+  background: url("chrome://global/skin/icons/defaultFavicon.svg") center / 16px no-repeat;
+  -moz-context-properties: fill; fill: var(--ob-sec);
+}
+#TabsToolbar .tabbrowser-tab[pending]:not([image]) .tab-icon-stack::after { opacity: .5; }
 
 /* ---- A tab whose page is unloaded (asleep until you tap it) shows a dimmed,
    grey icon and name. */
@@ -713,6 +733,13 @@
 #TabsToolbar .tabbrowser-tab:not([pinned]) { container-type: inline-size; }
 @container (max-width: 64px) {
   #TabsToolbar .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
+  #TabsToolbar .tabbrowser-tab:not([image]) .tab-icon-stack::after { display: block !important; }
   #TabsToolbar .tabbrowser-tab :is(.tab-label-container, .tab-close-button) { display: none !important; }
   #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin: 0 !important; }
+}
+
+/* ---- When the row is crowded, the tab you're on keeps its name and enough
+   width to read as the top of its page; the others shrink around it. */
+#TabsToolbar .tabbrowser-tab:not(tab-group .tabbrowser-tab)[selected][fadein]:not([closing]):not([pinned]) {
+  flex: 0 0 160px !important; min-width: 160px !important;
 }

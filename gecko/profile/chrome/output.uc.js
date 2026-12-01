@@ -1160,11 +1160,23 @@
       setTimeout(() => log("group: folded" + (sel?.group === g ? ", the tab you're on stays shown" : "") +
         (gBrowser.selectedTab !== sel ? " (Firefox moved you to another tab)" : "")), 0);
     };
+    // A tap anywhere on the group's mark (the dot's whole 24 by 32 px square,
+    // or the name pill) folds or opens it. The tap is handled here, not left
+    // to Firefox, whose own target is only the 12 px dot itself.
     strip.addEventListener("click", e => {
       if (e.button !== 0 || e.defaultPrevented) return;
       const label = e.target.closest?.(".tab-group-label-container");
       const g = label?.closest("tab-group");
-      if (g && !g.collapsed) leaveGroup(g);
+      if (!g) {
+        const inGroup = e.target.closest?.("tab-group");
+        if (inGroup && !e.target.closest?.(".tabbrowser-tab"))
+          log("group: tap missed the mark, on " + e.target.localName + "." + (e.target.className || ""));
+        return;
+      }
+      e.preventDefault(); e.stopPropagation();
+      const fold = !g.collapsed;
+      g.collapsed = fold;
+      if (fold) leaveGroup(g); else log("group: opened");
     }, true);
     // Folded some other way (keyboard, menu, restored): the same rule.
     strip.addEventListener("TabGroupCollapse", e => {
