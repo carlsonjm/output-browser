@@ -272,12 +272,16 @@
       const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
       tab.toggleAttribute("ob-light-page", lum > 0.6);
     };
-    const sample = async (tab, why) => {
+    const sample = async (tab, why, again) => {
       const wg = tab?.linkedBrowser?.browsingContext?.currentWindowGlobal;
       if (!wg || tab !== gBrowser.selectedTab) return;
       let bmp;
       try { bmp = await wg.drawSnapshot(null, 0.25, "rgb(20,20,20)"); }
-      catch (e) { log("joined tab: no picture of the page (" + why + "): " + e); return; }
+      catch (e) {
+        // A tab just chosen may not have drawn yet: look again shortly.
+        if (!again) { setTimeout(() => sample(tab, why, true), 200); return; }
+        log("joined tab: no picture of the page (" + why + "): " + e); return;
+      }
       try {
         canvas.width = bmp.width; canvas.height = Math.min(2, bmp.height);
         const cx = canvas.getContext("2d", { willReadFrequently: true });
@@ -314,6 +318,7 @@
         }
         sel?.toggleAttribute("ob-edge-left", L); sel?.toggleAttribute("ob-edge-right", R);
         b?.toggleAttribute("ob-square-left", L); b?.toggleAttribute("ob-square-right", R);
+        b?.toggleAttribute("ob-tucked", folded());
       });
     };
     const strip = gBrowser.tabContainer;

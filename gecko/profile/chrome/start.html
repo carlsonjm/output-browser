@@ -341,7 +341,10 @@ function toast(t,undo){
   el.innerHTML=esc(t)+(undo?' <button id="undo">Undo</button>':"");
   el.classList.add("on");
   if(undo) $("undo").onclick=()=>{el.classList.remove("on");undo()};
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("on"),undo?6000:1800);
+  // An Undo stays 12 s, and for as long as the pointer rests on it.
+  const hide=()=>{toastTimer=setTimeout(()=>el.classList.remove("on"),undo?12000:1800)};
+  clearTimeout(toastTimer); hide();
+  el.onmouseenter=()=>clearTimeout(toastTimer); el.onmouseleave=()=>{clearTimeout(toastTimer);hide()};
 }
 np.addEventListener("contextmenu",e=>{
   const el=e.target.closest(".it,.chip"); if(!el||e.target.tagName==="INPUT") return;
