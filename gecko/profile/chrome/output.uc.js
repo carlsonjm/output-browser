@@ -584,11 +584,14 @@
                gx: e.clientX - tab.getBoundingClientRect().left, fx: e.clientX - face.left,
                bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom,
                tabBottom: face.bottom,
+               // Held still a moment, a finger's tab lifts: it can now be
+               // dragged along the row. Let go without moving and its menu
+               // opens (the menu waits for the lift, so it never catches the drag).
                timer: mouse ? 0 : setTimeout(() => {
                  if (!hold || hold.moved) return;
-                 openHoldMenu(hold.tab, hold.x, hold.y, "pointer");
-                 hold = null;
-               }, 500) };
+                 hold.picked = true; hold.tab.setAttribute("ob-held", "true");
+                 log("touch: tab lifted, drag to move it or let go for its menu");
+               }, 300) };
       if (mouse) { try { strip.previewPanel?.deactivate?.(); } catch (err) {} }
     }, true);
     // Nothing pops up over a tab in hand: Firefox's tab preview and tooltip
@@ -610,7 +613,7 @@
         hold.moved = true; clearTimeout(hold.timer);
         // A finger that sweeps sideways straight away scrolls the row; a tab
         // is moved by holding it a moment first, then dragging.
-        if (!hold.mouse && Date.now() - hold.at < 250 && Math.abs(dx) > Math.abs(dy)) {
+        if (!hold.mouse && !hold.picked && Math.abs(dx) > Math.abs(dy)) {
           const sb = gBrowser.tabContainer.arrowScrollbox?.scrollbox;
           hold.swipe = { from: sb ? sb.scrollLeft : 0, sb, lastX: e.screenX, lastT: Date.now(), v: 0 };
           log("touch: swipe scrolls the row");
@@ -736,6 +739,7 @@
         }
         hold = null; return;
       }
+      if (!h.mouse && h.picked && !h.moved && Date.now() - h.at >= 450) { letGo(h.tab); hold = null; openHoldMenu(h.tab, h.x, h.y, "pointer"); return; }
       if (h.mouse || h.rode) settle(h.tab, !piece); else letGo(h.tab);
       hold = null;
       if (piece && !piece.pulled) dropPiece(true, "let go before it was out");
@@ -750,8 +754,8 @@
       const tab = e.target.closest?.(".tabbrowser-tab");
       if (!tab || e.touches.length !== 1) return;
       const t = e.touches[0];
-      start = { x: t.screenX, y: t.screenY, tab, bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom };
-      timer = setTimeout(() => { timer = null; openHoldMenu(tab, start.x, start.y, "touch"); }, 500);
+      start = { x: t.screenX, y: t.screenY, tab, at: Date.now(), still: true, bottom: doc.getElementById("TabsToolbar").getBoundingClientRect().bottom };
+      timer = setTimeout(() => { timer = null; }, 500);
     }, { passive: true });
     window.addEventListener("touchmove", e => {
       const t = e.touches?.[0];
@@ -761,10 +765,16 @@
         pullOut(tab, "touch");
       }
     }, { passive: true, capture: true });
-    window.addEventListener("touchend", () => { if (start) start.tab = null; }, { passive: true, capture: true });
+    window.addEventListener("touchend", () => {
+      // Held and let go without moving: the tab's menu (the pointer path
+      // opens it too; whichever comes first, once).
+      if (start?.tab && start.still && Date.now() - start.at >= 450) openHoldMenu(start.tab, start.x, start.y, "touch");
+      if (start) start.tab = null;
+    }, { passive: true, capture: true });
     const cancel = e => {
-      if (!timer) return;
       const t = e.touches?.[0];
+      if (e.type === "touchmove" && t && start && Math.hypot(t.screenX - start.x, t.screenY - start.y) >= 10) start.still = false;
+      if (!timer) return;
       if (e.type === "touchmove" && t && Math.hypot(t.screenX - start.x, t.screenY - start.y) < 10) return;
       clearTimeout(timer); timer = null;
     };
