@@ -165,7 +165,9 @@
   outline: none !important;
 }
 #urlbar[open] #urlbar-background { border-radius: 16px !important; }
-#urlbar-input-container { padding-inline: 10px 4px !important; }
+#urlbar-input-container { padding-inline: 16px 4px !important; }
+/* The caret and the first letter stay clear of the rounded ends. */
+#urlbar-input { margin-inline: 0 6px !important; }
 #tracking-protection-icon-container, #page-action-buttons > :not(#urlbar-zoom-button),
 #identity-icon-label, #urlbar-label-box, #urlbar-search-mode-indicator,
 #urlbar-searchmode-switcher, .searchmode-switcher, #searchmode-switcher-chicklet { display: none !important; }
