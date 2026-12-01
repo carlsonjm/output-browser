@@ -655,7 +655,10 @@
       }
       // Held first, a finger's tab moves along the row like the mouse's,
       // until it is pulled down out of the strip.
-      if (dy < 24 && e.clientY <= hold.bottom) { hold.rode = true; ride(e.clientX); return; }
+      if (dy < 24 && e.clientY <= hold.bottom) {
+        if (!hold.rode) log("touch: tab rides the row (gx " + Math.round(hold.gx) + ")");
+        hold.rode = true; ride(e.clientX); return;
+      }
       if (hold.rode) { settle(hold.tab, false); hold.rode = false; }
       // A finger's tab stays its full size under the finger until it leaves the strip.
       hold.tab.setAttribute("ob-held", "true");
@@ -1044,9 +1047,23 @@
       win.addEventListener("MozAfterPaint", onPaint);
     }
     let openedAt = 0;
+    // A finger's tab menu is ours, opened when the finger lifts. The system's
+    // own long-press menu (which would open mid-hold and catch the drag) is
+    // turned away, and so is any tab menu while a finger still holds a tab.
+    let ourMenu = false;
+    window.addEventListener("contextmenu", e => {
+      if ((e.mozInputSource === 5 || (hold && !hold.mouse)) && e.target?.closest?.(".tabbrowser-tab")) {
+        e.preventDefault(); e.stopPropagation(); log("touch: system long-press menu turned away");
+      }
+    }, true);
+    window.addEventListener("popupshowing", e => {
+      if (e.target?.id !== "tabContextMenu") return;
+      if (hold && !hold.mouse && !ourMenu) { e.preventDefault(); log("touch: tab menu held back while the finger is down"); }
+      ourMenu = false;
+    }, true);
     function openHoldMenu(tab, x, y, how) {
       if (Date.now() - openedAt < 800) return;
-      openedAt = Date.now();
+      openedAt = Date.now(); ourMenu = true;
       TabContextMenu.contextTab = tab;
       menu?.openPopupAtScreen(x, y, true);
       log("touch: hold menu (" + how + ")");
