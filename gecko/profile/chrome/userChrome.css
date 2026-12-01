@@ -188,9 +188,27 @@
 #identity-icon-label, #urlbar-label-box, #urlbar-search-mode-indicator,
 #urlbar-searchmode-switcher, .searchmode-switcher, #searchmode-switcher-chicklet { display: none !important; }
 
-/* Extensions live at the right end of the tab strip: the shown ones, then the
-   puzzle with the full list. The address ends clear, for voice. */
-#TabsToolbar > #unified-extensions-button { margin-inline-start: 4px !important; }
+/* Extensions: at most two sit in the row right after the address; the full
+   list opens from the menu. The puzzle stays in the row only as the list's
+   anchor, with no width and nothing to see or press. */
+#nav-bar #unified-extensions-button[ob-tucked] {
+  width: 0 !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important;
+  overflow: hidden !important; opacity: 0 !important; pointer-events: none !important;
+}
+#nav-bar .unified-extensions-item { margin-inline: 2px !important; }
+#nav-bar #urlbar-container + .unified-extensions-item { margin-inline-start: 6px !important; }
+/* an extension asking for attention puts a small dot on the menu button and
+   on its Extensions row */
+#PanelUI-button[ob-attention] #PanelUI-menu-button > .toolbarbutton-badge-stack { position: relative !important; }
+#PanelUI-button[ob-attention] #PanelUI-menu-button > .toolbarbutton-badge-stack::after {
+  content: ""; position: absolute; top: 6px; inset-inline-end: 6px;
+  width: 6px; height: 6px; border-radius: 3px; background: var(--ob-ghost);
+}
+#ob-extensions[ob-attention]::after {
+  content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--ob-ghost);
+  margin-inline-start: auto;
+}
+
 :is(#nav-bar, #TabsToolbar) :is(.unified-extensions-item, #unified-extensions-button) {
   background: transparent !important;
   margin: 0 !important;
@@ -200,11 +218,11 @@
   align-self: center !important;
   border-radius: 0 !important;
 }
-#TabsToolbar .unified-extensions-item .unified-extensions-item-action-button { padding: 0 !important; margin: 0 !important; }
+#nav-bar .unified-extensions-item .unified-extensions-item-action-button { padding: 0 !important; margin: 0 !important; }
 :is(#nav-bar, #TabsToolbar) :is(.unified-extensions-item, #unified-extensions-button) :is(.toolbarbutton-badge-stack, .toolbarbutton-icon) {
   width: 32px !important; height: 32px !important; padding: 8px !important; border-radius: 16px !important;
 }
-#TabsToolbar #unified-extensions-button { border-radius: 16px !important; }
+#nav-bar #unified-extensions-button { border-radius: 16px !important; }
 #unified-extensions-button .toolbarbutton-icon {
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c8c8c8' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M3 5h3V4a1.5 1.5 0 0 1 3 0v1h3v3h-1a1.5 1.5 0 0 0 0 3h1v3H3v-3h1a1.5 1.5 0 0 0 0-3H3z'/%3E%3C/svg%3E") !important;
   -moz-context-properties: stroke; stroke: var(--ob-sec) !important;
@@ -307,15 +325,15 @@
 
 /* An extension's button: the same round highlight as the puzzle, drawn on the
    icon, never Firefox's own square or larger circle. */
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1) {
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1) {
   background: transparent !important; box-shadow: none !important;
 }
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1) > .toolbarbutton-badge-stack {
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1) > .toolbarbutton-badge-stack {
   background: transparent !important; box-shadow: none !important; outline: none !important;
 }
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):hover > .toolbarbutton-badge-stack,
-#TabsToolbar #unified-extensions-button:hover .toolbarbutton-icon { background: var(--ob-hover) !important; }
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):is([open], [checked], :active) > .toolbarbutton-badge-stack {
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):hover > .toolbarbutton-badge-stack,
+#nav-bar #unified-extensions-button:hover .toolbarbutton-icon { background: var(--ob-hover) !important; }
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):is([open], [checked], :active) > .toolbarbutton-badge-stack {
   background: var(--ob-sel) !important;
 }
 
@@ -328,7 +346,7 @@
 #nav-bar :is(#back-button, #forward-button, #reload-button, #stop-button, #PanelUI-menu-button)
   > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
 #star-button-box.ob-star, #star-button-box.ob-star > #star-button, #ob-tabs, .ob-wins .titlebar-button,
-#TabsToolbar #unified-extensions-button > .toolbarbutton-icon {
+#nav-bar #unified-extensions-button > .toolbarbutton-icon {
   background: transparent !important; box-shadow: none !important; outline: none !important;
   background-image: none !important; filter: none !important;
 }
@@ -343,15 +361,15 @@
 #nav-bar :is(#back-button, #forward-button, #reload-button, #stop-button):not([disabled]):hover > .toolbarbutton-icon,
 #nav-bar #PanelUI-menu-button:hover > .toolbarbutton-badge-stack,
 #star-button-box.ob-star:hover, #ob-tabs:hover:not([ob-tapped]), .ob-wins .titlebar-button:hover,
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):hover > .toolbarbutton-badge-stack,
-#TabsToolbar #unified-extensions-button:hover > .toolbarbutton-icon {
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):hover > .toolbarbutton-badge-stack,
+#nav-bar #unified-extensions-button:hover > .toolbarbutton-icon {
   background: var(--ob-hover) !important;
 }
 #nav-bar :is(#back-button, #forward-button, #reload-button, #stop-button):not([disabled]):is(:active, [open]) > .toolbarbutton-icon,
 #nav-bar #PanelUI-menu-button:is(:active, [open]) > .toolbarbutton-badge-stack,
 #star-button-box.ob-star:active, #ob-tabs:active, .ob-wins .titlebar-button:active,
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):is([open], [checked], :active) > .toolbarbutton-badge-stack,
-#TabsToolbar #unified-extensions-button:is([open], :active) > .toolbarbutton-icon {
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-action-button, .toolbarbutton-1):is([open], [checked], :active) > .toolbarbutton-badge-stack,
+#nav-bar #unified-extensions-button:is([open], :active) > .toolbarbutton-icon {
   background: var(--ob-sel) !important;
 }
 
@@ -362,37 +380,37 @@
   .panel-subview-body { min-height: 0 !important; padding-block: 0 !important; }
 
 /* An extension's icon sits inside its 32 px circle, centred, at 16 px. */
-#TabsToolbar .unified-extensions-item .toolbarbutton-badge-stack {
+#nav-bar .unified-extensions-item .toolbarbutton-badge-stack {
   display: grid !important; place-items: center !important; box-sizing: border-box !important;
 }
-#TabsToolbar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-icon {
+#nav-bar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-icon {
   width: 16px !important; height: 16px !important; padding: 0 !important; margin: 0 !important;
   border-radius: 0 !important; background: transparent !important; grid-area: 1 / 1;
 }
-#TabsToolbar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-badge { grid-area: 1 / 1; align-self: end; justify-self: end; }
+#nav-bar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-badge { grid-area: 1 / 1; align-self: end; justify-self: end; }
 
 /* An extension button in the strip, built the same way as the puzzle: every
    layer is the same 32 px square, centred, so the circle and icon line up. */
-#TabsToolbar .unified-extensions-item {
+#nav-bar .unified-extensions-item {
   width: 32px !important; height: 32px !important; min-width: 0 !important;
   padding: 0 !important; margin: 0 !important; display: flex !important;
   align-items: center !important; justify-content: center !important;
 }
-#TabsToolbar .unified-extensions-item > .unified-extensions-item-action-button {
+#nav-bar .unified-extensions-item > .unified-extensions-item-action-button {
   width: 32px !important; height: 32px !important; min-width: 0 !important; min-height: 0 !important;
   padding: 0 !important; margin: 0 !important; display: flex !important;
   align-items: center !important; justify-content: center !important;
 }
-#TabsToolbar .unified-extensions-item :is(.unified-extensions-item-contents, .unified-extensions-item-menu-button) { display: none !important; }
-#TabsToolbar .unified-extensions-item .toolbarbutton-badge-stack {
+#nav-bar .unified-extensions-item :is(.unified-extensions-item-contents, .unified-extensions-item-menu-button) { display: none !important; }
+#nav-bar .unified-extensions-item .toolbarbutton-badge-stack {
   width: 32px !important; height: 32px !important; padding: 0 !important; margin: 0 !important;
   display: flex !important; align-items: center !important; justify-content: center !important;
   position: relative !important;
 }
-#TabsToolbar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-icon {
+#nav-bar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-icon {
   position: static !important; inset: auto !important; transform: none !important;
 }
-#TabsToolbar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-badge {
+#nav-bar .unified-extensions-item .toolbarbutton-badge-stack > .toolbarbutton-badge {
   position: absolute !important; inset-inline-end: 2px !important; bottom: 2px !important;
 }
 

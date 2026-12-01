@@ -34,16 +34,16 @@
     const target = doc.getElementById("nav-bar-customization-target");
     if (!nav || !target) { log("no nav-bar"); return; }
 
-    // Extensions shown in the row go to the tab strip's right end first, so
-    // the clean-up below doesn't unpin them. Then the row keeps back, forward,
-    // reload and the address, and nothing else Firefox put there.
+    // The row keeps back, forward, reload, the address and up to two shown
+    // extensions after it, and nothing else Firefox put there. Extensions
+    // shown in the tab strip (where they used to live) come back up here.
     try {
       const isExt = id => id.endsWith("-browser-action");
-      for (const id of CustomizableUI.getWidgetIdsInArea("nav-bar").filter(isExt))
-        CustomizableUI.addWidgetToArea(id, "TabsToolbar");
+      for (const id of CustomizableUI.getWidgetIdsInArea("TabsToolbar").filter(isExt))
+        CustomizableUI.addWidgetToArea(id, "nav-bar");
       const want = ["back-button", "forward-button", "stop-reload-button", "urlbar-container"];
       for (const id of CustomizableUI.getWidgetIdsInArea("nav-bar")) {
-        if (want.includes(id) || id === "unified-extensions-button") continue;
+        if (want.includes(id) || isExt(id) || id === "unified-extensions-button") continue;
         try { CustomizableUI.removeWidgetFromArea(id); } catch (e) {}
       }
       want.forEach((id, i) => {
@@ -54,6 +54,7 @@
         } catch (e) { log("place " + id + ": " + e); }
       });
     } catch (e) { log("placements: " + e); }
+    capExtensions();
     placePuzzle();
 
     const menu = doc.getElementById("PanelUI-button");
@@ -160,82 +161,64 @@
     log("row ready");
   }
 
-  // The puzzle (every extension) goes last in the tab strip, after the
-  // extensions shown there.
+  // At most two extensions show in the top row, after the address; any more
+  // go back into the extensions list, where they stay one tap away.
+  const MAX_SHOWN = 2;
+  function capExtensions() {
+    const ids = CustomizableUI.getWidgetIdsInArea("nav-bar").filter(id => id.endsWith("-browser-action"));
+    const area = CustomizableUI.AREA_ADDONS || "unified-extensions-area";
+    for (const id of ids.slice(MAX_SHOWN)) {
+      try { CustomizableUI.addWidgetToArea(id, area); log("extensions: " + id + " back in the list (two shown at most)"); }
+      catch (e) { log("extensions: cap " + id + ": " + e); }
+    }
+    // They sit right after the address, before the menu.
+    const after = CustomizableUI.getPlacementOfWidget("urlbar-container")?.position ?? 3;
+    ids.slice(0, MAX_SHOWN).forEach((id, i) => { try { CustomizableUI.moveWidgetWithinArea(id, after + 1 + i); } catch (e) {} });
+  }
+
+  // The puzzle (every extension) has no button of its own: it's "Extensions"
+  // in the menu. Its button stays in the row, out of sight just before the
+  // menu button, so the list opens from there and Firefox's own extension
+  // prompts have their place to point at. When an extension asks for
+  // attention, the menu button shows a dot.
   function placePuzzle() {
     const puzzle = doc.getElementById("unified-extensions-button");
-    const strip = doc.getElementById("TabsToolbar");
-    if (!puzzle || !strip) { log("no puzzle or strip"); return; }
-    if (puzzle.parentNode !== strip || strip.lastElementChild !== puzzle) strip.appendChild(puzzle);
+    const menu = doc.getElementById("PanelUI-button");
+    if (!puzzle || !menu) { log("no puzzle or menu"); return; }
+    if (puzzle.nextElementSibling !== menu) menu.parentNode.insertBefore(puzzle, menu);
     puzzle.removeAttribute("hidden");
+    puzzle.setAttribute("ob-tucked", "true");
     // Firefox opens the add-ons page instead of the list when every extension
-    // is shown outside it. The puzzle always opens the list, as in the mock-up.
+    // is shown outside it. The list always opens, as in the mock-up.
     const ue = window.gUnifiedExtensions;
     if (ue && typeof ue.hasExtensionsInPanel === "function" && !ue.obAlwaysPanel) {
       ue.obAlwaysPanel = true;
       ue.hasExtensionsInPanel = () => true;
-      log("puzzle always opens the list");
-    } else if (!ue || typeof ue.hasExtensionsInPanel !== "function") {
-      log("puzzle: no hasExtensionsInPanel (" + (ue ? Object.keys(Object.getPrototypeOf(ue) || ue).join(",") : "none") + ")");
     }
-    log("extensions in the strip: " +
-        CustomizableUI.getWidgetIdsInArea("TabsToolbar").filter(id => id.endsWith("-browser-action")).length);
+    if (!puzzle.obWatched) {
+      puzzle.obWatched = true;
+      const mark = () => menu.toggleAttribute("ob-attention", puzzle.hasAttribute("attention"));
+      new MutationObserver(mark).observe(puzzle, { attributes: true, attributeFilter: ["attention"] });
+      mark();
+    }
+    log("extensions in the top row: " +
+        CustomizableUI.getWidgetIdsInArea("nav-bar").filter(id => id.endsWith("-browser-action")).length);
+  }
+  function openExtensionsList() {
+    const ue = window.gUnifiedExtensions;
+    try { ue.togglePanel(); log("menu: extensions list"); }
+    catch (e) { log("menu: extensions list: " + e); try { BrowserAddonUI.openAddonsMgr("addons://list/extension"); } catch (x) {} }
   }
 
-  // For the self-check: where things in the strip really are.
-  const box = e => { const r = e.getBoundingClientRect(); return Math.round(r.x) + "," + Math.round(r.y) + " " + Math.round(r.width) + "x" + Math.round(r.height); };
-  function describeStrip() {
-    const tabs = [...doc.querySelectorAll(".tabbrowser-tab")].map(t =>
-      (t.closing || t.hasAttribute("closing") ? "closing:" : "") + (t.hasAttribute("fadein") ? "" : "nofadein:") +
-      box(t) + (t.style.maxWidth ? " mw=" + t.style.maxWidth : "") + " cmw=" + getComputedStyle(t).maxWidth);
-    const plus = doc.getElementById("tabs-newtab-button");
-    const spacer = doc.querySelector(".closing-tabs-spacer");
-    return "tabs [" + tabs.join(" | ") + "] plus " + (plus ? box(plus) : "none") +
-           (spacer ? " spacer " + spacer.style.width : "");
-  }
-  function describeExtension() {
-    const item = doc.querySelector("#TabsToolbar .unified-extensions-item");
-    if (!item) { log("extension layers: none in the strip"); return; }
-    const out = [];
-    const walk = (e, d) => {
-      if (d > 4) return;
-      const cs = getComputedStyle(e);
-      if (cs.display !== "none")
-        out.push(e.localName + (e.className ? "." + String(e.className).split(" ").join(".") : "") + " " + box(e) +
-                 " pad " + cs.padding + " mar " + cs.margin + " pos " + cs.position);
-      for (const c of e.children) walk(c, d + 1);
-    };
-    walk(item, 0);
-    log("extension layers: " + out.join(" || "));
-  }
-  // Everything that draws an edge where the toolbar meets the page box.
-  function describePageTop() {
-    const box = document.getElementById("tabbrowser-tabbox");
-    if (!box) return "no tabbox";
-    const top = box.getBoundingClientRect().top, out = [];
-    for (const e of document.querySelectorAll("*")) {
-      const r = e.getBoundingClientRect();
-      if (!r.width || Math.abs(r.top - top) > 3 && Math.abs(r.bottom - top) > 3) continue;
-      const cs = getComputedStyle(e);
-      const edge = [cs.borderTopWidth + " " + cs.borderTopColor, cs.borderBottomWidth + " " + cs.borderBottomColor,
-        "sh " + cs.boxShadow, "ol " + cs.outlineWidth + " " + cs.outlineColor, "bg " + cs.backgroundColor];
-      out.push((e.id || e.localName + "." + e.className) + " " + Math.round(r.top * 10) / 10 + "-" +
-        Math.round(r.bottom * 10) / 10 + " " + edge.join(" / "));
-    }
-    return "top " + top + " :: " + out.join(" || ");
-  }
-  window.addEventListener("keydown", e => {
-    if (e.ctrlKey && e.shiftKey && e.code === "KeyL") { describeExtension(); log("strip: " + describeStrip()); log("page top: " + describePageTop()); try { log("open: " + window.obDescribeOpen()); } catch (x) { log("open: " + x); } e.preventDefault(); }
-  }, true);
-
-  // An extension shown later (a new install, or Show in the list) goes to the
-  // strip too, never the address.
+  // An extension shown later (a new install, or Pin to toolbar in the list)
+  // goes to the top row after the address, two at most.
   function keepExtensionsInPlace() {
     CustomizableUI.addListener({
       onWidgetAdded(id, area) {
-        if (area !== "nav-bar" || !id.endsWith("-browser-action")) return;
+        if (!id.endsWith("-browser-action")) return;
+        if (area !== "nav-bar" && area !== "TabsToolbar") return;
         setTimeout(() => {
-          try { CustomizableUI.addWidgetToArea(id, "TabsToolbar"); placePuzzle(); }
+          try { if (area === "TabsToolbar") CustomizableUI.addWidgetToArea(id, "nav-bar"); capExtensions(); placePuzzle(); }
           catch (e) { log("move " + id + ": " + e); }
         }, 0);
       },
@@ -429,6 +412,7 @@
     [/downloads/, "Downloads"],
     "-",
     [/bookmarks/, "Bookmarks and pinned sites"],
+    [/^ob-extensions$/, null],
     [/settings|preferences/, "Browser settings"],
   ];
   // Our own rows: Bookmark, and Pop out as a pane.
@@ -455,6 +439,8 @@
       try { gBrowser.replaceTabWithWindow(tab); log("menu: popped the tab out as a pane"); } catch (e) { log("menu: pop out: " + e); }
     });
     pop.toggleAttribute("disabled", gBrowser.visibleTabs.length < 2);
+    const ext = row("ob-extensions", "Extensions", () => setTimeout(openExtensionsList, 0));
+    ext.toggleAttribute("ob-attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
     // The star fills, and the row reads Edit bookmark, on a bookmarked page.
     try {
       PlacesUtils.bookmarks.fetch({ url: gBrowser.currentURI.spec }).then(found => {
