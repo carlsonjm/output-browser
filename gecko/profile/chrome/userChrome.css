@@ -739,9 +739,9 @@
   #TabsToolbar .tabbrowser-tab .tab-icon-stack { margin: 0 !important; }
 }
 
-/* ---- Every tab is the same size as the one you're on; choosing a tab never
-   resizes the row. Only when the row is crowded do the others shrink, while
-   the tab you're on keeps its name. */
-#TabsToolbar .tabbrowser-tab:not(tab-group .tabbrowser-tab)[selected][fadein]:not([closing]):not([pinned]) {
-  flex: 0 1 210px !important; min-width: 160px !important;
+/* ---- Every tab is one size, the one you're on too; choosing a tab never
+   resizes the row. Only once the others are down to their icons does the
+   tab you're on keep room for its name. */
+#tabbrowser-tabs[ob-crowded] .tabbrowser-tab:not(tab-group .tabbrowser-tab)[selected][fadein]:not([closing]):not([pinned]) {
+  flex: 0 0 160px !important; min-width: 160px !important;
 }

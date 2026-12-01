@@ -1410,6 +1410,21 @@
     // than trying again and again.
     let stuck = "", timer = 0, passes = [], paused = false;
     const order = tabs => tabs.map(t => (t.group ? "g" + t.group.id : "t") + ":" + (t.linkedPanel || "")).join(",");
+    // Every tab is one size, the open one too, so choosing a tab never moves
+    // the row. Only once the others are down to their icons does the open
+    // tab keep room for its name (the strip gets ob-crowded).
+    const crowdCheck = () => {
+      const sel = gBrowser.selectedTab;
+      const others = [...gBrowser.tabs].filter(t => t !== sel && !t.pinned && !t.closing && !t.group && !t.hidden);
+      const crowded = others.length > 0 && others.some(t => t.getBoundingClientRect().width <= 64);
+      if (crowded !== gBrowser.tabContainer.hasAttribute("ob-crowded")) {
+        gBrowser.tabContainer.toggleAttribute("ob-crowded", crowded);
+        log("tabs: " + (crowded ? "crowded, the open tab keeps its name" : "room for every tab"));
+      }
+    };
+    new ResizeObserver(() => requestAnimationFrame(crowdCheck)).observe(gBrowser.tabContainer);
+    for (const ev of ["TabOpen", "TabClose", "TabSelect"])
+      gBrowser.tabContainer.addEventListener(ev, () => setTimeout(crowdCheck, 300));
     const groupsFirst = () => {
       timer = 0;
       if (ordering) return;
