@@ -286,7 +286,17 @@
         canvas.width = bmp.width; canvas.height = Math.min(2, bmp.height);
         const cx = canvas.getContext("2d", { willReadFrequently: true });
         cx.drawImage(bmp, 0, 0);
-        const px = cx.getImageData(0, 0, canvas.width, 1).data, count = new Map();
+        // Only the stretch of the page's top edge right under the tab counts, so a
+        // page that shades from side to side still meets its tab exactly.
+        let x0 = 0, x1 = canvas.width;
+        try {
+          const r = tab.querySelector(".tab-background")?.getBoundingClientRect(), pr = tab.linkedBrowser.getBoundingClientRect();
+          if (r?.width && pr.width) {
+            const a = Math.floor((r.left - pr.left) / pr.width * canvas.width), z = Math.ceil((r.right - pr.left) / pr.width * canvas.width);
+            if (z - a >= 4) { x0 = Math.max(0, a); x1 = Math.min(canvas.width, z); }
+          }
+        } catch (e) {}
+        const px = cx.getImageData(x0, 0, Math.max(1, x1 - x0), 1).data, count = new Map();
         let best = null, most = 0;
         for (let i = 0; i < px.length; i += 4) {
           const k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2], n = (count.get(k) || 0) + 1;
