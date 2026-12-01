@@ -294,6 +294,7 @@
         }
       } catch (e) { log("joined tab: reading the colour failed: " + e); }
     };
+    const JOIN = false;
     // Which page corners the tab you're on stands over.
     let queued = 0;
     const edges = () => {
@@ -304,15 +305,16 @@
         for (const t of gBrowser.tabs) if (t !== sel) t.removeAttribute("ob-edge-left"), t.removeAttribute("ob-edge-right");
         let L = false, R = false;
         const bg = sel?.querySelector(".tab-background");
-        // A grouped tab doesn't join its page, so it never squares a corner.
-        if (bg && b && folded() && !sel.group) {
+        // No tab joins its page now (every tab floats), so none squares a
+        // page corner. JOIN brings the joined look back if it's ever wanted.
+        if (JOIN && bg && b && folded() && !sel.group) {
           const r = bg.getBoundingClientRect(), p = b.getBoundingClientRect();
           L = r.width > 0 && Math.abs(r.left - p.left) < 2;
           R = r.width > 0 && Math.abs(r.right - p.right) < 2;
         }
         sel?.toggleAttribute("ob-edge-left", L); sel?.toggleAttribute("ob-edge-right", R);
         b?.toggleAttribute("ob-square-left", L); b?.toggleAttribute("ob-square-right", R);
-        b?.toggleAttribute("ob-tucked", folded());
+        b?.toggleAttribute("ob-tucked", JOIN && folded());
       });
     };
     const strip = gBrowser.tabContainer;

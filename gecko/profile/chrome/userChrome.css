@@ -668,12 +668,13 @@
    tab's fill is half way, so they never fade into it. */
 #TabsToolbar .tabbrowser-tab :is(.tab-content, .tab-close-button) { transition: color 0s linear 110ms, fill 0s linear 110ms !important; }
 #navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected] :is(.tab-content, .tab-close-button) { transition-delay: 150ms !important; }
-/* A grouped tab you're on takes its page's colour but stays a floating
-   segment of its group: it doesn't run down into the page. */
-#navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
+/* No tab joins its page any more: the tab you're on, grouped or not,
+   takes its page's colour but floats, a rounded piece like every other. */
+#TabsToolbar .tabbrowser-tab { --ob-rl: 10px; --ob-rr: 10px; }
+#navigator-toolbox[ob-folded] #TabsToolbar#TabsToolbar .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background {
   border-radius: var(--ob-rl) var(--ob-rr) var(--ob-rr) var(--ob-rl) !important;
 }
-#navigator-toolbox[ob-folded] #TabsToolbar tab-group .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::after {
+#navigator-toolbox[ob-folded] #TabsToolbar#TabsToolbar .tabbrowser-tab[selected]:not([ob-lifted]) .tab-background::after {
   clip-path: inset(100% 0 0 0) !important;
 }
 @media (prefers-reduced-motion: reduce) {
