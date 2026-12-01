@@ -676,6 +676,7 @@
     // Where a tab's slot is, while the tab is still sliding into it.
     const sliding = new WeakMap();
     const middle = t => { const k = sliding.get(t); if (k && Date.now() < k.until) return k.mid; const r = t.getBoundingClientRect(); return r.left + r.width / 2; };
+    const groupMiddle = g => { const r = g.getBoundingClientRect(); return r.left + r.width / 2; };
     function ride(x) {
       const tab = hold.tab;
       tab.setAttribute("ob-held", "true");
@@ -695,15 +696,20 @@
       // steps in past the group's nearest tab.
       else if (tab.group && (!after || after.group !== tab.group) && mid > own + slot.width * 0.6) to = ["After", tab.group];
       else if (tab.group && (!before || before.group !== tab.group) && mid < own - slot.width * 0.6) to = ["Before", tab.group];
-      else if (!tab.group && after?.group && mid > middle(after) - near) to = ["After", after];
-      else if (!tab.group && before?.group && mid < middle(before) + near) to = ["Before", before];
+      // A loose tab never lands between a group's tabs: it passes the whole
+      // group at once, once its middle passes the group's middle.
+      else if (!tab.group && after?.group && mid > groupMiddle(after.group)) to = ["After", after.group];
+      else if (!tab.group && before?.group && mid < groupMiddle(before.group)) to = ["Before", before.group];
       if (to && Date.now() - (hold.swapped || 0) > 60) {
         const others = row.filter(t => t !== tab).map(t => [t, t.getBoundingClientRect().left]);
         tab.style.transform = "";
         try {
           const move = gBrowser["moveTab" + to[0]];
+          const wasLoose = !tab.group;
           if (move) move.call(gBrowser, tab, to[1]);
           else if (to[1].localName === "tab") gBrowser.moveTabTo(tab, to[1]._tPos);
+          // Passing a group, a loose tab stays loose.
+          if (wasLoose && tab.group) { try { gBrowser.ungroupTab ? gBrowser.ungroupTab(tab) : tab.group.removeTab?.(tab); } catch (e) {} log("mouse: tab kept out of the group it passed"); }
         } catch (err) { log("mouse: tab not moved: " + err); }
         hold.swapped = Date.now();
         hold.shift = 0;
