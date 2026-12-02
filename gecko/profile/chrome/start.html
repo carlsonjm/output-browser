@@ -250,7 +250,7 @@ function stackRow(n){
   if(!matches(n)) return "";
   const sites=[];const walk=k=>k.forEach(x=>isF(x)?walk(x.k):sites.push(x));walk(n.k);
   const head=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:`<b>${esc(name(n))}</b>`;
-  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open or close in it change this group too."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
+  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open in it join this group too; closing them leaves the group as saved."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
 }
 // A card shows its first few entries, so a row of shelves stays one height
 // and the next row starts right under it; "Show all" opens that one card.

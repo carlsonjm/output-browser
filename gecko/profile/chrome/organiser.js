@@ -203,6 +203,11 @@
   }
   // Make the saved stack hold what its group holds now, in the same order.
   const pending = new Map();
+  // Sites whose tabs were closed while their group was open. Closing a tab is
+  // tidying up, not editing the group: the saved group keeps those sites.
+  // Taking a tab out of the group (dragging it out, Remove) still takes its
+  // site out, and a tab that goes to another site still changes it.
+  const closedSites = new Map();
   let closingWindow = false;
   window.addEventListener("close", () => { closingWindow = true; });
   window.addEventListener("unload", () => { closingWindow = true; });
@@ -228,10 +233,11 @@
     const t = await PU.promiseBookmarksTree(guid);
     const have = (t.children || []).filter(n => n.type === SITE);
     const left = [...want];
-    let removed = 0, added = 0;
+    let removed = 0, added = 0, kept = 0;
     for (const n of have) {
       const i = left.indexOf(n.uri);
       if (i >= 0) left.splice(i, 1);
+      else if (closedSites.get(group.id)?.has(n.uri)) kept++;
       else { await B().remove(n.guid); removed++; }
     }
     for (const u of left) {
@@ -250,7 +256,9 @@
       if (n.index !== at) await B().update({ guid: n.guid, parentGuid: guid, index: at });
       at++;
     }
-    if (added || removed) log("open stack kept in step (" + why + "): " + added + " added, " + removed + " taken out");
+    if (added || removed) log("open stack kept in step (" + why + "): " + added + " added, " + removed + " taken out" +
+                              (kept ? ", " + kept + " closed tabs kept" : ""));
+    else if (kept) log("open stack: " + kept + " closed tabs kept in the saved group (" + why + ")");
   }
   const groupOf = t => t?.group || null;
   for (const ev of ["TabGrouped", "TabUngrouped"])
@@ -260,12 +268,19 @@
       // A tab leaving: its old group is the event's own target or detail.
       if (ev === "TabUngrouped" && e.detail?.localName === "tab-group") syncSoon(e.detail, "a tab left");
     }, true);
-  gBrowser.tabContainer.addEventListener("TabClose", e => syncSoon(groupOf(e.target), "a tab closed"));
+  gBrowser.tabContainer.addEventListener("TabClose", e => {
+    const g = groupOf(e.target), u = tabUrl(e.target);
+    if (g && openMap()[g.id] && u) {
+      if (!closedSites.has(g.id)) closedSites.set(g.id, new Set());
+      closedSites.get(g.id).add(u);
+    }
+    syncSoon(g, "a tab closed");
+  });
   gBrowser.tabContainer.addEventListener("TabMove", e => syncSoon(groupOf(e.target), "tabs moved"));
   window.addEventListener("TabGroupRemoved", e => {
     const g = e.target;
     if (closingWindow || !g?.id) return;
-    clearTimeout(pending.get(g.id)); pending.delete(g.id);
+    clearTimeout(pending.get(g.id)); pending.delete(g.id); closedSites.delete(g.id);
     if (openMap()[g.id]) { unlink(g.id); log("an open stack was closed; it keeps what it had"); write("stack closed"); }
   }, true);
   gBrowser.addTabsProgressListener({
