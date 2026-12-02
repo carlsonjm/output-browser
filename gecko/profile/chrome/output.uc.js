@@ -77,21 +77,9 @@
     };
     moveStar(10);
 
-    // A new tab button at the end of the address.
-    const field = doc.getElementById("urlbar-input-container") || gURLBar?.querySelector(".urlbar-input-container");
-    if (field && !doc.getElementById("ob-newtab")) {
-      const plus = doc.createXULElement("toolbarbutton");
-      plus.id = "ob-newtab";
-      plus.setAttribute("tooltiptext", "New tab (Ctrl+T)");
-      plus.addEventListener("mousedown", e => e.stopPropagation());
-      plus.addEventListener("click", e => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
-        doc.getElementById("cmd_newNavigatorTab")?.doCommand();
-      });
-      field.appendChild(plus);
-      log("new tab button: at the end of the address");
-    }
+    // New tabs come from the + after the last tab (and Ctrl+T); the address
+    // has no + of its own.
+    doc.getElementById("ob-newtab")?.remove();
 
     // The tab button: the logo, at the left end of the row.
     if (!doc.getElementById("ob-tabs")) {
