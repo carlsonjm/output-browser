@@ -914,7 +914,7 @@
   margin-inline: 0 !important; padding-inline: 0 !important; width: auto !important;
 }
 .urlbarView-row { padding-inline: 0 !important; margin-inline: 0 !important; }
-.urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 24.5px 14.5px !important; border-radius: 0 !important; }
+.urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 32.5px 22.5px !important; border-radius: 0 !important; }
 .urlbarView-row:is([selected], [aria-selected="true"]) > .urlbarView-row-inner,
 .urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 0 !important; }
 .urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 0 !important; }
