@@ -305,9 +305,10 @@ function fitBar(){
   bar.classList.toggle("fade",more&&!barOpen);
 }
 // Up to four columns of the same width, fewer when the window is narrow. Cards
-// go across the first row in order, then each next one drops into whichever
-// column is shortest, so nothing waits below a long card. A lone shelf keeps
-// one column's width.
+// are read in rows, left to right: each next card takes the next column along,
+// unless that column already reaches well below the others because of a long
+// card, and then it moves on to the next column that has room. A lone shelf
+// keeps one column's width.
 function cols(c){return Math.max(1,Math.min(4,Math.floor((c.clientWidth+10)/260)))}
 function pack(){
   const c=$("coll"); if(!c) return;
@@ -315,9 +316,13 @@ function pack(){
   const n=cols(c);
   c.textContent="";
   const lanes=Array.from({length:n},()=>{const d=document.createElement("div");d.className="col";c.appendChild(d);return d});
-  cards.forEach((el,i)=>{
-    const to=i<n?lanes[i]:lanes.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a);
-    to.appendChild(el);
+  const SLACK=120;
+  let last=-1;
+  cards.forEach(el=>{
+    const h=lanes.map(l=>l.offsetHeight), low=Math.min(...h);
+    let k=0, at=(last+1)%n;
+    while(k<n&&h[at]>low+SLACK){at=(at+1)%n;k++}
+    lanes[at].appendChild(el); last=at;
   });
   packN=n;
 }
