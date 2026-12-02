@@ -893,9 +893,16 @@
 .urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
 .urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
 .urlbarView-row[label] { margin-block-start: 0 !important; }
+/* A result's highlight runs the full width of the panel, so its edges meet
+   the address field's edges; the panel's rounded foot trims the last one.
+   The row's words and icon stay where they were. */
+.urlbarView { overflow: clip !important; }
+.urlbarView-results { padding-inline: 0 !important; }
+.urlbarView-row { padding-inline: 0 !important; margin-inline: 0 !important; }
+.urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 28px 18px !important; border-radius: 0 !important; }
 .urlbarView-row:is([selected], [aria-selected="true"]) > .urlbarView-row-inner,
-.urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 10px !important; }
-.urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 10px !important; }
+.urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 0 !important; }
+.urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 0 !important; }
 .urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator) { color: #8e8e96 !important; }
 .urlbarView-row:is([selected], [aria-selected="true"]) :is(.urlbarView-url, .urlbarView-action, .urlbarView-title) { color: var(--ob-ghost) !important; }
 .urlbarView-row[type="switchtab"] .urlbarView-action {
