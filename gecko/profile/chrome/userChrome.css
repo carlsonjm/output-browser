@@ -893,21 +893,19 @@
 .urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
 .urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
 .urlbarView-row[label] { margin-block-start: 0 !important; }
-/* The pill you see is drawn on the address's container, which is wider
-   than Firefox's own field inside it. While the results are open, their
-   grey and the panel reach out to the container's edges (output.uc.js
-   measures the gap into --ob-out-s/-e), and the grey's foot is rounded like
-   the pill. The bookmarks surface keeps its square foot: it joins below. */
+/* Firefox widens the field by --urlbar-margin-inline on each side as soon
+   as you type (its "breakout"), so the open field outgrew the pill at rest
+   and the results under it. Here the field never grows: closed, open and
+   its results all keep the pill's width. The grey's foot is rounded like
+   the pill; the bookmarks surface keeps its square foot, as it joins below. */
+#urlbar, #urlbar[breakout], #urlbar[breakout][breakout-extend] { --urlbar-margin-inline: 0px !important; }
+#urlbar[breakout][breakout-extend] { margin-inline: 0 !important; }
+#urlbar[breakout][breakout-extend] > #urlbar-background,
+#urlbar[breakout][breakout-extend] #urlbar-background { inset-inline: 0 !important; margin-inline: 0 !important; }
 #urlbar[open] { overflow: visible !important; }
-#urlbar[open] #urlbar-background {
-  inset-inline-start: calc(-1 * var(--ob-out-s, 0px)) !important;
-  inset-inline-end: calc(-1 * var(--ob-out-e, 0px)) !important;
-}
 #urlbar[open]:not([ob-surface]) #urlbar-background { border-radius: 16px !important; }
-#urlbar[open] .urlbarView {
-  margin-inline: calc(-1 * var(--ob-out-s, 0px)) calc(-1 * var(--ob-out-e, 0px)) !important;
-  width: auto !important;
-}
+.urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { padding-block-end: 0 !important; margin-block-end: 0 !important; }
+.urlbarView-row:last-child > .urlbarView-row-inner { border-end-start-radius: 16px !important; border-end-end-radius: 16px !important; }
 /* A result's highlight runs the full width of the panel, so its edges meet
    the address field's edges; the panel's rounded foot trims the last one.
    The row's words and icon stay where they were. */
@@ -916,7 +914,7 @@
   margin-inline: 0 !important; padding-inline: 0 !important; width: auto !important;
 }
 .urlbarView-row { padding-inline: 0 !important; margin-inline: 0 !important; }
-.urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 32.5px 22.5px !important; border-radius: 0 !important; }
+.urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 24.5px 14.5px !important; border-radius: 0 !important; }
 .urlbarView-row:is([selected], [aria-selected="true"]) > .urlbarView-row-inner,
 .urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 0 !important; }
 .urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 0 !important; }
