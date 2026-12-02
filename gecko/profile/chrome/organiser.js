@@ -341,7 +341,7 @@
         if (n.k) out.push({ t: n.t || "", k: await plain(n.k) });
         else if (n.u) { const o = { t: n.t || n.u, u: n.u }; const i = await iconFile(n.u, icons[n.u]); if (i) o.i = i; out.push(o); }
       } return out; };
-    const body = { v: 1, space: data.space.t, favorites: await plain(data.bar),
+    const body = { v: 1, space: data.space.t, all: START, favorites: await plain(data.bar),
                    shelves: await Promise.all(data.spaces.map(async s => ({ t: s.t, k: await plain(s.k) }))) };
     await IOUtils.writeUTF8(savedFile, JSON.stringify(body), { tmpPath: savedFile + ".tmp" });
   }
