@@ -234,6 +234,35 @@
             (n.hasAttribute("popover") ? " [popover]" : "") + ": bg " + c.backgroundColor + ", border " + c.borderTopWidth + " " + c.borderTopColor +
             ", outline " + c.outlineStyle + " " + c.outlineColor + ", shadow " + c.boxShadow + ", " + Math.round(r.width) + "x" + Math.round(r.height));
       }
+      // What actually sits on each spot of the list, top to bottom, with
+      // every way it could paint: its own colour or image, its ::before and
+      // ::after, opacity, filters, blending and native drawing.
+      const v = urlbar.querySelector(".urlbarView");
+      if (v) {
+        const r = v.getBoundingClientRect();
+        for (const fy of [0.25, 0.6, 0.92]) {
+          const x = Math.round(r.left + r.width * 0.3), y = Math.round(r.top + r.height * fy);
+          const stack = doc.elementsFromPoint(x, y).slice(0, 8);
+          log("results spot " + x + "," + y + ": " + stack.length + " layers");
+          for (const n of stack) {
+            const c = getComputedStyle(n), b = getComputedStyle(n, "::before"), a = getComputedStyle(n, "::after");
+            const bits = ["bg " + c.backgroundColor];
+            if (c.backgroundImage !== "none") bits.push("image " + c.backgroundImage.slice(0, 80));
+            if (c.opacity !== "1") bits.push("opacity " + c.opacity);
+            if (c.filter !== "none") bits.push("filter " + c.filter);
+            if (c.backdropFilter && c.backdropFilter !== "none") bits.push("backdrop " + c.backdropFilter);
+            if (c.mixBlendMode !== "normal") bits.push("blend " + c.mixBlendMode);
+            const app = c.MozAppearance || c.appearance; if (app && app !== "none" && app !== "auto") bits.push("appearance " + app);
+            if (c.colorScheme && c.colorScheme !== "normal") bits.push("scheme " + c.colorScheme);
+            if (b.content !== "none" && b.content !== "normal") bits.push("::before bg " + b.backgroundColor + " " + b.backgroundImage.slice(0, 40));
+            if (a.content !== "none" && a.content !== "normal") bits.push("::after bg " + a.backgroundColor + " " + a.backgroundImage.slice(0, 40));
+            log("  " + n.localName + (n.id ? "#" + n.id : "") + (typeof n.className == "string" && n.className ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : "") + ": " + bits.join(", "));
+          }
+        }
+        let p = v.parentElement, chain = [];
+        while (p && chain.length < 6) { const c = getComputedStyle(p); chain.push(p.localName + (p.id ? "#" + p.id : "") + " bg " + c.backgroundColor + (c.opacity !== "1" ? " op " + c.opacity : "")); p = p.parentElement; }
+        log("results list sits in: " + chain.join(" < "));
+      }
       const sel = getComputedStyle(input, "::selection");
       log("results part field selection: bg " + sel.backgroundColor + ", text " + sel.color);
     }, 600);
