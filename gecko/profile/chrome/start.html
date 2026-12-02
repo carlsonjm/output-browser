@@ -304,13 +304,15 @@ function fitBar(){
   tg.hidden=!more;
   bar.classList.toggle("fade",more&&!barOpen);
 }
-// Cards go across the first row in order, then each next one drops into
-// whichever column is shortest, so nothing waits below a long card.
-function cols(c,k){return Math.max(1,Math.min(k||1,Math.floor((c.clientWidth+10)/260)))}
+// Up to four columns of the same width, fewer when the window is narrow. Cards
+// go across the first row in order, then each next one drops into whichever
+// column is shortest, so nothing waits below a long card. A lone shelf keeps
+// one column's width.
+function cols(c){return Math.max(1,Math.min(4,Math.floor((c.clientWidth+10)/260)))}
 function pack(){
   const c=$("coll"); if(!c) return;
   const cards=[...c.children];
-  const n=cols(c,cards.length);
+  const n=cols(c);
   c.textContent="";
   const lanes=Array.from({length:n},()=>{const d=document.createElement("div");d.className="col";c.appendChild(d);return d});
   cards.forEach((el,i)=>{
@@ -320,7 +322,7 @@ function pack(){
   packN=n;
 }
 let packN=0;
-addEventListener("resize",()=>{fitBar();const c=$("coll");if(c){const n=cols(c,c.querySelectorAll(".space").length);if(n!==packN){packN=n;render()}}if(pop)drawPop()});
+addEventListener("resize",()=>{fitBar();const c=$("coll");if(c){const n=cols(c);if(n!==packN){packN=n;render()}}if(pop)drawPop()});
 
 // ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
 let popScroll=0;
