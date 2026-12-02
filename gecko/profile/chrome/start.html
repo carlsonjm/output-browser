@@ -142,6 +142,8 @@ input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;colo
 .stk .nm small{font-size:11.5px;color:var(--hint)}
 .stk .go{flex:none;height:28px;border-radius:14px;border:0;background:none;color:var(--sec);font-size:12px;font-weight:600;padding:0 10px;cursor:pointer}
 .stk .go:hover{background:#383838;color:var(--ghost)}
+.stk .go.live{display:flex;align-items:center;gap:7px;background:#2c2438;color:#e1cdff}
+.stk .go.live i{width:7px;height:7px;border-radius:50%;background:#d490ff}
 .pop .cmd .dot{width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:10px;flex:none}
 .pop .cmd.cur{background:#2e2e2e;color:var(--ghost)}
 .msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
@@ -244,7 +246,7 @@ function stackRow(n){
   if(!matches(n)) return "";
   const sites=[];const walk=k=>k.forEach(x=>isF(x)?walk(x.k):sites.push(x));walk(n.k);
   const head=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:`<b>${esc(name(n))}</b>`;
-  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
+  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open or close in it change this stack too."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
 }
 function shelfBody(s){
   const v=s.k.filter(matches), st=v.filter(isStack), rest=v.filter(n=>!isStack(n));

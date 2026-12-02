@@ -508,7 +508,7 @@
   // ---- a tab's hold menu: touch and hold a tab, or right-click it. Only the
   // rows for organising the tab, with Add to group first, as in the mock-up.
   const TAB_MENU = [
-    /Group/i,
+    /Group/i, /^ob-stack-save$/,
     "-",
     /pinTab|unpinTab/, /moveTabOptions|moveToNewWindow|openTabInWindow/, /duplicateTab/,
     "-",
@@ -517,7 +517,49 @@
     /closeTab$/, /closeTabOptions/,
   ];
   let tabMenuLogged = false;
+  // A tab in a group: save its group to a shelf as a stack. Once saved, the
+  // row says where it is kept.
+  function stackRow(menu) {
+    let m = doc.getElementById("ob-stack-save");
+    if (!m) {
+      m = doc.createXULElement("menu");
+      m.id = "ob-stack-save";
+      m.setAttribute("label", "Save stack to a shelf");
+      const pop = doc.createXULElement("menupopup");
+      m.appendChild(pop);
+      menu.appendChild(m);
+      pop.addEventListener("popupshowing", async e => {
+        if (e.target !== pop) return;
+        const group = m._group;
+        pop.replaceChildren();
+        let data = null;
+        try { data = await window.obBookmarks?.snapshot(); } catch (err) { log("stack: " + err); }
+        const item = (label, fn) => {
+          const i = doc.createXULElement("menuitem");
+          i.setAttribute("label", label);
+          i.addEventListener("command", fn);
+          pop.appendChild(i);
+          return i;
+        };
+        for (const sh of data?.spaces || [])
+          item(sh.t, () => window.obBookmarks.saveStack(group, sh.g).catch(err => log("stack: " + err)));
+        if ((data?.spaces || []).length) pop.appendChild(doc.createXULElement("menuseparator"));
+        item("New shelf", async () => {
+          try { const g = await window.obBookmarks.newShelf(group.label || "New shelf"); await window.obBookmarks.saveStack(group, g); }
+          catch (err) { log("stack: " + err); }
+        });
+      });
+    }
+    const tab = window.TabContextMenu?.contextTab;
+    const group = tab?.group || null;
+    m._group = group;
+    const saved = group && window.obBookmarks?.openMap?.()[group.id];
+    m.toggleAttribute("disabled", !!saved);
+    m.setAttribute("label", saved ? "Saved as a stack on a shelf" : "Save stack to a shelf");
+    m.toggleAttribute("ob-show", !!group);
+  }
   function shapeTabMenu(menu) {
+    stackRow(menu);
     const items = [...menu.children];
     if (!tabMenuLogged) { tabMenuLogged = true; log("tab menu rows: " + items.map(e => e.id || e.localName).join(" ")); }
     const used = new Set();
@@ -538,6 +580,8 @@
     // Firefox shows or hides each row for the tab at hand; ours only hides the
     // rows that aren't in the list.
     for (const e of items) if (!used.has(e)) e.setAttribute("hidden", "true");
+    const st = doc.getElementById("ob-stack-save");
+    if (st) { if (st.hasAttribute("ob-show")) st.removeAttribute("hidden"); else st.setAttribute("hidden", "true"); }
   }
   function holdTabs() {
     const menu = doc.getElementById("tabContextMenu");

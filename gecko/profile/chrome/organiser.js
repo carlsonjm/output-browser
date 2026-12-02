@@ -43,6 +43,8 @@
   const CURRENT_PREF = "outputbrowser.spaces.current";
   const STACKS_PREF = "outputbrowser.stacks";
   const ROOT_PREF = "outputbrowser.spaces.root";
+  // Open stacks: which tab group is which saved stack, by the group's id.
+  const OPEN_PREF = "outputbrowser.stacks.open";
   const jsonPref = (k, d) => { try { const v = JSON.parse(Services.prefs.getStringPref(k, "")); return v ?? d; } catch (e) { return d; } };
   const stacks = () => { const v = jsonPref(STACKS_PREF, []); return Array.isArray(v) ? v : []; };
   const iconOnly = () => { try { const v = JSON.parse(Services.prefs.getStringPref(ICON_PREF, "[]")); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
@@ -159,9 +161,106 @@
     const marks = [];
     for (const g of stacks()) { const f = await B().fetch(g); if (f && f.type === B().TYPE_FOLDER) marks.push(g); }
     if (marks.length !== stacks().length) Services.prefs.setStringPref(STACKS_PREF, JSON.stringify(marks));
-    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: marks,
+    const live = liveGroups(), open = Object.entries(openMap()).filter(([id]) => live.has(id)).map(([, g]) => g);
+    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: marks, open,
              space: { id: sp.id, t: sp.t, c: sp.c }, spaceList: list.map(x => ({ id: x.id, t: x.t, c: x.c })) };
   }
+
+  // ---- Stacks that are open. A saved stack and its tab group stay linked
+  // while the group is open: a tab opened in the group, closed out of it, or
+  // moved to another site changes the stack too. Closing the whole group puts
+  // the stack back to sleep with everything it had.
+  const openMap = () => { const v = jsonPref(OPEN_PREF, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
+  const setOpen = m => Services.prefs.setStringPref(OPEN_PREF, JSON.stringify(m));
+  function liveGroups() {
+    const ids = new Map();
+    for (const w of Services.wm.getEnumerator("navigator:browser"))
+      for (const g of (w.gBrowser?.tabGroups || [])) ids.set(g.id, g);
+    return ids;
+  }
+  const keep = u => /^(https?|ftp|file):/.test(u || "");
+  const tabUrl = t => { try { return t.linkedBrowser.currentURI.spec; } catch (e) { return ""; } };
+  function link(gid, guid) { const m = openMap(); for (const k in m) if (m[k] === guid) delete m[k]; m[gid] = guid; setOpen(m); }
+  function unlink(gid) { const m = openMap(); if (gid in m) { delete m[gid]; setOpen(m); } }
+  async function saveStack(group, shelfGuid) {
+    const urls = group.tabs.map(tabUrl).filter(keep);
+    const t = group.label || "Stack";
+    const [made] = await B().insertTree({ guid: shelfGuid, children: [{ type: B().TYPE_FOLDER, title: t,
+      children: urls.map(u => ({ url: u, title: (group.tabs.find(x => tabUrl(x) === u)?.label || "").slice(0, 200) })) }] });
+    const list = stacks().filter(g => g !== made.guid); list.push(made.guid);
+    Services.prefs.setStringPref(STACKS_PREF, JSON.stringify(list));
+    link(group.id, made.guid);
+    if (!group.label) { try { group.label = t; } catch (e) {} }
+    log("saved a stack of " + urls.length + " tabs to a shelf");
+    write("stack saved");
+    return made.guid;
+  }
+  // Make the saved stack hold what its group holds now, in the same order.
+  const pending = new Map();
+  let closingWindow = false;
+  window.addEventListener("close", () => { closingWindow = true; });
+  window.addEventListener("unload", () => { closingWindow = true; });
+  function syncSoon(group, why) {
+    if (!group || !openMap()[group.id]) return;
+    clearTimeout(pending.get(group.id));
+    pending.set(group.id, setTimeout(() => { pending.delete(group.id); syncGroup(group, why); }, 500));
+  }
+  async function syncGroup(group, why) {
+    if (closingWindow || window.closed || !group.isConnected || !group.tabs?.length) return;
+    const guid = openMap()[group.id];
+    if (!guid) return;
+    if (!(await B().fetch(guid))) { unlink(group.id); return; }
+    const want = group.tabs.map(tabUrl).filter(keep);
+    const t = await PU.promiseBookmarksTree(guid);
+    const have = (t.children || []).filter(n => n.type === SITE);
+    const left = [...want];
+    let removed = 0, added = 0;
+    for (const n of have) {
+      const i = left.indexOf(n.uri);
+      if (i >= 0) left.splice(i, 1);
+      else { await B().remove(n.guid); removed++; }
+    }
+    for (const u of left) {
+      const tab = group.tabs.find(x => tabUrl(x) === u);
+      await B().insert({ parentGuid: guid, url: u, title: (tab?.label || "").slice(0, 200) });
+      added++;
+    }
+    // Same order as the tabs.
+    const now = ((await PU.promiseBookmarksTree(guid)).children || []).filter(n => n.type === SITE);
+    const used = new Set();
+    let at = 0;
+    for (const u of want) {
+      const n = now.find(x => x.uri === u && !used.has(x.guid));
+      if (!n) continue;
+      used.add(n.guid);
+      if (n.index !== at) await B().update({ guid: n.guid, parentGuid: guid, index: at });
+      at++;
+    }
+    if (added || removed) log("open stack kept in step (" + why + "): " + added + " added, " + removed + " taken out");
+  }
+  const groupOf = t => t?.group || null;
+  for (const ev of ["TabGrouped", "TabUngrouped"])
+    window.addEventListener(ev, e => {
+      const g = e.target?.localName === "tab-group" ? e.target : groupOf(e.detail) || groupOf(e.target);
+      syncSoon(g, ev === "TabGrouped" ? "a tab joined" : "a tab left");
+      // A tab leaving: its old group is the event's own target or detail.
+      if (ev === "TabUngrouped" && e.detail?.localName === "tab-group") syncSoon(e.detail, "a tab left");
+    }, true);
+  gBrowser.tabContainer.addEventListener("TabClose", e => syncSoon(groupOf(e.target), "a tab closed"));
+  gBrowser.tabContainer.addEventListener("TabMove", e => syncSoon(groupOf(e.target), "tabs reordered"));
+  window.addEventListener("TabGroupRemoved", e => {
+    const g = e.target;
+    if (closingWindow || !g?.id) return;
+    clearTimeout(pending.get(g.id)); pending.delete(g.id);
+    if (openMap()[g.id]) { unlink(g.id); log("an open stack was closed; it keeps what it had"); write("stack closed"); }
+  }, true);
+  gBrowser.addTabsProgressListener({
+    onLocationChange(browser, webProgress) {
+      if (!webProgress?.isTopLevel) return;
+      const tab = gBrowser.getTabForBrowser(browser);
+      syncSoon(groupOf(tab), "a tab went to another site");
+    },
+  });
 
   async function icon(url) {
     if (shared.icons.has(url)) return shared.icons.get(url);
@@ -389,14 +488,27 @@
         return true;
       }
       case "openAll": {
+        // An open stack is shown, not opened twice.
+        const live = liveGroups();
+        for (const [gid, guid] of Object.entries(openMap())) {
+          if (guid !== d.g || !live.has(gid)) continue;
+          const g = live.get(gid), w = g.ownerGlobal;
+          if (g.collapsed) g.collapsed = false;
+          w.gBrowser.selectedTab = g.tabs[0];
+          w.focus();
+          log("showed an open stack");
+          return g.tabs.length;
+        }
         const t = await PU.promiseBookmarksTree(d.g);
         const urls = [];
         const walk = n => { if (n.type === SITE && /^https?:/.test(n.uri)) urls.push(n.uri); (n.children || []).forEach(walk); };
         walk(t);
         if (!urls.length) return 0;
         const tabs = urls.slice(0, 40).map(u => gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
-        try { gBrowser.addTabGroup(tabs, { label: t.title || "", isUserTriggered: true }); }
-        catch (e) { log("tab group: " + e); }
+        try {
+          const g = gBrowser.addTabGroup(tabs, { label: t.title || "", isUserTriggered: true });
+          if (g && stacks().includes(d.g)) { link(g.id, d.g); log("an open stack is linked to its saved one"); }
+        } catch (e) { log("tab group: " + e); }
         gBrowser.selectedTab = tabs[0];
         log("opened " + tabs.length + " sites in a tab group");
         return tabs.length;
@@ -435,13 +547,16 @@
   const KINDS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed"];
   PU.observers.addListener(KINDS, onChange);
   const prefWatch = { observe: () => onChange() };
-  for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF]) Services.prefs.addObserver(k, prefWatch);
+  for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF]) Services.prefs.addObserver(k, prefWatch);
   window.addEventListener("unload", () => {
     PU.observers.removeListener(KINDS, onChange);
-    for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF]) Services.prefs.removeObserver(k, prefWatch);
+    for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF]) Services.prefs.removeObserver(k, prefWatch);
   }, { once: true });
   // The address bar's bookmarks surface (surface.js) reads the same places.
-  window.obBookmarks = { snapshot, iconOnly };
+  window.obBookmarks = { snapshot, iconOnly, saveStack, openMap, newShelf: async t => {
+    const sg = await shelvesGuid(await current(), true);
+    return (await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(t || "New shelf").slice(0, 80) })).guid;
+  } };
   write("window opened");
   log("ready in this window");
 })();
