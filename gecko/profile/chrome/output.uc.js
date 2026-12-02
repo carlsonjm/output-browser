@@ -401,7 +401,7 @@
     [/history/, "History"],
     [/downloads/, "Downloads"],
     "-",
-    [/bookmarks/, "Bookmarks and pinned sites"],
+    [/^ob-saved$/, null],
     [/^ob-extensions$/, null],
     [/settings|preferences/, "Browser settings"],
   ];
@@ -418,9 +418,9 @@
       body.appendChild(b);
       return b;
     };
-    const bm = row("ob-bookmark", "Bookmark", () => {
-      try { PlacesCommandHook.bookmarkPage(); log("menu: bookmark this page"); } catch (e) { log("menu: bookmark: " + e); }
-    });
+    const bm = row("ob-bookmark", "Add to favorites", () => toggleFavorite(gBrowser.currentURI.spec,
+      gBrowser.selectedTab.label, "menu"));
+    row("ob-saved", "All saved sites", () => window.obOpenOrganiser());
     bm.setAttribute("shortcut", "Ctrl+D");
     bm.classList.add("subviewbutton-iconic");
     const pop = row("ob-popout", "Pop out as a pane", () => {
@@ -431,11 +431,11 @@
     pop.toggleAttribute("disabled", gBrowser.visibleTabs.length < 2);
     const ext = row("ob-extensions", "Extensions", () => setTimeout(openExtensionsList, 0));
     ext.toggleAttribute("ob-attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
-    // The star fills, and the row reads Edit bookmark, on a bookmarked page.
+    // The star fills, and the row reads Remove from favorites, on a favorite.
     try {
-      PlacesUtils.bookmarks.fetch({ url: gBrowser.currentURI.spec }).then(found => {
+      window.obBookmarks?.favoriteOf(gBrowser.currentURI.spec).then(found => {
         bm.toggleAttribute("starred", !!found);
-        bm.setAttribute("label", found ? "Edit bookmark" : "Bookmark");
+        bm.setAttribute("label", found ? "Remove from favorites" : "Add to favorites");
       }, () => {});
     } catch (e) {}
   }
@@ -476,6 +476,82 @@
       }, 400);
     }
   }
+  // ---- Favorites from anywhere: the ⋯ menu, Ctrl+D, a page's or a link's
+  // right-click menu and a tab's. Firefox's own bookmark rows are hidden.
+  async function toggleFavorite(url, title, from) {
+    const ob = window.obBookmarks;
+    if (!ob) return;
+    try {
+      if (await ob.favoriteOf(url)) { await ob.removeFavorite(url); log(from + ": took out of favorites"); }
+      else { await ob.addFavorite(url, title); log(from + ": added to favorites"); }
+    } catch (e) { log(from + ": favorites: " + e); }
+  }
+  function favoritesEverywhere() {
+    // Ctrl+D (and anything else that asks Firefox to bookmark the page) adds
+    // the page to the favorites; on a favorite it does nothing.
+    try {
+      PlacesCommandHook.bookmarkPage = async () => {
+        const u = gBrowser.currentURI.spec;
+        if (await window.obBookmarks?.favoriteOf(u)) { log("Ctrl+D: already a favorite"); return; }
+        await window.obBookmarks?.addFavorite(u, gBrowser.selectedTab.label);
+        log("Ctrl+D: added to favorites");
+      };
+    } catch (e) { log("Ctrl+D: " + e); }
+    const item = (menu, id, before) => {
+      let m = doc.getElementById(id);
+      if (!m) {
+        m = doc.createXULElement("menuitem");
+        m.id = id;
+        const at = before && menu.querySelector(before);
+        at ? menu.insertBefore(m, at) : menu.appendChild(m);
+      }
+      return m;
+    };
+    const page = doc.getElementById("contentAreaContextMenu");
+    if (page) {
+      const pm = item(page, "ob-ctx-favorite", "#context-savepage");
+      const lm = item(page, "ob-ctx-link-favorite", "#context-bookmarklink, #context-savelink");
+      lm.setAttribute("label", "Add link to favorites");
+      pm.addEventListener("command", () => toggleFavorite(gBrowser.currentURI.spec, gBrowser.selectedTab.label, "page menu"));
+      lm.addEventListener("command", () => {
+        const c = window.gContextMenu;
+        if (c?.linkURL) window.obBookmarks?.addFavorite(c.linkURL, c.linkTextStr || c.linkText?.() || "")
+          .then(() => log("link menu: added the link to favorites"), e => log("link menu: " + e));
+      });
+      page.addEventListener("popupshowing", e => {
+        if (e.target !== page) return;
+        for (const id of ["context-bookmarkpage", "context-bookmarklink"]) doc.getElementById(id)?.setAttribute("hidden", "true");
+        const c = window.gContextMenu;
+        const onLink = !!c?.onLink && /^https?:/.test(c.linkURL || "");
+        const onPage = !onLink && !c?.isContentSelected && !c?.onTextInput && !c?.onImage && !c?.onVideo && !c?.onAudio &&
+                       /^(https?|file):/.test(gBrowser.currentURI.spec);
+        lm.hidden = !onLink;
+        pm.hidden = !onPage;
+        if (onPage) {
+          pm.setAttribute("label", "Add to favorites");
+          window.obBookmarks?.favoriteOf(gBrowser.currentURI.spec).then(f => pm.setAttribute("label", f ? "Remove from favorites" : "Add to favorites"), () => {});
+        }
+      });
+    }
+    const tabs = doc.getElementById("tabContextMenu");
+    if (tabs) {
+      const tm = item(tabs, "ob-tab-favorite", "#context_bookmarkTab, #context_bookmarkSelectedTabs");
+      tm.addEventListener("command", () => {
+        const t = window.TabContextMenu?.contextTab;
+        if (t) toggleFavorite(t.linkedBrowser.currentURI.spec, t.label, "tab menu");
+      });
+      tabs.addEventListener("popupshowing", e => {
+        if (e.target !== tabs) return;
+        for (const id of ["context_bookmarkTab", "context_bookmarkSelectedTabs", "context_bookmarkAllTabs"]) doc.getElementById(id)?.setAttribute("hidden", "true");
+        const t = window.TabContextMenu?.contextTab;
+        const u = t?.linkedBrowser?.currentURI?.spec || "";
+        tm.hidden = !/^(https?|file):/.test(u);
+        tm.setAttribute("label", "Add to favorites");
+        if (!tm.hidden) window.obBookmarks?.favoriteOf(u).then(f => tm.setAttribute("label", f ? "Remove from favorites" : "Add to favorites"), () => {});
+      });
+    }
+    log("favorites: on the ⋯ menu, Ctrl+D, page, link and tab menus");
+  }
   // In the Bookmarks part of the menu, "Show bookmarks toolbar" (the bar is
   // never shown) becomes "All bookmarks", which opens the organiser.
   function shapeBookmarksView(view) {
@@ -486,7 +562,7 @@
       ours = doc.createXULElement("toolbarbutton");
       ours.id = "ob-all-bookmarks";
       ours.className = "subviewbutton";
-      ours.setAttribute("label", "All bookmarks");
+      ours.setAttribute("label", "All saved sites");
       ours.addEventListener("command", () => {
         try { PanelUI.hide(); } catch (e) {}
         window.obOpenOrganiser();
@@ -1426,7 +1502,7 @@
     const tab = gBrowser.tabs.find(t => t.linkedBrowser?.currentURI?.spec?.startsWith(START));
     if (tab) gBrowser.selectedTab = tab;
     else gBrowser.selectedTab = gBrowser.addTrustedTab(START);
-    log("menu: All bookmarks opened the organiser");
+    log("menu: All saved sites opened");
   };
 
   // ---- start page and search
@@ -1459,6 +1535,7 @@
     try { keepExtensionsInPlace(); } catch (e) { log("extensions: " + e); }
     try { trimMenu(); } catch (e) { log("menu: " + e); }
     try { holdTabs(); } catch (e) { log("tab menu: " + e); }
+    try { favoritesEverywhere(); } catch (e) { log("favorites: " + e); }
     try { loadRings(); } catch (e) { log("load rings: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }

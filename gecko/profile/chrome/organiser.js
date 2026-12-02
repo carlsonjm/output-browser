@@ -855,7 +855,27 @@
     for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF]) Services.prefs.removeObserver(k, prefWatch);
   }, { once: true });
   // The address bar's bookmarks surface (surface.js) reads the same places.
-  window.obBookmarks = { snapshot, iconOnly, saveStack, openMap, newShelf: async t => {
+  // Favorites of the Space you're in, for the menus: is a page one, add it,
+  // take it out. Only the favorites row itself counts, not folders in it.
+  async function favoriteOf(url) {
+    const t = await PU.promiseBookmarksTree(favGuid(await current()));
+    return (t.children || []).find(n => n.type === SITE && n.uri === url)?.guid || null;
+  }
+  async function addFavorite(url, title) {
+    if (!/^(https?|file):/.test(url || "") || await favoriteOf(url)) return false;
+    await B().insert({ parentGuid: favGuid(await current()), url, title: String(title || "").slice(0, 200) });
+    log("added a favorite from a menu");
+    return true;
+  }
+  async function removeFavorite(url) {
+    const g = await favoriteOf(url);
+    if (!g) return false;
+    await B().remove(g);
+    log("took a favorite out from a menu");
+    return true;
+  }
+  window.obBookmarks = { snapshot, iconOnly, saveStack, openMap, favoriteOf, addFavorite, removeFavorite,
+    spaceName: async () => (await current()).t, newShelf: async t => {
     const sg = await shelvesGuid(await current(), true);
     return (await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(t || "New shelf").slice(0, 80) })).guid;
   } };
