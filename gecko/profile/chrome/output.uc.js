@@ -1504,10 +1504,28 @@
                     doc.querySelector(".urlbarView-row > .urlbarView-row-inner");
         if (!row) return;
         done = true;
-        log("address results edges (x from-to): field " + r("#urlbar-background") + ", urlbar " + r(ub) + ", panel " + r(".urlbarView") +
+        log("address results edges (x from-to): pill " + r("#urlbar-container") + ", field " + r("#urlbar-background") + ", urlbar " + r(ub) + ", panel " + r(".urlbarView") +
             ", body " + r(".urlbarView-body-inner") + ", results " + r(".urlbarView-results") + ", row " + r(row.parentNode) + ", highlight " + r(row));
       }, 150);
     }).observe(ub, { attributes: true, attributeFilter: ["open"] });
+  }
+  // The pill is painted on #urlbar-container, which is wider than Firefox's
+  // own field inside it. While the results are open, the gap on each side is
+  // handed to the stylesheet so the results' grey reaches the pill's edges.
+  function alignResults() {
+    const ub = doc.getElementById("urlbar"), box = doc.getElementById("urlbar-container");
+    if (!ub || !box) return;
+    const fit = () => {
+      if (!ub.hasAttribute("open")) return;
+      const c = box.getBoundingClientRect(), u = ub.getBoundingClientRect();
+      const s = Math.max(0, u.left - c.left), e = Math.max(0, c.right - u.right);
+      // Only on a change, so this doesn't wake its own observer forever.
+      if (ub.style.getPropertyValue("--ob-out-s") !== s + "px") ub.style.setProperty("--ob-out-s", s + "px");
+      if (ub.style.getPropertyValue("--ob-out-e") !== e + "px") ub.style.setProperty("--ob-out-e", e + "px");
+    };
+    new MutationObserver(() => { fit(); window.requestAnimationFrame(fit); })
+      .observe(ub, { attributes: true, attributeFilter: ["open", "breakout-extend", "style"] });
+    window.addEventListener("resize", () => window.requestAnimationFrame(fit));
   }
   // A window restored at a size made for a larger screen (the BenQ) onto a
   // smaller one (the Tablet's own) shrinks to fit the screen it opened on.
@@ -1570,6 +1588,7 @@
     try { trimMenu(); } catch (e) { log("menu: " + e); }
     try { holdTabs(); } catch (e) { log("tab menu: " + e); }
     try { favoritesEverywhere(); } catch (e) { log("favorites: " + e); }
+    try { alignResults(); } catch (e) { log("results align: " + e); }
     try { measureResults(); } catch (e) { log("results edges: " + e); }
     for (const ms of [300, 1200, 3000]) setTimeout(() => fitScreen("start, " + ms + " ms"), ms);
     try { loadRings(); } catch (e) { log("load rings: " + e); }
