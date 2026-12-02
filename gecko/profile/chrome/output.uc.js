@@ -1488,27 +1488,64 @@
     } catch (e) { log("new tab page: " + e); }
   }
 
-  // At start, the window first shows a start page; when the last session's
-  // tabs come back beside it, that unused first page goes, so a restart
-  // doesn't leave one more start tab each time. Only a start page nobody
-  // used, in a window with other tabs, and not the one showing.
+  // A restart brings the last session's tabs back, and Firefox also opens a
+  // fresh start page with them (first or last, depending on timing). That
+  // unused start page goes, and the tab you were on is shown again, so a
+  // restart never adds a start tab. Only a start page nobody used, not
+  // pinned or in a group, in a window with other tabs; and only the first
+  // one, within 3 seconds of the session coming back.
   function dropStartTabAfterRestore() {
     if (Services.__obRestoreWatch) return;
     Services.__obRestoreWatch = true;
+    const fresh = t => {
+      const b = t.linkedBrowser, spec = b?.currentURI?.spec || "";
+      return spec.startsWith(START) && (b?.sessionHistory?.count ?? 1) <= 1 && !t.pinned && !t.group;
+    };
+    const tidy = (w, t, why) => {
+      const gb = w.gBrowser;
+      if (!gb || w.__obStartDropped || gb.tabs.length < 2 || !fresh(t)) return false;
+      if (!gb.tabs.some(o => o !== t && !fresh(o))) return false;
+      const wasShown = gb.selectedTab === t;
+      const back = wasShown ? [...gb.tabs].filter(o => o !== t).sort((x, y) => (y.lastAccessed || 0) - (x.lastAccessed || 0))[0] : null;
+      w.__obStartDropped = true;
+      gb.removeTab(t, { animate: false });
+      if (back) gb.selectedTab = back;
+      log("start: the extra start page went (" + why + "), the last session's tabs are back");
+      return true;
+    };
+    let ran = false;
     const done = () => {
-      Services.obs.removeObserver(done, "sessionstore-windows-restored");
+      if (ran) return;
+      ran = true;
+      try { Services.obs.removeObserver(done, "sessionstore-windows-restored"); } catch (e) {}
+      log("start: the session is back");
+      const until = Date.now() + 3000;
       for (const w of Services.wm.getEnumerator("navigator:browser")) {
-        const gb = w.gBrowser; if (!gb || gb.tabs.length < 2) continue;
-        const first = gb.tabs[0], b = first.linkedBrowser;
-        const spec = b?.currentURI?.spec || "";
-        const fresh = (b?.sessionHistory?.count ?? 1) <= 1;
-        if (spec.startsWith(START) && fresh && !first.pinned && first !== gb.selectedTab && !first.group) {
-          gb.removeTab(first, { animate: false });
-          log("start: the window's first start page went, the last session's tabs are back");
-        }
+        const gb = w.gBrowser; if (!gb) continue;
+        // The newest start page first: the session's own come back older.
+        const now = [...gb.tabs].filter(fresh).sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
+        if (now.length && tidy(w, now[0], "with the session")) continue;
+        const onOpen = e => {
+          if (Date.now() > until || w.__obStartDropped) { gb.tabContainer.removeEventListener("TabOpen", onOpen); return; }
+          const t = e.target;
+          w.setTimeout(() => tidy(w, t, "after the session"), 400);
+        };
+        gb.tabContainer.addEventListener("TabOpen", onOpen);
+        w.setTimeout(() => gb.tabContainer.removeEventListener("TabOpen", onOpen), 3200);
+        // One more look once things settle, for a page that was already open
+        // but still loading when the session came back.
+        w.setTimeout(() => {
+          const late = [...gb.tabs].filter(fresh).sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
+          if (late.length) tidy(w, late[0], "once settled");
+        }, 1500);
       }
     };
     Services.obs.addObserver(done, "sessionstore-windows-restored");
+    // Already back by the time this window's code ran: go now.
+    try {
+      const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
+      SessionStore.promiseAllWindowsRestored.then(() => window.setTimeout(done, 0));
+    } catch (e) { log("start: " + e); }
   }
 
   // The address results' edges, measured once per window the first time the
