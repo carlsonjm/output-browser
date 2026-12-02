@@ -56,6 +56,10 @@ cat > "$DEST/run.sh" <<RUN
 # The name the desktop knows the browser by: its media player, its windows and
 # its Card name output-browser-gecko, not Firefox.
 export MOZ_APP_REMOTINGNAME=output-browser-gecko
+# The browser keeps its own look, apart from the desktop's colour scheme: the
+# toolkit underneath draws with a plain dark theme instead of the one the
+# desktop hands to every app, and the profile pins every system colour.
+export GTK_THEME=Adwaita:dark
 # The desktop's session restore must never start the program on its own: it
 # would come up without this script, on Firefox's default profile under the
 # name firefox. Without a session manager to register with, it isn't saved

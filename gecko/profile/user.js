@@ -69,3 +69,37 @@ user_pref("browser.urlbar.suggest.topsites", false);
 user_pref("browser.urlbar.suggest.trending", false);
 user_pref("browser.urlbar.suggest.recentsearches", false);
 user_pref("browser.urlbar.groupLabels.enabled", false);
+
+// Apart from the desktop's colours: every colour the system would otherwise
+// hand the browser (menus, pop-ups, fields, selection, accent) is pinned to
+// the browser's own greys, and menus are drawn by the browser, not the system.
+user_pref("browser.display.use_system_colors", false);
+user_pref("widget.gtk.native-context-menus", false);
+user_pref("widget.non-native-theme.enabled", true);
+user_pref("ui.window", "#242424");
+user_pref("ui.windowtext", "#F8F8FF");
+user_pref("ui.-moz-dialog", "#242424");
+user_pref("ui.-moz-dialogtext", "#F8F8FF");
+user_pref("ui.field", "#242424");
+user_pref("ui.fieldtext", "#F8F8FF");
+user_pref("ui.menu", "#242424");
+user_pref("ui.menutext", "#F8F8FF");
+user_pref("ui.-moz-menuhover", "#333333");
+user_pref("ui.-moz-menuhovertext", "#F8F8FF");
+user_pref("ui.-moz-combobox", "#242424");
+user_pref("ui.-moz-comboboxtext", "#F8F8FF");
+user_pref("ui.buttonface", "#2E2E2E");
+user_pref("ui.buttontext", "#F8F8FF");
+user_pref("ui.threedface", "#242424");
+user_pref("ui.-moz-headerbar", "#141414");
+user_pref("ui.-moz-headerbartext", "#F8F8FF");
+user_pref("ui.-moz-headerbarinactive", "#141414");
+user_pref("ui.-moz-headerbarinactivetext", "#9A9AA2");
+user_pref("ui.highlight", "#4A4A4F");
+user_pref("ui.highlighttext", "#F8F8FF");
+user_pref("ui.selecteditem", "#4A4A4F");
+user_pref("ui.selecteditemtext", "#F8F8FF");
+user_pref("ui.accentcolor", "#4A4A4F");
+user_pref("ui.accentcolortext", "#F8F8FF");
+user_pref("ui.-moz-accent-color", "#4A4A4F");
+user_pref("ui.-moz-accent-color-foreground", "#F8F8FF");
