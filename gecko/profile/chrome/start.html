@@ -66,7 +66,8 @@ button,input{font-family:inherit}
 .find:focus-within{outline:1.5px solid #4a4a52}
 
 /* Shelves fill the row left to right, then start the next row below. */
-.coll{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start;margin-top:10px}
+.coll{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px}
 .space{border-radius:16px;background:var(--card);padding:6px;min-width:0;display:block;width:100%;box-sizing:border-box;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color 600ms}
 .space.flash{outline-color:var(--c);transition:none}
 .space.drop{outline:1.5px dashed var(--count);outline-offset:2px}
@@ -271,7 +272,7 @@ function render(){
     const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name" size="${Math.max(6,name(n).length)}">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" size="28" spellcheck="false">`:iconOnly?"":`<span>${esc(name(n))}</span>${folder?DN:""}`;
     return `<${tag} class="chip${iconOnly?" icon":""}${edit?" editing":""}${pop&&(pop.kind==="folder"||pop.kind==="ctx")&&pop.g===n.g?" on":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${tag==="a"?` href="${esc(n.u)}"`:""} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}${label}</${tag}>`}).join(""):'<div class="empty">Drag a site here to keep it in this Space\'s favorites</div>'}</div></div>
   <div class="sect shelves"><div class="hd"><b>Shelves</b><small>${data.spaces.length}</small><button class="add" id="newshelf">+ New shelf</button></div></div>
-  <div class="coll">${[spaces[spaces.length-1],...spaces.slice(0,-1)].map(s=>{
+  <div class="coll" id="coll">${[spaces[spaces.length-1],...spaces.slice(0,-1)].map(s=>{
     const v=s.k.filter(matches), un=s.g==="unsorted";
     if(un&&!s.k.length&&!find) return "";
     const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Shelf name">`:`<b>${esc(s.t)}</b>${un?"":`<small>${s.k.length}</small>`}`;
@@ -281,6 +282,7 @@ function render(){
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
     return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>`;
+  pack();
   if(scrollY!==sy) scrollTo(0,sy);
   if(pop) drawPop();
   fitBar();
@@ -299,7 +301,22 @@ function fitBar(){
   tg.hidden=!more;
   bar.classList.toggle("fade",more&&!barOpen);
 }
-addEventListener("resize",()=>{fitBar();if(pop)drawPop()});
+// Cards go across the first row in order, then each next one drops into
+// whichever column is shortest, so nothing waits below a long card.
+function pack(){
+  const c=$("coll"); if(!c) return;
+  const cards=[...c.children];
+  const n=Math.max(1,Math.floor((c.clientWidth+10)/(250+10)));
+  c.textContent="";
+  const cols=Array.from({length:n},()=>{const d=document.createElement("div");d.className="col";c.appendChild(d);return d});
+  cards.forEach((el,i)=>{
+    const to=i<n?cols[i]:cols.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a);
+    to.appendChild(el);
+  });
+  packN=n;
+}
+let packN=0;
+addEventListener("resize",()=>{fitBar();const c=$("coll");if(c){const n=Math.max(1,Math.floor((c.clientWidth+10)/260));if(n!==packN){packN=n;render()}}if(pop)drawPop()});
 
 // ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
 let popScroll=0;
