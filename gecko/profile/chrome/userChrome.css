@@ -829,3 +829,30 @@
 #ob-surface .ob-it .ob-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ob-surface .ob-it small { font-size: 11px; color: #8e8e96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 #ob-surface .ob-empty, #ob-surface .ob-none { color: #8e8e96; padding: 0 8px; line-height: 28px; }
+
+/* ---- Firefox's results, once you type, in the surface's own grey: no
+   navy, no outline round the field, quiet addresses. */
+#urlbar[open] {
+  --toolbar-field-focus-background-color: var(--ob-raised) !important;
+  --toolbar-field-focus-border-color: transparent !important;
+  --urlbar-box-focus-bgcolor: #2e2e2e !important;
+  --urlbarView-highlight-background: #333 !important;
+  --urlbarView-highlight-color: var(--ob-ghost) !important;
+  --urlbarView-hover-background: #2c2c2c !important;
+  --urlbarView-url-color: #8e8e96 !important;
+  --urlbarView-action-color: #8e8e96 !important;
+  --urlbarView-separator-color: #303030 !important;
+}
+#urlbar[open] #urlbar-background {
+  background: var(--ob-raised) !important; border: 0 !important; outline: none !important; box-shadow: none !important;
+}
+#urlbar .urlbarView { border-top: 1px solid #303030 !important; margin-inline: 8px !important; }
+#urlbar .urlbarView-url, #urlbar .urlbarView-action { color: #8e8e96 !important; }
+#urlbar .urlbarView-row[type="switchtab"] .urlbarView-action {
+  border: 0 !important; background: #3c3c3c !important; color: var(--ob-sec) !important;
+  border-radius: 7px !important; padding: 1px 8px !important; font-size: 11px !important;
+}
+#urlbar .urlbarView-row[type="switchtab"] .urlbarView-action::before { display: none !important; }
+#urlbar .urlbarView-row:is([selected], :hover) > .urlbarView-row-inner { border-radius: 10px !important; }
+#urlbar .urlbarView-favicon-container .urlbarView-favicon-overlay,
+#urlbar .urlbarView-row .urlbarView-type-icon { display: none !important; }
