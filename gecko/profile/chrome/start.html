@@ -191,7 +191,7 @@ const np=$("np");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const UNSORTED={g:"unsorted",t:"Not sorted yet",c:"#9a9a9a"};
 let data=null, nodes=new Map(), parentOf=new Map();
-let openSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null, editing=null;
+let openSet=new Set(), fullSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null, editing=null;
 const isStack=n=>isF(n)&&(data.stacks||[]).includes(n.g);
 const icons=new Map();
 try{barOpen=localStorage.getItem("ob-bar-open")==="1"}catch(e){}
@@ -247,8 +247,11 @@ function stackRow(n){
   const head=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:`<b>${esc(name(n))}</b>`;
   return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open or close in it change this stack too."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
 }
-function shelfBody(s){
-  const v=s.k.filter(matches), st=v.filter(isStack), rest=v.filter(n=>!isStack(n));
+// A card shows its first few entries, so a row of shelves stays one height
+// and the next row starts right under it; "Show all" opens that one card.
+const CAP=8;
+function shelfBody(s,lim){
+  const v=s.k.filter(matches), all=v.filter(isStack), st=all.slice(0,lim), rest=v.filter(n=>!isStack(n)).slice(0,Math.max(0,lim-st.length));
   if(!st.length) return rest.map(item).join("");
   return `<div class="lbl2">Stacks</div>${st.map(stackRow).join("")}${rest.length?`<div class="lbl2">Folders</div>${rest.map(item).join("")}`:""}`;
 }
@@ -258,6 +261,7 @@ function render(){
   const keepFind=document.activeElement&&document.activeElement.id==="find", pos=keepFind?document.activeElement.selectionStart:0;
   const was=$("pop"); popScroll=was&&pop&&was.dataset.for===pop.kind+pop.g?was.scrollTop:0;
   const sp=data.space||{t:"Everyday",c:"#6fa8c9"};
+  const sy=scrollY;
   np.innerHTML=`
   <div class="top"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button>
     <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a saved site" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>
@@ -271,13 +275,16 @@ function render(){
     const v=s.k.filter(matches), un=s.g==="unsorted";
     if(un&&!s.k.length&&!find) return "";
     const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Shelf name">`:`<b>${esc(s.t)}</b>${un?"":`<small>${s.k.length}</small>`}`;
-    const body=(un?v.map(item).join(""):shelfBody(s))||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or stacks here</div>');
+    const lim=find||fullSet.has(s.g)?Infinity:CAP;
+    const fold=v.length>CAP&&!find?`<div class="addrow full" data-full="${esc(s.g)}">${fullSet.has(s.g)?"Show fewer":"Show all "+v.length}</div>`:"";
+    const body=((un?v.slice(0,lim).map(item).join(""):shelfBody(s,lim))+fold)||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or stacks here</div>');
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
     return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>`;
+  if(scrollY!==sy) scrollTo(0,sy);
   if(pop) drawPop();
   fitBar();
-  if(keepFind){const f=$("find");f.focus();f.setSelectionRange(pos,pos)}
+  if(keepFind){const f=$("find");f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}
   if(renaming){const r=$("rename");if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(editing){const r=$("editurl");if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(adding){const a=$("addin");if(a&&document.activeElement!==a)a.focus()}
@@ -372,7 +379,7 @@ function doCtx(c,g){
     case "url": editing=g;renaming=null;adding=null;reveal(g);render();break;
     case "icon": {const on=!(data.iconOnly||[]).includes(g);data.iconOnly=(data.iconOnly||[]).filter(x=>x!==g);if(on)data.iconOnly.push(g);render();ask("iconOnly",{g,on});break}
     case "copy": ask("copy",{url:n.u}).then(()=>toast("Link copied"));break;
-    case "fav": ask("move",{g,to:"bar",index:-1}).then(()=>{shown=0;return reload()}).then(()=>toast("Added to "+((data.space||{}).t||"this Space")+"'s favorites"));break;
+    case "fav": ask("move",{g,to:"bar",index:-1}).then(()=>{toast("Added to "+((data.space||{}).t||"this Space")+"'s favorites");shown=0;return reload()});break;
     case "make": ask("makeShelf",{g}).then(()=>{show();jump(g)});break;
     case "stack": {const on=!isStack(n);data.stacks=(data.stacks||[]).filter(x=>x!==g);if(on)data.stacks.push(g);render();ask("stack",{g,on}).then(show);break}
     case "newFolder": ask("add",{to:g,t:"New folder"}).then(ng=>{openSet.add(g);renaming=ng;shown=0;show()});break;
@@ -446,6 +453,8 @@ np.addEventListener("click",e=>{
   if(more){const same=pop&&pop.kind==="space"&&pop.g===more.dataset.more;closePop();if(!same){pop={kind:"space",g:more.dataset.more};more.classList.add("on");drawPop()}return}
   if(pop&&!t.closest("#pop")) closePop();
   const j=t.closest("[data-jump]"); if(j){jump(j.dataset.jump);return}
+  const full=t.closest("[data-full]");
+  if(full){const g=full.dataset.full;fullSet.has(g)?fullSet.delete(g):fullSet.add(g);render();return}
   if(t.closest("#newshelf")){ask("newShelf",{t:"New shelf"}).then(g=>{renaming=g;shown=0;show()}).then(()=>jump(renaming));return}
   const ad=t.closest("[data-add]"); if(ad){adding=ad.dataset.add;renaming=null;render();return}
   const it=t.closest(".it");
