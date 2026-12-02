@@ -65,10 +65,9 @@ button,input{font-family:inherit}
 .find input::placeholder{color:var(--hint)}
 .find:focus-within{outline:1.5px solid #4a4a52}
 
-/* Spaces roll into as many columns as fit, each packed under the last, so a
-   long Space and a short one never leave a gap. */
-.coll{columns:250px;column-gap:10px;margin-top:10px}
-.space{border-radius:16px;background:var(--card);padding:6px;min-width:0;break-inside:avoid;margin-bottom:10px;display:inline-block;width:100%;box-sizing:border-box;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color 600ms}
+/* Shelves fill the row left to right, then start the next row below. */
+.coll{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start;margin-top:10px}
+.space{border-radius:16px;background:var(--card);padding:6px;min-width:0;display:block;width:100%;box-sizing:border-box;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color 600ms}
 .space.flash{outline-color:var(--c);transition:none}
 .space.drop{outline:1.5px dashed var(--count);outline-offset:2px}
 .sh{display:flex;align-items:center;gap:9px;height:32px;padding:0 4px 0 8px}
@@ -351,12 +350,13 @@ function ctxFor(g){
     // The same rows every time, so the menu never shifts under the pointer.
     return (sites?C("openAll",st?"Open all as a stack":"Open all in a tab group"):`<div class="cmd off">${st?"Open all as a stack":"Open all in a tab group"}</div>`)+S+
       C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+
-      C("stack",st?"Turn into a folder":"Turn into a stack")+
+      C("stack",st?"Turn into a folder":"Turn into a stack")+(onBar?"":C("fav","Add to favorites"))+
       (st?"":C("make","Make a shelf from this folder"))+S+
       C("newFolder","New folder in here")+C("addSite","Add a site in here")+S+
       `<div class="cmd del" data-ctx="delete">Delete folder${sites?`<small>${sites} site${sites===1?"":"s"}</small>`:""}</div>`;
   }
   return C("open","Open")+C("tab","Open in a new tab")+C("private","Open in a private window")+S+
+    (onBar?"":C("fav","Add to favorites")+S)+
     C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+C("url","Edit address")+C("copy","Copy link")+S+
     `<div class="cmd del" data-ctx="delete">Delete</div>`;
 }
@@ -372,6 +372,7 @@ function doCtx(c,g){
     case "url": editing=g;renaming=null;adding=null;reveal(g);render();break;
     case "icon": {const on=!(data.iconOnly||[]).includes(g);data.iconOnly=(data.iconOnly||[]).filter(x=>x!==g);if(on)data.iconOnly.push(g);render();ask("iconOnly",{g,on});break}
     case "copy": ask("copy",{url:n.u}).then(()=>toast("Link copied"));break;
+    case "fav": ask("move",{g,to:"bar",index:-1}).then(()=>{shown=0;return reload()}).then(()=>toast("Added to "+((data.space||{}).t||"this Space")+"'s favorites"));break;
     case "make": ask("makeShelf",{g}).then(()=>{show();jump(g)});break;
     case "stack": {const on=!isStack(n);data.stacks=(data.stacks||[]).filter(x=>x!==g);if(on)data.stacks.push(g);render();ask("stack",{g,on}).then(show);break}
     case "newFolder": ask("add",{to:g,t:"New folder"}).then(ng=>{openSet.add(g);renaming=ng;shown=0;show()});break;
