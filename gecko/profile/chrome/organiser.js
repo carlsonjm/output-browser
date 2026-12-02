@@ -353,7 +353,7 @@
   const savedFile = PathUtils.join(kitDir, "saved-sites.json"), iconDir = PathUtils.join(kitDir, "site-icons");
   const homeIndex = PathUtils.join(iconDir, "home-icons.json");
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
-  const BIG = 64, MAX = 192, RETRY_DAYS = 7, HOME_V = 2;
+  const BIG = 64, MAX = 192, RETRY_DAYS = 7, HOME_V = 3;
   const big = { stored: new Map(), storedAt: 0, home: null, queue: [], busy: false, found: 0 };
 
   // The largest icon Firefox has stored for the page, as a PNG data URI and
@@ -399,10 +399,10 @@
     return big.home;
   }
   const originOf = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.origin : null; } catch (e) { return null; } };
-  async function get(url, kind) {
+  async function get(url, kind, signedIn) {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 8000);
     try {
-      const r = await fetch(url, { credentials: "omit", signal: ac.signal, redirect: "follow" });
+      const r = await fetch(url, { credentials: signedIn ? "include" : "omit", signal: ac.signal, redirect: "follow" });
       if (!r.ok) return null;
       if (kind === "text") return { text: (await r.text()).slice(0, 400000), url: r.url };
       if (kind === "json") return { json: await r.json(), url: r.url };
@@ -417,7 +417,14 @@
   // it has nothing of 64 px or more, the saved page itself. The best one
   // found is kept even when smaller than 64, if it beats what's stored.
   async function iconLinks(pageUrl, cands, notes) {
-    const page = await get(pageUrl, "text");
+    let page = await get(pageUrl, "text"), signedIn = false;
+    // Sent off to another site (a sign-in page, as Drive does): ask once more
+    // as you, with the site's own sign-in, so the page you actually see is
+    // read. Only that site gets asked.
+    if (page && new URL(page.url).host !== new URL(pageUrl).host) {
+      const again = await get(pageUrl, "text", true);
+      if (again && new URL(again.url).host === new URL(pageUrl).host) { page = again; signedIn = true; notes.push("signed in"); }
+    }
     if (!page) { notes.push(new URL(pageUrl).pathname + " unreachable"); return; }
     const doc = new DOMParser().parseFromString(page.text, "text/html");
     const base = doc.querySelector("base[href]")?.getAttribute("href");
@@ -430,7 +437,7 @@
       if (rel.includes("apple-touch-icon") || rel.includes("apple-touch-icon-precomposed")) cands.push({ u, n: sizeOf(l.getAttribute("sizes")) || 180 });
       else if (rel.includes("icon")) cands.push({ u, n: sizeOf(l.getAttribute("sizes")) || (/\.svg(\?|#|$)/i.test(u) ? 512 : 1) });
       else if (rel.includes("manifest")) {
-        const m = await get(u, "json");
+        const m = await get(u, "json", signedIn && new URL(u).host === new URL(pageUrl).host);
         for (const i of (Array.isArray(m?.json?.icons) ? m.json.icons : [])) {
           if (!i?.src || /maskable/.test(i.purpose || "") && !/any/.test(i.purpose || "")) continue;
           try { cands.push({ u: new URL(i.src, m.url).href, n: sizeOf(i.sizes) || 1 }); } catch (e) {}
