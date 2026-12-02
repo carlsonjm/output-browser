@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New tab</title>
 <style>
-/* The new tab: a full page for organising bookmarks. The bookmarks bar on
-   top, then every Space in one collection view. Itasca: Piano and Ghost, no
-   shadows. */
+/* The new tab: a full page for saved sites. One line holds the Space and
+   the search; the Space's favorites sit under it, then its shelves in one
+   collection view. Itasca: Piano and Ghost, no shadows. */
 :root{
   --piano:#141414; --card:#1c1c1c; --chip:#1f1f1f; --hover:#242424; --on:#2c2c2c;
   --pop:#262626; --popedge:#383838; --line:#2c2c2c;
@@ -117,6 +117,33 @@ input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;colo
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{height:28px;border-radius:14px;border:0;background:#383838;color:var(--ghost);font-size:12.5px;padding:0 12px;cursor:pointer}
 #toast:not(:has(button)){padding-right:18px}
+.top{display:flex;align-items:center;gap:12px;min-height:36px}
+.pill{height:36px;display:flex;align-items:center;gap:9px;padding:0 12px 0 14px;border-radius:18px;border:0;background:var(--on);color:var(--ghost);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.pill svg{width:10px;height:10px;color:var(--hint)}
+.pill:hover,.pill.on{background:#333}
+.follows{font-size:12.5px;color:var(--hint)}
+.top .find{width:280px}
+.barw{margin-top:12px}
+.barw .tg{position:absolute;right:0;top:2px;background:var(--piano)}
+.sect.shelves{margin-top:22px}
+.hd .add{border:0;background:none;color:var(--hint);font-size:12px;cursor:pointer;padding:0 6px;height:24px;border-radius:12px}
+.hd .add:hover{background:var(--hover);color:var(--sec)}
+.space.shelf{--c:transparent}
+.space.shelf .sh i{display:none}
+.lbl2{font-size:11.5px;font-weight:600;color:var(--hint);padding:8px 8px 4px}
+.stk{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 6px 4px 8px;margin:0 0 6px;border-radius:12px;background:#262626;cursor:pointer;position:relative}
+.stk:hover{background:#2c2c2c}
+.stk .ics{display:flex;flex:none}
+.stk .ics .fi{width:22px;height:22px;margin-right:-6px;border-radius:7px;outline:2px solid #262626}
+.stk .ics .fi.img{background:#262626}
+.stk .nm{flex:1;min-width:0;display:grid;line-height:1.25;padding-left:6px}
+.stk .nm b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stk .nm small{font-size:11.5px;color:var(--hint)}
+.stk .go{flex:none;height:28px;border-radius:14px;border:0;background:none;color:var(--sec);font-size:12px;font-weight:600;padding:0 10px;cursor:pointer}
+.stk .go:hover{background:#383838;color:var(--ghost)}
+.pop .cmd .dot{width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:10px;flex:none}
+.pop .cmd.cur{background:#2e2e2e;color:var(--ghost)}
 .msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
 </style>
 </head>
@@ -164,6 +191,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const UNSORTED={g:"unsorted",t:"Not sorted yet",c:"#9a9a9a"};
 let data=null, nodes=new Map(), parentOf=new Map();
 let openSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null, editing=null;
+const isStack=n=>isF(n)&&(data.stacks||[]).includes(n.g);
 const icons=new Map();
 try{barOpen=localStorage.getItem("ob-bar-open")==="1"}catch(e){}
 
@@ -211,28 +239,40 @@ function item(n){
   if(open) h+=`<div class="kids">${n.k.map(item).join("")}${addHere?addRow():""}</div>`;
   return h;
 }
+// A stack: the sites that open together, shown by their icons.
+function stackRow(n){
+  if(!matches(n)) return "";
+  const sites=[];const walk=k=>k.forEach(x=>isF(x)?walk(x.k):sites.push(x));walk(n.k);
+  const head=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:`<b>${esc(name(n))}</b>`;
+  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
+}
+function shelfBody(s){
+  const v=s.k.filter(matches), st=v.filter(isStack), rest=v.filter(n=>!isStack(n));
+  if(!st.length) return rest.map(item).join("");
+  return `<div class="lbl2">Stacks</div>${st.map(stackRow).join("")}${rest.length?`<div class="lbl2">Folders</div>${rest.map(item).join("")}`:""}`;
+}
 function render(){
   if(!data) return;
   const spaces=spaceList();
   const keepFind=document.activeElement&&document.activeElement.id==="find", pos=keepFind?document.activeElement.selectionStart:0;
   const was=$("pop"); popScroll=was&&pop&&was.dataset.for===pop.kind+pop.g?was.scrollTop:0;
+  const sp=data.space||{t:"Everyday",c:"#6fa8c9"};
   np.innerHTML=`
-  <div class="hd"><b>Bookmarks bar</b><small>${data.bar.length}</small><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>
-  <div class="barw" id="barw"><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
+  <div class="top"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button>
+    <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a saved site" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>
+  <div class="barw" id="barw"><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
     const folder=isF(n), edit=renaming===n.g||editing===n.g, iconOnly=!edit&&(data.iconOnly||[]).includes(n.g);
     const tag=folder||edit?"div":"a";
     const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name" size="${Math.max(6,name(n).length)}">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" size="28" spellcheck="false">`:iconOnly?"":`<span>${esc(name(n))}</span>${folder?DN:""}`;
-    return `<${tag} class="chip${iconOnly?" icon":""}${edit?" editing":""}${pop&&(pop.kind==="folder"||pop.kind==="ctx")&&pop.g===n.g?" on":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${tag==="a"?` href="${esc(n.u)}"`:""} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}${label}</${tag}>`}).join(""):'<div class="empty">Drag a bookmark here to keep it on the bar</div>'}</div></div>
-  <div class="sect"><div class="hd"><b>Spaces</b><small>${data.spaces.length}</small></div></div>
-  <div class="tools">${spaces.map(s=>`<button class="sp" data-jump="${esc(s.g)}" style="--c:${esc(s.c)}"><i></i>${esc(s.t)}</button>`).join("")}<button class="sp add" id="newspace">+ New space</button>
-    <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a bookmark" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>
-  <div class="coll">${spaces.map(s=>{
+    return `<${tag} class="chip${iconOnly?" icon":""}${edit?" editing":""}${pop&&(pop.kind==="folder"||pop.kind==="ctx")&&pop.g===n.g?" on":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${tag==="a"?` href="${esc(n.u)}"`:""} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}${label}</${tag}>`}).join(""):'<div class="empty">Drag a site here to keep it in this Space\'s favorites</div>'}</div></div>
+  <div class="sect shelves"><div class="hd"><b>Shelves</b><small>${data.spaces.length}</small><button class="add" id="newshelf">+ New shelf</button></div></div>
+  <div class="coll">${[spaces[spaces.length-1],...spaces.slice(0,-1)].map(s=>{
     const v=s.k.filter(matches), un=s.g==="unsorted";
     if(un&&!s.k.length&&!find) return "";
-    const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Space name">`:`<b>${esc(s.t)}</b>`;
-    const body=v.map(item).join("")||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag bookmarks here</div>');
+    const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Shelf name">`:`<b>${esc(s.t)}</b>${un?"":`<small>${s.k.length}</small>`}`;
+    const body=(un?v.map(item).join(""):shelfBody(s))||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or stacks here</div>');
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
-    return `<div class="space" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things into a Space, or make a Space from a folder with ⋯.</div>':""}${body}${add}</div>`;
+    return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>`;
   if(pop) drawPop();
   fitBar();
@@ -258,7 +298,7 @@ let popScroll=0;
 function drawPop(){
   // Redrawn in place: it keeps where it was scrolled to.
   let el=$("pop"); if(el) popScroll=el.dataset.for===pop.kind+pop.g?el.scrollTop:0; if(el) el.remove();
-  const anchor=pop.kind==="ctx"?null:pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
+  const anchor=pop.kind==="ctx"?null:pop.kind==="spaces"?$("pill"):pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
   if(!anchor&&pop.kind!=="ctx"){pop=null;return}
   el=document.createElement("div"); el.className="pop"; el.id="pop";
   if(pop.kind==="folder"){
@@ -266,6 +306,7 @@ function drawPop(){
     el.innerHTML=(f.k.length||adding===f.g?f.k.map(item).join("")+(adding===f.g?addRow():""):'<div class="none">This folder is empty</div>')+
       (countSites(f)?`<div class="sep"></div><div class="cmd" data-cmd="openAll">Open all in a tab group</div>`:"");
   }else if(pop.kind==="ctx"){el.classList.add("ctx");el.innerHTML=ctxFor(pop.g)}
+  else if(pop.kind==="spaces") el.innerHTML=spacesMenu();
   else el.innerHTML=menuFor(pop.g);
   el.dataset.for=pop.kind+pop.g;
   np.appendChild(el);
@@ -277,21 +318,25 @@ function drawPop(){
     return;
   }
   const r=anchor.getBoundingClientRect(), w=np.getBoundingClientRect();
-  const left=pop.kind==="folder"?r.left-w.left:r.right-w.left-el.offsetWidth;
+  const left=pop.kind==="folder"||pop.kind==="spaces"?r.left-w.left:r.right-w.left-el.offsetWidth;
   el.style.left=Math.max(0,Math.min(left,np.clientWidth-el.offsetWidth))+"px";
   el.style.top=(r.bottom-w.top+6)+"px";
 }
 function menuFor(g){
   const s=spaceById(g), un=g==="unsorted";
-  const folders=s.k.filter(isF);
+  const folders=s.k.filter(f=>isF(f)&&!isStack(f));
   let h="";
-  if(!un){
-    h+=`<div class="cmd" data-cmd="rename">Rename</div><div class="lbl">Colour</div><div class="dots">${data.palette.map(c=>`<button data-colour="${c}" style="--c:${c}" class="${c===s.c?"on":""}" aria-label="Colour ${c}"></button>`).join("")}</div><div class="sep"></div>`;
-  }
-  h+=`<div class="lbl">Make a Space from a folder</div>`;
-  h+=folders.length?folders.map(f=>`<div class="cmd" data-make="${esc(f.g)}">${esc(name(f))}</div>`).join(""):`<div class="cmd off">No folders in this Space</div>`;
-  if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a Space</div>`;
+  if(!un) h+=`<div class="cmd" data-cmd="rename">Rename</div><div class="sep"></div>`;
+  h+=`<div class="lbl">Make a shelf from a folder</div>`;
+  h+=folders.length?folders.map(f=>`<div class="cmd" data-make="${esc(f.g)}">${esc(name(f))}</div>`).join(""):`<div class="cmd off">No folders here</div>`;
+  if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a shelf</div>`;
   return h;
+}
+// The Space pill: every Space, which one shows, and a new one.
+function spacesMenu(){
+  const cur=(data.space||{}).id;
+  return (data.spaceList||[]).map(x=>`<div class="cmd${x.id===cur?" cur":""}" data-space="${esc(x.id)}"><i class="dot" style="--c:${esc(x.c)}"></i>${esc(x.t)}</div>`).join("")+
+    `<div class="sep"></div><div class="cmd" data-cmd="renameSpace">Rename this Space</div><div class="cmd" data-cmd="newSpace">+ New space</div>`;
 }
 // Right-click on a bookmark or folder, anywhere on the page.
 function ctxFor(g){
@@ -300,9 +345,11 @@ function ctxFor(g){
   const C=(c,t,x)=>`<div class="cmd${x||""}" data-ctx="${c}">${t}</div>`, S='<div class="sep"></div>';
   if(isF(n)){
     const sites=countSites(n);
-    return (sites?C("openAll","Open all in a tab group")+S:"")+
+    const st=isStack(n);
+    return (sites?C("openAll",st?"Open all as a stack":"Open all in a tab group")+S:"")+
       C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+
-      C("make","Make a Space from this folder")+S+
+      C("stack",st?"Turn into a folder":"Turn into a stack")+
+      (st?"":C("make","Make a shelf from this folder"))+S+
       C("newFolder","New folder in here")+C("addSite","Add a site in here")+S+
       `<div class="cmd del" data-ctx="delete">Delete folder${sites?`<small>${sites} site${sites===1?"":"s"}</small>`:""}</div>`;
   }
@@ -322,7 +369,8 @@ function doCtx(c,g){
     case "url": editing=g;renaming=null;adding=null;reveal(g);render();break;
     case "icon": {const on=!(data.iconOnly||[]).includes(g);data.iconOnly=(data.iconOnly||[]).filter(x=>x!==g);if(on)data.iconOnly.push(g);render();ask("iconOnly",{g,on});break}
     case "copy": ask("copy",{url:n.u}).then(()=>toast("Link copied"));break;
-    case "make": ask("makeSpace",{g}).then(()=>{show();jump(g)});break;
+    case "make": ask("makeShelf",{g}).then(()=>{show();jump(g)});break;
+    case "stack": {const on=!isStack(n);data.stacks=(data.stacks||[]).filter(x=>x!==g);if(on)data.stacks.push(g);render();ask("stack",{g,on}).then(show);break}
     case "newFolder": ask("add",{to:g,t:"New folder"}).then(ng=>{openSet.add(g);renaming=ng;shown=0;show()});break;
     case "addSite": adding=g;renaming=null;editing=null;reveal(g);openSet.add(g);if(parentOf.get(g)?.p==="bar"){pop={kind:"folder",g}}render();break;
     case "delete": ask("remove",{g}).then(u=>{show();if(u)toast("Deleted "+name(n),()=>ask("restore",{u}).then(show))});break;
@@ -347,13 +395,13 @@ function toast(t,undo){
   el.onmouseenter=()=>clearTimeout(toastTimer); el.onmouseleave=()=>{clearTimeout(toastTimer);hide()};
 }
 np.addEventListener("contextmenu",e=>{
-  const el=e.target.closest(".it,.chip"); if(!el||e.target.tagName==="INPUT") return;
+  const el=e.target.closest(".it,.chip,.stk"); if(!el||e.target.tagName==="INPUT") return;
   e.preventDefault();
   closePop(); pop={kind:"ctx",g:el.dataset.g,x:e.clientX,y:e.clientY};
   if(el.classList.contains("chip")) el.classList.add("on");
   drawPop();
 });
-function closePop(){if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on").forEach(x=>x.classList.remove("on"))}}
+function closePop(){if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on,.pill.on").forEach(x=>x.classList.remove("on"))}}
 
 // ---- clicks
 function openUrl(u,e){
@@ -369,9 +417,13 @@ np.addEventListener("click",e=>{
     const c=t.closest("[data-cmd]"), col=t.closest("[data-colour]"), mk=t.closest("[data-make]");
     if(c&&c.dataset.cmd==="openAll"){const g=pop.g;closePop();ask("openAll",{g});e.preventDefault();return}
     if(c&&c.dataset.cmd==="rename"){renaming=pop.g;closePop();render();return}
-    if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeSpace",{g}).then(show);return}
+    if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeShelf",{g}).then(show);return}
     if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
-    if(mk){const g=mk.dataset.make;closePop();ask("makeSpace",{g}).then(()=>{show();jump(g)});return}
+    if(mk){const g=mk.dataset.make;closePop();ask("makeShelf",{g}).then(()=>{show();jump(g)});return}
+    const spx=t.closest("[data-space]");
+    if(spx){const id=spx.dataset.space;closePop();if(id!==(data.space||{}).id){find="";openSet.clear();ask("switchSpace",{id}).then(()=>{shown=0;return reload()})}return}
+    if(c&&c.dataset.cmd==="newSpace"){closePop();ask("newSpace",{t:"New space"}).then(id=>{shown=0;return reload().then(()=>{renaming="space:"+id;render()})});return}
+    if(c&&c.dataset.cmd==="renameSpace"){closePop();renaming="space:"+(data.space||{}).id;render();return}
   }
   const chip=t.closest(".chip");
   if(chip&&!t.closest("#pop")){
@@ -379,11 +431,16 @@ np.addEventListener("click",e=>{
     if(isF(n)){e.preventDefault();const same=pop&&pop.kind==="folder"&&pop.g===n.g;closePop();if(!same){pop={kind:"folder",g:n.g};chip.classList.add("on");drawPop()}return}
     e.preventDefault();openUrl(n.u,e);return;
   }
+  if(t.closest("#pill")&&!t.closest("#rename")){const same=pop&&pop.kind==="spaces";closePop();if(!same){pop={kind:"spaces",g:"spaces"};$("pill").classList.add("on");drawPop()}return}
+  const os=t.closest("[data-openstack]");
+  if(os){e.preventDefault();ask("openAll",{g:os.dataset.openstack});return}
+  const stk=t.closest(".stk");
+  if(stk&&!t.closest("#rename")){ask("openAll",{g:stk.dataset.stack});return}
   const more=t.closest("[data-more]");
   if(more){const same=pop&&pop.kind==="space"&&pop.g===more.dataset.more;closePop();if(!same){pop={kind:"space",g:more.dataset.more};more.classList.add("on");drawPop()}return}
   if(pop&&!t.closest("#pop")) closePop();
   const j=t.closest("[data-jump]"); if(j){jump(j.dataset.jump);return}
-  if(t.closest("#newspace")){ask("newSpace",{t:"New space"}).then(g=>{renaming=g;show()}).then(()=>jump(renaming));return}
+  if(t.closest("#newshelf")){ask("newShelf",{t:"New shelf"}).then(g=>{renaming=g;shown=0;show()}).then(()=>jump(renaming));return}
   const ad=t.closest("[data-add]"); if(ad){adding=ad.dataset.add;renaming=null;render();return}
   const it=t.closest(".it");
   if(it){
@@ -425,6 +482,7 @@ np.addEventListener("keydown",e=>{
 // A new name for a Space, a folder or a bookmark. An empty name leaves it as it was.
 function commitRename(v){
   const g=renaming,t=v.trim(); renaming=null;
+  if(String(g).startsWith("space:")){const sp=data.space;if(sp&&t&&t!==sp.t){sp.t=t;const x=(data.spaceList||[]).find(y=>y.id===sp.id);if(x)x.t=t;ask("renameSpace",{id:sp.id,t})}return}
   const n=spaceById(g)||nodes.get(g);
   if(n&&t&&t!==n.t){n.t=t;ask("rename",{g,t})}
 }
@@ -447,7 +505,7 @@ function toUrl(t){
 let drag=null, mark=null, moved=null;
 function clearMarks(){np.querySelectorAll(".drop,.into,.before,.after").forEach(x=>x.classList.remove("drop","into","before","after"));mark=null}
 np.addEventListener("dragstart",e=>{
-  const el=e.target.closest&&e.target.closest(".it,.chip"); if(!el||renaming) return;
+  const el=e.target.closest&&e.target.closest(".it,.chip,.stk"); if(!el||renaming) return;
   const n=nodes.get(el.dataset.g); if(!n) return;
   drag={g:n.g,el}; closePop();
   el.classList.add("dragging");
@@ -480,12 +538,12 @@ function barTarget(e){
 }
 function spaceTarget(e){
   const box=e.target.closest&&e.target.closest(".space"); if(!box) return null;
-  const rows=[...box.querySelectorAll(".it")].filter(x=>x.dataset.g!==drag.g&&!x.closest(".dragging+.kids"));
+  const rows=[...box.querySelectorAll(".it,.stk")].filter(x=>x.dataset.g!==drag.g&&!x.closest(".dragging+.kids"));
   if(!rows.length) return {to:box.dataset.to,index:box.dataset.to==="unsorted"?-1:0,el:null,how:null,box};
   let row=rows.find(x=>{const r=x.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<r.bottom});
   if(!row){let bd=1e9;for(const x of rows){const r=x.getBoundingClientRect(),d=Math.abs(e.clientY-(r.top+r.height/2));if(d<bd){bd=d;row=x}}}
   const n=nodes.get(row.dataset.g), r=row.getBoundingClientRect(), y=(e.clientY-r.top)/r.height;
-  if(isF(n)&&y>.25&&y<.75&&!inside(n.g,drag.g)) return {to:n.g,index:-1,el:row,how:"into",box};
+  if(isF(n)&&!isStack(n)&&y>.25&&y<.75&&!inside(n.g,drag.g)) return {to:n.g,index:-1,el:row,how:"into",box};
   const after=y>=.5;
   return {to:realParent(n.g),index:n.i+(after?1:0),el:row,how:after?"after":"before",box};
 }

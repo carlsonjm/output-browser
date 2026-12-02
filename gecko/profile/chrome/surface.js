@@ -72,7 +72,7 @@
     const h = el("div", "ob-hd");
     h.appendChild(el("b", null, text));
     if (link) {
-      const a = el("span", "ob-all", "All bookmarks ");
+      const a = el("span", "ob-all", "All saved sites ");
       a.appendChild(svg(NEXT_SVG));
       a.addEventListener("click", () => { close("all bookmarks"); window.obOpenOrganiser?.(); });
       h.appendChild(a);
@@ -133,7 +133,7 @@
     sheet.replaceChildren();
     if (!data) return;
     sheet.appendChild(el("div", "ob-rule"));
-    sheet.appendChild(header("Bookmarks bar", true));
+    sheet.appendChild(header("Favorites", true));
     const chips = el("div", "ob-chips");
     const icons = new Set(data.iconOnly || []);
     data.bar.forEach((n, i) => chips.appendChild(chip(n, "b" + i, icons.has(n.g))));
@@ -141,7 +141,7 @@
     sheet.appendChild(chips);
     const b = opened("b"); if (b) sheet.appendChild(b);
     if (data.spaces.length) {
-      sheet.appendChild(header("Spaces"));
+      sheet.appendChild(header("Shelves"));
       const sp = el("div", "ob-chips");
       data.spaces.forEach((s, i) => {
         const c = el("span", "ob-space" + (path && path[0] === "s" + i ? " ob-on" : ""));

@@ -11,12 +11,21 @@
 //     The page reads that file again when it is waiting for one.
 //
 // Where things live, all in Firefox's own bookmarks so they sync:
-//   the bar            the bookmarks toolbar folder
-//   each Space         a folder inside one "Spaces" folder in Other Bookmarks;
-//                      its order is the folders' order there
-//   a Space's colour   a setting kept by this browser, by folder
+//   a Space            its own Favorites and its own shelves. The first Space
+//                      uses the bookmarks toolbar as its Favorites and the
+//                      "Spaces" folder in Other Bookmarks for its shelves, so
+//                      nothing already saved moves. Each later Space is a
+//                      folder in "Output Spaces" (Other Bookmarks) holding a
+//                      "Favorites" folder; its other folders are its shelves.
+//                      The list of Spaces, their colours and which one shows
+//                      are settings kept by this browser.
+//   a shelf            a folder among a Space's shelves; its order is the
+//                      folders' order there
+//   a stack            a folder that opens as a whole; which folders are
+//                      stacks is a setting kept by this browser
 //   Not sorted yet     everything in the bookmarks menu, Other Bookmarks and
-//                      Mobile bookmarks that isn't in a Space
+//                      Mobile bookmarks that isn't in a Space; every Space
+//                      shows it
 (function () {
   "use strict";
   if (window.__obOrganiser) return;
@@ -30,6 +39,12 @@
   // Bookmarks shown on the bar as their icon only. Their names stay in the
   // bookmarks, so finding them by name still works.
   const ICON_PREF = "outputbrowser.bar.iconOnly";
+  const LIST_PREF = "outputbrowser.spaces.list";
+  const CURRENT_PREF = "outputbrowser.spaces.current";
+  const STACKS_PREF = "outputbrowser.stacks";
+  const ROOT_PREF = "outputbrowser.spaces.root";
+  const jsonPref = (k, d) => { try { const v = JSON.parse(Services.prefs.getStringPref(k, "")); return v ?? d; } catch (e) { return d; } };
+  const stacks = () => { const v = jsonPref(STACKS_PREF, []); return Array.isArray(v) ? v : []; };
   const iconOnly = () => { try { const v = JSON.parse(Services.prefs.getStringPref(ICON_PREF, "[]")); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const PALETTE = ["#6fa8c9", "#7fc8a9", "#9b86c9", "#d9a35b", "#c98a9b", "#8fb86f", "#c9b86f", "#6fc9c2"];
   const FOLDER = "text/x-moz-place-container";
@@ -68,6 +83,51 @@
     return f.guid;
   }
 
+  // The Spaces: [{id, t, c, fav, shelves}], fav and shelves being folder
+  // guids ("toolbar" for the bookmarks toolbar). The first is made from what
+  // is already there.
+  async function spaceList() {
+    let list = jsonPref(LIST_PREF, []);
+    if (!Array.isArray(list)) list = [];
+    const ok = [];
+    for (const sp of list) {
+      if (!sp || !sp.id) continue;
+      if (sp.fav !== "toolbar") { const f = await B().fetch(sp.fav); if (!f) continue; }
+      if (sp.shelves) { const f = await B().fetch(sp.shelves); if (!f) sp.shelves = null; }
+      ok.push(sp);
+    }
+    if (!ok.length) ok.push({ id: "s0", t: "Everyday", c: PALETTE[0], fav: "toolbar", shelves: null });
+    if (ok[0].fav === "toolbar" && !ok[0].shelves) ok[0].shelves = await spacesFolder(false);
+    if (JSON.stringify(ok) !== JSON.stringify(list)) Services.prefs.setStringPref(LIST_PREF, JSON.stringify(ok));
+    return ok;
+  }
+  async function current() {
+    const list = await spaceList();
+    const id = Services.prefs.getStringPref(CURRENT_PREF, "");
+    return list.find(x => x.id === id) || list[0];
+  }
+  const favGuid = sp => sp.fav === "toolbar" ? B().toolbarGuid : sp.fav;
+  async function shelvesGuid(sp, make) {
+    if (sp.shelves) return sp.shelves;
+    if (!make) return null;
+    const g = sp.fav === "toolbar" ? await spacesFolder(true) : (await B().fetch(sp.fav)).parentGuid;
+    const list = await spaceList();
+    const me = list.find(x => x.id === sp.id); if (me) me.shelves = g;
+    Services.prefs.setStringPref(LIST_PREF, JSON.stringify(list));
+    sp.shelves = g;
+    return g;
+  }
+  // "Output Spaces" in Other Bookmarks, holding every Space after the first.
+  async function spacesRoot() {
+    const kept = Services.prefs.getStringPref(ROOT_PREF, "");
+    if (kept) { const f = await B().fetch(kept); if (f && f.type === B().TYPE_FOLDER) return f.guid; }
+    const tree = await PU.promiseBookmarksTree(B().unfiledGuid);
+    const found = (tree.children || []).find(n => n.type === FOLDER && n.title === "Output Spaces");
+    const g = found ? found.guid : (await B().insert({ parentGuid: B().unfiledGuid, type: B().TYPE_FOLDER, title: "Output Spaces", index: 0 })).guid;
+    Services.prefs.setStringPref(ROOT_PREF, g);
+    return g;
+  }
+
   const node = n => n.type === FOLDER
     ? { g: n.guid, i: n.index, t: n.title || "Folder", k: (n.children || []).map(node).filter(Boolean) }
     : n.type === SITE ? { g: n.guid, i: n.index, t: n.title || "", u: n.uri } : null;
@@ -75,22 +135,29 @@
     const t = await PU.promiseBookmarksTree(guid);
     return t ? (t.children || []).map(node).filter(Boolean) : [];
   }
+  // What the page and the address bar show: the Space showing now, its
+  // Favorites ("bar") and its shelves ("spaces", the name the page has always
+  // read them by), Not sorted yet, and every Space for the switcher.
   async function snapshot() {
-    const sg = await spacesFolder(false);
-    const bar = await tree(B().toolbarGuid);
+    const list = await spaceList(), sp = await current();
+    const fav = favGuid(sp), sg = sp.shelves;
+    const bar = await tree(fav);
     const c = colours();
     let spaces = [];
     if (sg) {
       const t = await PU.promiseBookmarksTree(sg);
-      spaces = (t.children || []).filter(n => n.type === FOLDER).map((n, i) => ({
-        g: n.guid, t: n.title || "Space", c: c[n.guid] || PALETTE[i % PALETTE.length],
+      spaces = (t.children || []).filter(n => n.type === FOLDER && n.guid !== fav).map((n, i) => ({
+        g: n.guid, t: n.title || "Shelf", c: c[n.guid] || PALETTE[i % PALETTE.length],
         k: (n.children || []).map(node).filter(Boolean),
       }));
     }
+    const skip = new Set([await spacesFolder(false), Services.prefs.getStringPref(ROOT_PREF, "")]);
+    for (const x of list) { if (x.shelves) skip.add(x.shelves); if (x.fav !== "toolbar") skip.add(x.fav); }
     const unsorted = [];
     for (const root of [B().menuGuid, B().unfiledGuid, B().mobileGuid])
-      for (const n of await tree(root)) if (n.g !== sg) { n.rp = root; unsorted.push(n); }
-    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly() };
+      for (const n of await tree(root)) if (!skip.has(n.g)) { n.rp = root; unsorted.push(n); }
+    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: stacks(),
+             space: { id: sp.id, t: sp.t, c: sp.c }, spaceList: list.map(x => ({ id: x.id, t: x.t, c: x.c })) };
   }
 
   async function icon(url) {
@@ -131,8 +198,8 @@
           for (const u of urls) { const d = await icon(u); if (d) icons[u] = d; }
           const body = { v: Date.now(), data, icons, answers: shared.answers };
           await IOUtils.writeUTF8(dataFile, "obData(" + JSON.stringify(body) + ");\n", { tmpPath: dataFile + ".tmp" });
-          log("wrote the page's bookmarks (" + why + "): bar " + data.bar.length + ", " + data.spaces.length +
-              " Spaces, not sorted " + data.unsorted.length + ", " + Object.keys(icons).length + " icons");
+          log("wrote the page's bookmarks (" + why + "): Space " + data.space.t + " of " + data.spaceList.length + ", favorites " + data.bar.length + ", " + data.spaces.length +
+              " shelves, " + data.stacks.length + " stacks marked, not sorted " + data.unsorted.length + ", " + Object.keys(icons).length + " icons");
         } catch (e) { log("write: " + e); }
       } while (shared.again);
       shared.writing = null;
@@ -146,7 +213,7 @@
   }
 
   async function parentFor(to) {
-    if (to === "bar") return B().toolbarGuid;
+    if (to === "bar") return favGuid(await current());
     if (to === "unsorted") return B().unfiledGuid;
     return to;
   }
@@ -170,8 +237,8 @@
         const index = Number.isInteger(d.index) ? d.index : -1;
         const item = await B().fetch(d.g);
         if (!item || parentGuid === d.g) return false;
-        // Onto the bar from anywhere else, a copy: it stays in its Space too.
-        if (parentGuid === B().toolbarGuid && item.parentGuid !== B().toolbarGuid) {
+        // Onto the Favorites from anywhere else, a copy: it stays on its shelf too.
+        if (d.to === "bar" && item.parentGuid !== parentGuid) {
           await copyTo(d.g, parentGuid, index);
           log("copied to the bar");
         } else {
@@ -180,27 +247,58 @@
         }
         return true;
       }
-      case "newSpace": {
-        const sg = await spacesFolder(true);
-        const f = await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(d.t || "New space").slice(0, 80) });
-        const n = (await PU.promiseBookmarksTree(sg)).children.filter(x => x.type === FOLDER).length;
-        setColour(f.guid, PALETTE[(n - 1) % PALETTE.length]);
-        log("new Space");
+      case "newShelf": {
+        const sg = await shelvesGuid(await current(), true);
+        const f = await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(d.t || "New shelf").slice(0, 80) });
+        log("new shelf");
         return f.guid;
       }
-      case "makeSpace": {
-        const sg = await spacesFolder(true);
+      case "makeShelf": {
+        const sg = await shelvesGuid(await current(), true);
         await B().update({ guid: d.g, parentGuid: sg, index: B().DEFAULT_INDEX });
-        const n = (await PU.promiseBookmarksTree(sg)).children.filter(x => x.type === FOLDER).length;
-        if (!colours()[d.g]) setColour(d.g, PALETTE[(n - 1) % PALETTE.length]);
-        log("made a Space from a folder");
+        log("made a shelf from a folder");
         return true;
       }
-      case "unmakeSpace":
-        // The folder and everything in it go back to Not sorted yet. Nothing is deleted.
+      case "unmakeShelf":
+        // The shelf and everything on it go back to Not sorted yet. Nothing is deleted.
         await B().update({ guid: d.g, parentGuid: B().unfiledGuid, index: B().DEFAULT_INDEX });
-        log("a Space went back to Not sorted yet");
+        log("a shelf went back to Not sorted yet");
         return true;
+      case "newSpace": {
+        const root = await spacesRoot();
+        const list = await spaceList();
+        const t = String(d.t || "New space").slice(0, 80);
+        const f = await B().insert({ parentGuid: root, type: B().TYPE_FOLDER, title: t });
+        const fav = await B().insert({ parentGuid: f.guid, type: B().TYPE_FOLDER, title: "Favorites", index: 0 });
+        const id = "s" + Date.now().toString(36);
+        list.push({ id, t, c: PALETTE[list.length % PALETTE.length], fav: fav.guid, shelves: f.guid });
+        Services.prefs.setStringPref(LIST_PREF, JSON.stringify(list));
+        Services.prefs.setStringPref(CURRENT_PREF, id);
+        log("new Space, now showing");
+        return id;
+      }
+      case "switchSpace": {
+        const list = await spaceList();
+        if (!list.some(x => x.id === d.id)) return false;
+        Services.prefs.setStringPref(CURRENT_PREF, d.id);
+        log("showing another Space");
+        return true;
+      }
+      case "renameSpace": {
+        const list = await spaceList(), sp = list.find(x => x.id === d.id);
+        if (!sp) return false;
+        sp.t = String(d.t || sp.t).slice(0, 80);
+        Services.prefs.setStringPref(LIST_PREF, JSON.stringify(list));
+        if (sp.fav !== "toolbar" && sp.shelves) await B().update({ guid: sp.shelves, title: sp.t });
+        return true;
+      }
+      case "stack": {
+        const list = stacks().filter(g => g !== d.g);
+        if (d.on) list.push(d.g);
+        Services.prefs.setStringPref(STACKS_PREF, JSON.stringify(list));
+        log(d.on ? "a folder became a stack" : "a stack became a folder");
+        return true;
+      }
       case "rename":
         await B().update({ guid: d.g, title: String(d.t || "").slice(0, 200) });
         return true;
@@ -280,7 +378,7 @@
         walk(t);
         if (!urls.length) return 0;
         const tabs = urls.slice(0, 40).map(u => gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
-        try { gBrowser.addTabGroup(tabs, { label: t.title || "", color: "blue", isUserTriggered: true }); }
+        try { gBrowser.addTabGroup(tabs, { label: t.title || "", isUserTriggered: true }); }
         catch (e) { log("tab group: " + e); }
         gBrowser.selectedTab = tabs[0];
         log("opened " + tabs.length + " sites in a tab group");
@@ -319,7 +417,12 @@
   const onChange = () => { clearTimeout(soon); soon = setTimeout(() => write("bookmarks changed"), 300); };
   const KINDS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed"];
   PU.observers.addListener(KINDS, onChange);
-  window.addEventListener("unload", () => PU.observers.removeListener(KINDS, onChange), { once: true });
+  const prefWatch = { observe: () => onChange() };
+  for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF]) Services.prefs.addObserver(k, prefWatch);
+  window.addEventListener("unload", () => {
+    PU.observers.removeListener(KINDS, onChange);
+    for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF]) Services.prefs.removeObserver(k, prefWatch);
+  }, { once: true });
   // The address bar's bookmarks surface (surface.js) reads the same places.
   window.obBookmarks = { snapshot, iconOnly };
   write("window opened");
