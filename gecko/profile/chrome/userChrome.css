@@ -856,3 +856,12 @@
 #urlbar .urlbarView-row:is([selected], :hover) > .urlbarView-row-inner { border-radius: 10px !important; }
 #urlbar .urlbarView-favicon-container .urlbarView-favicon-overlay,
 #urlbar .urlbarView-row .urlbarView-type-icon { display: none !important; }
+
+/* The open tab inside a group is as wide as a loose tab (output.uc.js
+   measures one), and keeps 160 px for its name when the row is crowded. */
+#TabsToolbar tab-group .tabbrowser-tab[selected][fadein]:not([closing]) {
+  flex: 0 0 var(--ob-tab-w, 210px) !important; width: var(--ob-tab-w, 210px) !important; max-width: 210px !important;
+}
+#tabbrowser-tabs[ob-crowded] tab-group .tabbrowser-tab[selected][fadein]:not([closing]) {
+  flex: 0 0 160px !important; width: 160px !important; min-width: 160px !important;
+}

@@ -1477,6 +1477,13 @@
       const sel = gBrowser.selectedTab;
       const others = [...gBrowser.tabs].filter(t => t !== sel && !t.pinned && !t.closing && !t.group && !t.hidden);
       const crowded = others.length > 0 && others.some(t => t.getBoundingClientRect().width <= 64);
+      // The open tab inside a group takes the same width as a loose tab, so
+      // grouped and loose tabs match (the group itself never shrinks).
+      if (others.length) {
+        const w = Math.round(others[0].getBoundingClientRect().width);
+        const now = parseInt(gBrowser.tabContainer.style.getPropertyValue("--ob-tab-w")) || 0;
+        if (w > 0 && Math.abs(w - now) > 1) gBrowser.tabContainer.style.setProperty("--ob-tab-w", w + "px");
+      } else gBrowser.tabContainer.style.removeProperty("--ob-tab-w");
       if (crowded !== gBrowser.tabContainer.hasAttribute("ob-crowded")) {
         gBrowser.tabContainer.toggleAttribute("ob-crowded", crowded);
         log("tabs: " + (crowded ? "crowded, the open tab keeps its name" : "room for every tab"));
