@@ -1541,12 +1541,13 @@
       const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect();
       const firstTab = gBrowser.visibleTabs?.[0] || gBrowser.tabs[0];
       const first = firstTab?.querySelector(".tab-background")?.getBoundingClientRect();
-      const plus = doc.querySelector("#new-tab-button .toolbarbutton-icon")?.getBoundingClientRect();
+      const over = gBrowser.tabContainer.hasAttribute("overflow");
+      const plus = doc.querySelector((over ? "#new-tab-button" : "#tabs-newtab-button") + " .toolbarbutton-icon")?.getBoundingClientRect();
       if (!page || !first || !first.width) return;
       const dl = page.left - first.left, dr = plus?.width ? page.right - plus.right : NaN;
       const tb = doc.getElementById("TabsToolbar");
       if (Math.abs(dl) >= 1 && Math.abs(dl) <= 12) { nudgeL += dl; tb.style.setProperty("--ob-nudge-l", nudgeL + "px"); }
-      if (gBrowser.tabContainer.hasAttribute("overflow") && Math.abs(dr) >= 1 && Math.abs(dr) <= 12) { nudgeR += dr; tb.style.setProperty("--ob-nudge-r", Math.max(-3, nudgeR) + "px"); }
+      if (over && Math.abs(dr) >= 1 && Math.abs(dr) <= 12) { nudgeR += dr; tb.style.setProperty("--ob-nudge-r", Math.max(-3, nudgeR) + "px"); }
       const w = sel => { const r = doc.querySelector(sel)?.getBoundingClientRect(); return r ? Math.round(r.left) + "+" + Math.round(r.width) : "none"; };
       log("strip edges: first tab " + Math.round(-dl) + " px from the page's left, + " + (isNaN(dr) ? "missing" : Math.round(dr) + " px") +
           " from its right (page " + w("#tabbrowser-tabbox") + ", toolbar " + w("#TabsToolbar") + ", items " + w("#TabsToolbar > .toolbar-items") +
