@@ -150,6 +150,18 @@ input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;colo
 .stk .go.live i{width:7px;height:7px;border-radius:50%;background:var(--ghost)}
 .pop .cmd .dot{width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:10px;flex:none}
 .pop .cmd.cur{background:#2e2e2e;color:var(--ghost)}
+.pill small{font-size:12.5px;font-weight:500;color:var(--hint);margin-left:2px}
+.pop.spaces{width:290px}
+.pop .cmd.go-with{color:var(--sec)}
+.pop .cmd.go-with b{margin-left:auto;padding-left:12px;font-weight:600;color:var(--ghost);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .cmd.go-with b.off{color:var(--hint);font-weight:500}
+.pop .cmd.go-with svg{width:10px;height:10px;flex:none;margin-left:6px;color:var(--hint)}
+.pop .wsl{margin:2px 4px 4px;border-radius:12px;background:#1f1f1f;padding:4px}
+.pop .wsl .wsfind{display:flex;align-items:center;gap:8px;height:30px;border-radius:10px;background:#2a2a2a;padding:0 10px;margin-bottom:4px}
+.pop .wsl .wsfind svg{width:13px;height:13px;color:var(--hint);flex:none}
+.pop .wsl input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ghost);font:inherit;font-size:12.5px}
+.pop .wsl .opts{max-height:200px;overflow:auto;scrollbar-width:thin}
+.pop .wsl .cmd svg{width:12px;height:12px;margin-left:8px;flex:none}
 .msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
 </style>
 </head>
@@ -284,7 +296,7 @@ function render(){
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
     return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"${un||renaming===s.g?"":' draggable="true" title="Drag to move this shelf"'}><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>
-  <div class="foot"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>`;
+  <div class="foot"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}${(data.spaceWorkspace||{})[sp.id]?`<small>${esc(data.spaceWorkspace[sp.id].t)}</small>`:""}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>`;
   pack();
   if(scrollY!==sy) scrollTo(0,sy);
   if(pop) drawPop();
@@ -342,11 +354,13 @@ function drawPop(){
     el.innerHTML=(f.k.length||adding===f.g?f.k.map(item).join("")+(adding===f.g?addRow():""):'<div class="none">This folder is empty</div>')+
       (countSites(f)?`<div class="sep"></div><div class="cmd" data-cmd="openAll">Open all in a tab group</div>`:"");
   }else if(pop.kind==="ctx"){el.classList.add("ctx");el.innerHTML=ctxFor(pop.g)}
-  else if(pop.kind==="spaces") el.innerHTML=spacesMenu();
+  else if(pop.kind==="spaces"){el.classList.add("spaces");el.innerHTML=spacesMenu()}
   else el.innerHTML=menuFor(pop.g);
   el.dataset.for=pop.kind+pop.g;
   np.appendChild(el);
   el.scrollTop=popScroll;
+  // Redrawn while you type a Workspace's name: the box keeps the caret.
+  if(pop.kind==="spaces"&&wsOpen){const f=$("wsfind");if(f&&(document.activeElement===document.body||!document.activeElement)){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
   if(pop.kind==="ctx"){
     const w=np.getBoundingClientRect();
     const x=Math.min(pop.x,innerWidth-el.offsetWidth-8), y=pop.y+el.offsetHeight>innerHeight-8?pop.y-el.offsetHeight:pop.y;
@@ -370,9 +384,28 @@ function menuFor(g){
   return h;
 }
 // The Space pill: every Space, which one shows, and a new one.
+// With the desktop's Workspaces known, each Space names the Workspace it goes
+// with, and the one showing can be given one: a row naming it, which opens a
+// list of the Workspaces with a box to find one by name.
+let wsOpen=false, wsFind="";
+const CHEV='<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg>';
+const TICK='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.2 2.4 2.4 4.6-5"/></svg>';
+function wsOptions(){
+  const cur=(data.space||{}).id, mine=(data.spaceWorkspace||{})[cur], q=wsFind.toLowerCase();
+  const byId=new Map((data.spaceList||[]).map(x=>[x.id,x]));
+  const rows=[{id:"",t:"Off"}].concat(data.workspaces||[]).filter(w=>!q||w.t.toLowerCase().includes(q));
+  return rows.map(w=>{
+    const on=w.id?mine&&mine.id===w.id:!mine;
+    const other=w.id&&w.space&&w.space!==cur&&byId.get(w.space);
+    return `<div class="cmd${on?" cur":""}" data-ws="${esc(w.id)}">${esc(w.t)}${other?`<small>has ${esc(other.t)}</small>`:""}${on?TICK:""}</div>`;
+  }).join("")||'<div class="cmd off">No Workspace by that name</div>';
+}
 function spacesMenu(){
-  const cur=(data.space||{}).id;
-  return (data.spaceList||[]).map(x=>`<div class="cmd${x.id===cur?" cur":""}" data-space="${esc(x.id)}"><i class="dot" style="--c:${esc(x.c)}"></i>${esc(x.t)}</div>`).join("")+
+  const cur=(data.space||{}).id, of=data.spaceWorkspace||{}, known=(data.workspaces||[]).length>0;
+  const mine=of[cur];
+  return (data.spaceList||[]).map(x=>`<div class="cmd${x.id===cur?" cur":""}" data-space="${esc(x.id)}"><i class="dot" style="--c:${esc(x.c)}"></i>${esc(x.t)}${known&&of[x.id]?`<small>${esc(of[x.id].t)}</small>`:""}</div>`).join("")+
+    (known?`<div class="sep"></div><div class="cmd go-with" data-cmd="wsOpen">This Space goes with<b class="${mine?"":"off"}">${esc(mine?mine.t:"Off")}</b>${CHEV}</div>`+
+      (wsOpen?`<div class="wsl"><label class="wsfind"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="wsfind" placeholder="Find a Workspace" value="${esc(wsFind)}" spellcheck="false" autocomplete="off"></label><div class="opts" id="wsopts">${wsOptions()}</div></div>`:""):"")+
     `<div class="sep"></div><div class="cmd" data-cmd="renameSpace">Rename this Space</div><div class="cmd" data-cmd="newSpace">+ New space</div>${(data.spaceList||[])[0]&&(data.spaceList[0].id!==cur)?`<div class="sep"></div><div class="cmd" data-cmd="removeSpace">Stop using this Space</div>`:""}`;
 }
 // Right-click on a bookmark or folder, anywhere on the page.
@@ -441,7 +474,7 @@ np.addEventListener("contextmenu",e=>{
   if(el.classList.contains("chip")) el.classList.add("on");
   drawPop();
 });
-function closePop(){if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on,.pill.on").forEach(x=>x.classList.remove("on"))}}
+function closePop(){wsOpen=false;wsFind="";if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on,.pill.on").forEach(x=>x.classList.remove("on"))}}
 
 // ---- clicks
 function openUrl(u,e){
@@ -461,6 +494,9 @@ np.addEventListener("click",e=>{
     if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeShelf",{g}).then(show);return}
     if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
     if(mk){const g=mk.dataset.make;closePop();ask("makeShelf",{g}).then(()=>{show();jump(g)});return}
+    if(c&&c.dataset.cmd==="wsOpen"){wsOpen=!wsOpen;wsFind="";drawPop();if(wsOpen){const f=$("wsfind");if(f)f.focus()}return}
+    const wx=t.closest("[data-ws]");
+    if(wx){const sid=(data.space||{}).id, wid=wx.dataset.ws;wsOpen=false;closePop();ask("linkSpace",{sid,wid}).then(()=>{shown=0;return reload()});return}
     const spx=t.closest("[data-space]");
     if(spx){const id=spx.dataset.space;closePop();if(id!==(data.space||{}).id){find="";openSet.clear();ask("switchSpace",{sid:id}).then(()=>{shown=0;return reload()})}return}
     if(c&&c.dataset.cmd==="newSpace"){closePop();ask("newSpace",{t:"New space"}).then(id=>{shown=0;return reload().then(()=>{renaming="space:"+id;render()})});return}
@@ -503,8 +539,12 @@ function jump(g){
   scrollTo({top:el.getBoundingClientRect().top+scrollY-20,behavior:"smooth"});
   el.classList.add("flash"); requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove("flash")));
 }
-np.addEventListener("input",e=>{if(e.target.id==="find"){find=e.target.value.trim();render()}});
+np.addEventListener("input",e=>{if(e.target.id==="find"){find=e.target.value.trim();render()}else if(e.target.id==="wsfind"){wsFind=e.target.value.trim();const o=$("wsopts");if(o)o.innerHTML=wsOptions()}});
 np.addEventListener("keydown",e=>{
+  if(e.target.id==="wsfind"){
+    if(e.key==="Escape"){wsOpen=false;wsFind="";drawPop();return}
+    if(e.key==="Enter"){const first=document.querySelector("#wsopts [data-ws]");if(first)first.click();return}
+  }
   if(e.target.id==="rename"){
     if(e.key==="Enter"){commitRename(e.target.value);render()}
     if(e.key==="Escape"){renaming=null;render()}

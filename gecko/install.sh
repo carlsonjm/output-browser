@@ -87,12 +87,19 @@ if { [ "\${1:-}" = "--group" ] || [ "\${1:-}" = "--stack" ]; } && [ \$# -ge 3 ] 
 elif [ "\${1:-}" = "--group" ] || [ "\${1:-}" = "--stack" ]; then
   shift \$(( \$# < 2 ? \$# : 2 ))
 fi
+# The desktop's Workspaces and the current one, for Space follows Workspace,
+# kept in workspace.json beside this file while the browser runs. The helper
+# is given this script's process, which becomes the browser's just below.
+if command -v python3 >/dev/null && command -v busctl >/dev/null && command -v dbus-monitor >/dev/null; then
+  python3 "$DEST/workspace-helper.py" "$DEST/workspace.json" "\$\$" >> "\$LOG" 2>&1 &
+fi
 # A browser already running takes the address in its own window: the
 # remoting name and the profile keep it apart from any other Firefox.
 exec "$DEST/firefox/output-browser-gecko" --name output-browser-gecko --class output-browser-gecko \\
   --profile "$DEST/profile" "\$@" >> "\$LOG" 2>&1
 RUN
 chmod +x "$DEST/run.sh"
+cp "$HERE/workspace-helper.py" "$DEST/workspace-helper.py"
 # The app's icon: the Output icon set, installed into the user's icon theme.
 ICONS=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor
 mkdir -p "$ICONS"

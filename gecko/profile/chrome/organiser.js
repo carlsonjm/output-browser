@@ -137,6 +137,111 @@
     const t = await PU.promiseBookmarksTree(guid);
     return t ? (t.children || []).map(node).filter(Boolean) : [];
   }
+  // ---- Space follows Workspace. The desktop's Workspaces and the current
+  // one come from workspace.json, which workspace-helper.py keeps beside the
+  // profile. Which Space goes with which Workspace is kept in the person's
+  // outputbrowserrc, where Shuffle Settings reads and changes it too:
+  //   [Spaces] Order=id,id   [Space id] Name=, Colour=   [Workspaces] workspace-id=space-id
+  // A Workspace has at most one Space and a Space at most one Workspace.
+  const wsFile = PathUtils.join(PathUtils.parent(Services.dirsvc.get("ProfD", Ci.nsIFile).path), "workspace.json");
+  const rcFile = (() => {
+    const env = Cc["@mozilla.org/process/environment;1"].getService(Ci.nsIEnvironment);
+    const base = env.get("XDG_CONFIG_HOME") || PathUtils.join(Services.dirsvc.get("Home", Ci.nsIFile).path, ".config");
+    return PathUtils.join(base, "outputbrowserrc");
+  })();
+  const follow = { desks: null, current: null, links: {}, wsStamp: 0, rcStamp: 0 };
+  const rcUnesc = v => v.replace(/\\(.)/g, (m, c) => ({ n: "\n", t: "\t", s: " ", r: "\r", "\\": "\\" })[c] ?? c);
+  const rcEsc = v => String(v).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/\t/g, "\\t").replace(/^ /, "\\s").replace(/ $/, "\\s");
+  function parseRc(text) {
+    const groups = new Map(); let g = null;
+    for (const raw of String(text || "").split("\n")) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const head = /^\[(.*)\]$/.exec(line);
+      if (head) { g = head[1]; if (!groups.has(g)) groups.set(g, new Map()); continue; }
+      const eq = line.indexOf("=");
+      if (g === null || eq < 0) continue;
+      groups.get(g).set(line.slice(0, eq).trim().replace(/\[\$[a-z]+\]$/i, ""), rcUnesc(line.slice(eq + 1).trim()));
+    }
+    return groups;
+  }
+  const printRc = groups => [...groups].filter(([, m]) => m.size)
+    .map(([g, m]) => "[" + g + "]\n" + [...m].map(([k, v]) => k + "=" + rcEsc(v)).join("\n")).join("\n\n") + "\n";
+  async function readRc() {
+    try { return await IOUtils.readUTF8(rcFile); } catch (e) { return ""; }
+  }
+  async function linksNow() {
+    const m = parseRc(await readRc()).get("Workspaces") || new Map();
+    return Object.fromEntries(m);
+  }
+  // The Spaces as they are, for Settings; the links are kept as they stand,
+  // less any to a Space that is gone.
+  async function saveRc(change) {
+    const text = await readRc();
+    const groups = parseRc(text);
+    const list = await spaceList();
+    for (const k of [...groups.keys()]) if (k === "Spaces" || k.startsWith("Space ")) groups.delete(k);
+    groups.set("Spaces", new Map([["Order", list.map(x => x.id).join(",")]]));
+    for (const x of list) groups.set("Space " + x.id, new Map([["Name", x.t], ["Colour", x.c]]));
+    const ws = groups.get("Workspaces") || new Map();
+    if (change) change(ws);
+    const ids = new Set(list.map(x => x.id));
+    for (const [k, v] of [...ws]) if (!ids.has(v)) ws.delete(k);
+    groups.delete("Workspaces"); groups.set("Workspaces", ws);
+    const out = printRc(groups);
+    follow.links = Object.fromEntries(ws);
+    if (out === text) return;
+    await IOUtils.makeDirectory(PathUtils.parent(rcFile), { ignoreExisting: true });
+    await IOUtils.writeUTF8(rcFile, out, { tmpPath: rcFile + ".tmp" });
+  }
+  async function linkSpace(sid, wid) {
+    await saveRc(ws => {
+      for (const [k, v] of [...ws]) if (v === sid) ws.delete(k);
+      if (wid) ws.set(wid, sid);
+    });
+    log(wid ? "a Space now goes with a Workspace" : "a Space no longer goes with a Workspace");
+  }
+  // Looked at every second: the Workspace you're on, and the links (Settings
+  // may have changed them). Only a change of Workspace moves the browser to
+  // that Workspace's Space, so a Space chosen by hand stays until then.
+  async function lookAtWorkspace() {
+    let changed = false;
+    try {
+      const st = await IOUtils.stat(wsFile);
+      if (st.lastModified !== follow.wsStamp) {
+        follow.wsStamp = st.lastModified;
+        const doc = JSON.parse(await IOUtils.readUTF8(wsFile));
+        const was = follow.current;
+        follow.desks = Array.isArray(doc.desktops) ? doc.desktops : null;
+        follow.current = doc.current || null;
+        changed = true;
+        if (follow.current && follow.current !== was) {
+          follow.links = await linksNow();
+          const sid = follow.links[follow.current];
+          const list = await spaceList();
+          if (sid && list.some(x => x.id === sid) && Services.prefs.getStringPref(CURRENT_PREF, "") !== sid) {
+            Services.prefs.setStringPref(CURRENT_PREF, sid);
+            log("Workspace changed: showing its Space");
+          }
+        }
+      }
+    } catch (e) { /* no helper running: the browser works as before */ }
+    try {
+      const st = await IOUtils.stat(rcFile);
+      if (st.lastModified !== follow.rcStamp) { follow.rcStamp = st.lastModified; follow.links = await linksNow(); changed = true; }
+    } catch (e) {}
+    return changed;
+  }
+  const deskName = d => d ? (d.name || "Workspace " + d.n) : "";
+  function workspacesFor(list) {
+    const desks = follow.desks || [];
+    const byId = new Map(desks.map(d => [d.id, d]));
+    const of = {};
+    for (const [w, sid] of Object.entries(follow.links || {})) if (byId.has(w)) of[sid] = { id: w, t: deskName(byId.get(w)) };
+    return { workspaces: desks.map(d => ({ id: d.id, t: deskName(d), space: (follow.links || {})[d.id] || null })),
+             spaceWorkspace: of, onWorkspace: follow.current };
+  }
+
   // What the page and the address bar show: the Space showing now, its
   // Favorites ("bar") and its shelves ("spaces", the name the page has always
   // read them by), Not sorted yet, and every Space for the switcher.
@@ -167,7 +272,8 @@
       if (gone) setOpen(m); }
     const live = liveGroups(), open = Object.entries(openMap()).filter(([id]) => live.has(id)).map(([, g]) => g);
     return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: marks, open,
-             space: { id: sp.id, t: sp.t, c: sp.c }, spaceList: list.map(x => ({ id: x.id, t: x.t, c: x.c })) };
+             space: { id: sp.id, t: sp.t, c: sp.c }, spaceList: list.map(x => ({ id: x.id, t: x.t, c: x.c })),
+             ...workspacesFor(list) };
   }
 
   // ---- Stacks that are open. A saved stack and its tab group stay linked
@@ -325,6 +431,7 @@
       do {
         shared.again = false;
         try {
+          try { await saveRc(); } catch (e) { log("outputbrowserrc: " + e); }
           const data = await snapshot();
           const icons = {}, urls = new Set();
           const walk = l => { for (const n of l) { if (n.k) walk(n.k); else if (n.u) urls.add(n.u); } };
@@ -671,6 +778,13 @@
         log("new Space, now showing");
         return id;
       }
+      case "linkSpace": {
+        const list = await spaceList();
+        if (!list.some(x => x.id === d.sid)) return false;
+        await linkSpace(d.sid, d.wid ? String(d.wid) : null);
+        write("a Space's Workspace changed");
+        return true;
+      }
       case "switchSpace": {
         const list = await spaceList();
         if (!list.some(x => x.id === d.sid)) return false;
@@ -880,5 +994,9 @@
     return (await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(t || "New shelf").slice(0, 80) })).guid;
   } };
   write("window opened");
+  // A look a second at the Workspace and the links. Each window looks for
+  // itself; they agree, as the Space showing is one setting for all of them.
+  const look = setInterval(() => { lookAtWorkspace().then(ch => { if (ch) write("Workspace or links changed"); }); }, 1000);
+  window.addEventListener("unload", () => clearInterval(look), { once: true });
   log("ready in this window");
 })();
