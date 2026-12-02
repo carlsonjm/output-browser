@@ -1387,6 +1387,8 @@
       window.obStartURL = START;
       Services.scriptloader.loadSubScript("resource://outputbrowser/organiser.js", window);
     } catch (e) { log("organiser: " + e); }
+    try { Services.scriptloader.loadSubScript("resource://outputbrowser/surface.js", window); }
+    catch (e) { log("surface: " + e); }
   }
   window.obOpenOrganiser = () => {
     const tab = gBrowser.tabs.find(t => t.linkedBrowser?.currentURI?.spec?.startsWith(START));

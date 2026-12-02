@@ -1,0 +1,207 @@
+// Output Browser: the address bar's bookmarks surface.
+// Tap into the address bar and the bookmarks bar drops down from the field,
+// joined to it, with your Spaces under it; folders and Spaces open in place.
+// Type a letter and Firefox's own results take over the whole surface; empty
+// the field and the bar comes back. Loaded into each window by output.uc.js.
+(function () {
+  "use strict";
+  if (window.__obSurface) return;
+  window.__obSurface = true;
+  const doc = document;
+  const log = m => console.log("[output-browser] surface: " + m);
+  const HTML = "http://www.w3.org/1999/xhtml";
+  const el = (tag, cls, text) => { const e = doc.createElementNS(HTML, tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const urlbar = doc.getElementById("urlbar");
+  const input = gURLBar?.inputField || doc.getElementById("urlbar-input");
+  if (!urlbar || !input) { log("no address bar"); return; }
+
+  const FOLDER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>';
+  const DOWN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg>';
+  const NEXT_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 1.5 4.5 4.5L2 10.5"/></svg>';
+  const svg = s => { const d = new DOMParser().parseFromString(s, "image/svg+xml").documentElement; return doc.importNode(d, true); };
+
+  const sheet = el("div", "ob-surface");
+  sheet.id = "ob-surface";
+  sheet.hidden = true;
+  // In the top layer (a popover) so no toolbar clips it and it sits over the
+  // page; placed under the field each time it shows.
+  const top = "showPopover" in sheet;
+  if (top) sheet.setAttribute("popover", "manual");
+  (doc.getElementById("navigator-toolbox") || urlbar).appendChild(sheet);
+  const place = () => {
+    const f = (doc.getElementById("urlbar-container") || urlbar).getBoundingClientRect();
+    sheet.style.left = Math.round(f.left) + "px";
+    sheet.style.top = Math.round(f.bottom) + "px";
+    sheet.style.width = Math.round(f.width) + "px";
+  };
+  window.addEventListener("resize", () => { if (!sheet.hidden) place(); });
+  // Clicks inside keep the caret in the field.
+  sheet.addEventListener("mousedown", e => e.preventDefault());
+
+  let data = null, path = null, shown = false;
+  const isF = n => Array.isArray(n.k);
+  const host = u => { try { return new URL(u).host.replace(/^www\./, ""); } catch (e) { return u || ""; } };
+
+  function face(n) {
+    const f = el("span", "ob-fi");
+    if (isF(n)) { f.appendChild(svg(FOLDER_SVG)); return f; }
+    const img = el("img");
+    img.src = "page-icon:" + n.u;
+    img.addEventListener("error", () => { img.remove(); f.textContent = (n.t || host(n.u)).trim().charAt(0).toUpperCase(); f.classList.add("ob-letter"); });
+    f.appendChild(img);
+    return f;
+  }
+  function open(n, e) {
+    const where = e && (e.button === 1 || e.ctrlKey || e.metaKey) ? "tab" : "current";
+    close("opened a bookmark");
+    try { openTrustedLinkIn(n.u, where); } catch (err) { log("open: " + err); }
+    log("opened a bookmark" + (where === "tab" ? " in a new tab" : ""));
+  }
+  function openAll(node) {
+    const sites = node.k.filter(n => !isF(n) && n.u);
+    if (!sites.length) return;
+    close("opened all");
+    const tabs = sites.map((n, i) => gBrowser.addTrustedTab(n.u, { inBackground: i > 0 }));
+    gBrowser.selectedTab = tabs[0];
+    try { if (gBrowser.addTabGroup) gBrowser.addTabGroup(tabs, { label: node.t, insertBefore: tabs[0] }); } catch (err) { log("stack: " + err); }
+    log("opened " + tabs.length + " sites from " + JSON.stringify(node.t) + " as a stack");
+  }
+
+  function header(text, link) {
+    const h = el("div", "ob-hd");
+    h.appendChild(el("b", null, text));
+    if (link) {
+      const a = el("span", "ob-all", "All bookmarks ");
+      a.appendChild(svg(NEXT_SVG));
+      a.addEventListener("click", () => { close("all bookmarks"); window.obOpenOrganiser?.(); });
+      h.appendChild(a);
+    }
+    return h;
+  }
+  function chip(n, key, iconOnly) {
+    const c = el("span", "ob-chip" + (path && path[0] === key ? " ob-on" : "") + (iconOnly ? " ob-icononly" : ""));
+    c.appendChild(face(n));
+    if (!iconOnly) c.appendChild(el("span", "ob-t", n.t || host(n.u)));
+    if (isF(n)) c.appendChild(svg(DOWN_SVG));
+    c.title = n.t || "";
+    c.addEventListener("click", e => {
+      if (isF(n)) { path = path && path[0] === key ? null : [key]; draw(); }
+      else open(n, e);
+    });
+    c.addEventListener("auxclick", e => { if (e.button === 1 && !isF(n)) open(n, e); });
+    return c;
+  }
+  // A folder from the bar, or a Space, opened in place with a trail back.
+  function opened(kind) {
+    if (!path || path[0][0] !== kind) return null;
+    const i = +path[0].slice(1);
+    let node = kind === "b" ? data.bar[i] : data.spaces[i];
+    if (!node) { path = null; return null; }
+    const trail = [node];
+    for (const j of path.slice(1)) { node = node.k[j]; if (!node) break; trail.push(node); }
+    node = trail[trail.length - 1];
+    const box = el("div", "ob-sub");
+    const crumb = el("div", "ob-crumb");
+    trail.forEach((n, d) => {
+      if (d) crumb.appendChild(el("em", null, "›"));
+      const s = el("span", null, n.t);
+      s.addEventListener("click", () => { path = path.slice(0, d + 1); draw(); });
+      crumb.appendChild(s);
+    });
+    if (node.k.some(n => !isF(n))) {
+      const all = el("span", "ob-openall", "Open all as a stack");
+      all.addEventListener("click", () => openAll(node));
+      crumb.appendChild(all);
+    }
+    box.appendChild(crumb);
+    const grid = el("div", "ob-grid");
+    if (!node.k.length) grid.appendChild(el("div", "ob-it ob-empty", "Empty"));
+    node.k.forEach((n, j) => {
+      const it = el("div", "ob-it");
+      it.appendChild(face(n));
+      it.appendChild(el("span", "ob-t", n.t || host(n.u)));
+      it.appendChild(el("small", null, isF(n) ? n.k.length + " inside" : host(n.u)));
+      it.addEventListener("click", e => { if (isF(n)) { path = [...path, j]; draw(); } else open(n, e); });
+      it.addEventListener("auxclick", e => { if (e.button === 1 && !isF(n)) open(n, e); });
+      grid.appendChild(it);
+    });
+    box.appendChild(grid);
+    return box;
+  }
+  function draw() {
+    sheet.replaceChildren();
+    if (!data) return;
+    sheet.appendChild(el("div", "ob-rule"));
+    sheet.appendChild(header("Bookmarks bar", true));
+    const chips = el("div", "ob-chips");
+    const icons = new Set(data.iconOnly || []);
+    data.bar.forEach((n, i) => chips.appendChild(chip(n, "b" + i, icons.has(n.g))));
+    if (!data.bar.length) chips.appendChild(el("span", "ob-none", "Nothing on the bar yet. Add bookmarks to it in All bookmarks."));
+    sheet.appendChild(chips);
+    const b = opened("b"); if (b) sheet.appendChild(b);
+    if (data.spaces.length) {
+      sheet.appendChild(header("Spaces"));
+      const sp = el("div", "ob-chips");
+      data.spaces.forEach((s, i) => {
+        const c = el("span", "ob-space" + (path && path[0] === "s" + i ? " ob-on" : ""));
+        const dot = el("i"); dot.style.background = s.c; c.appendChild(dot);
+        c.appendChild(el("span", null, s.t));
+        c.addEventListener("click", () => { path = path && path[0] === "s" + i ? null : ["s" + i]; draw(); });
+        sp.appendChild(c);
+      });
+      sheet.appendChild(sp);
+      const s = opened("s"); if (s) sheet.appendChild(s);
+    }
+  }
+
+  // Shown while the field has focus and nothing has been typed.
+  const typed = () => {
+    const v = input.value || "";
+    if (!v) return false;
+    const page = gBrowser.currentURI?.spec || "";
+    return !(gURLBar.getAttribute("pageproxystate") === "valid" || v === page || (gURLBar.untrimmedValue && gURLBar.untrimmedValue === page));
+  };
+  async function show(why) {
+    if (typed()) { close("typing"); return; }
+    try { data = await window.obBookmarks?.snapshot(); } catch (e) { log("read: " + e); }
+    if (!data) { log("no bookmarks to show"); return; }
+    if (doc.activeElement !== input && !input.matches(":focus")) return;
+    if (typed()) return;
+    try { if (gURLBar.view?.isOpen) gURLBar.view.close(); } catch (e) {}
+    draw();
+    place();
+    sheet.hidden = false;
+    if (top) { try { sheet.showPopover(); } catch (e) {} }
+    urlbar.setAttribute("ob-surface", "true");
+    doc.getElementById("navigator-toolbox")?.setAttribute("ob-surface", "true");
+    if (!shown) {
+      shown = true;
+      requestAnimationFrame(() => {
+        const r = sheet.getBoundingClientRect(), f = urlbar.getBoundingClientRect();
+        log("shown (" + why + "): bar " + data.bar.length + ", " + data.spaces.length + " Spaces; at " +
+            Math.round(r.left) + "," + Math.round(r.top) + " " + Math.round(r.width) + "x" + Math.round(r.height) +
+            ", field " + Math.round(f.left) + "," + Math.round(f.top) + " " + Math.round(f.width) + "x" + Math.round(f.height));
+      });
+    }
+  }
+  function close(why) {
+    if (sheet.hidden) return;
+    if (top) { try { sheet.hidePopover(); } catch (e) {} }
+    sheet.hidden = true; path = null; shown = false;
+    urlbar.removeAttribute("ob-surface");
+    doc.getElementById("navigator-toolbox")?.removeAttribute("ob-surface");
+    log("closed (" + why + ")");
+  }
+  input.addEventListener("focus", () => setTimeout(() => show("address tapped"), 0));
+  input.addEventListener("blur", () => close("left the address"));
+  input.addEventListener("input", () => { if (typed() || input.value) close("typing"); else show("field emptied"); });
+  input.addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) { close("Esc"); e.preventDefault(); e.stopPropagation(); } }, true);
+  // Firefox's own list opening on an empty field (top sites) gives way to the surface.
+  const view = doc.querySelector(".urlbarView");
+  if (view) new MutationObserver(() => {
+    if (!sheet.hidden && urlbar.hasAttribute("open") && !input.value) { try { gURLBar.view.close(); } catch (e) {} }
+    if (urlbar.hasAttribute("open") && input.value && !sheet.hidden) close("results took over");
+  }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
+  gBrowser.tabContainer.addEventListener("TabSelect", () => close("tab changed"));
+  log("ready");
+})();

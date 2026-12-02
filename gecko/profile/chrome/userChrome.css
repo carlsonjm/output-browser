@@ -778,3 +778,54 @@
 #tabbrowser-arrowscrollbox::part(scrollbutton-down) { display: none !important; }
 /* Nothing after +: the toolbar's flexible spaces would push it off the end. */
 #TabsToolbar :is(toolbarspring, .customizableui-special-spring, toolbarspacer, toolbarseparator) { display: none !important; }
+
+/* ---- The address bar's bookmarks surface (surface.js): the bookmarks bar
+   drops from the field, joined to it in the same grey, with the Spaces
+   under it. Folders and Spaces open in place. Typing hands the surface to
+   Firefox's results. */
+#navigator-toolbox[ob-surface] { position: relative !important; z-index: 10 !important; }
+#urlbar[ob-surface] { overflow: visible !important; }
+#urlbar[ob-surface] #urlbar-background { border-radius: 16px 16px 0 0 !important; }
+#urlbar-container:has(#urlbar[ob-surface]) { border-radius: 16px 16px 0 0 !important; }
+#ob-surface {
+  position: fixed; inset: auto; margin: 0; border: 0; z-index: 5;
+  box-sizing: border-box; padding: 0 8px 10px;
+  background: var(--ob-raised); border-radius: 0 0 16px 16px;
+  color: var(--ob-ghost); font-size: 12.5px;
+  animation: ob-drop 200ms cubic-bezier(.2,0,0,1);
+  max-height: 70vh; overflow-y: auto;
+}
+#ob-surface[hidden] { display: none !important; }
+@keyframes ob-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { #ob-surface { animation: none; } }
+#ob-surface .ob-rule { height: 1px; background: #303030; margin: 0 6px 6px; }
+#ob-surface .ob-hd { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px; margin-top: 2px; }
+#ob-surface .ob-hd b { font-size: 11.5px; font-weight: 600; color: var(--ob-sec); }
+#ob-surface .ob-all { margin-inline-start: auto; font-size: 11.5px; color: var(--ob-sec); display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; cursor: default; }
+#ob-surface .ob-all:hover { background: #2e2e2e; color: var(--ob-ghost); }
+#ob-surface .ob-all svg { width: 7px; height: 10px; }
+#ob-surface .ob-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 4px 6px; }
+#ob-surface .ob-chip { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 10px 0 6px; border-radius: 14px; background: #2e2e2e; white-space: nowrap; max-width: 220px; }
+#ob-surface .ob-chip.ob-icononly { padding: 0 6px; }
+#ob-surface .ob-chip .ob-t { overflow: hidden; text-overflow: ellipsis; }
+#ob-surface .ob-chip:hover, #ob-surface .ob-chip.ob-on { background: #383838; }
+#ob-surface .ob-chip > svg { width: 8px; height: 8px; color: #8e8e96; flex: none; }
+#ob-surface .ob-fi { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 700; }
+#ob-surface .ob-fi:has(svg), #ob-surface .ob-fi.ob-letter { background: #383838; }
+#ob-surface .ob-fi img { width: 15px; height: 15px; }
+#ob-surface .ob-fi svg { width: 13px; height: 13px; color: var(--ob-sec); }
+#ob-surface .ob-space { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 11px; border-radius: 14px; color: var(--ob-sec); }
+#ob-surface .ob-space i { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+#ob-surface .ob-space:hover, #ob-surface .ob-space.ob-on { background: #2e2e2e; color: var(--ob-ghost); }
+#ob-surface .ob-sub { margin: 0 4px 6px; border-radius: 12px; background: #1c1c1c; padding: 4px; }
+#ob-surface .ob-crumb { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; font-size: 12px; color: var(--ob-sec); }
+#ob-surface .ob-crumb span { border-radius: 6px; padding: 2px 4px; }
+#ob-surface .ob-crumb span:hover { color: var(--ob-ghost); background: #2a2a2a; }
+#ob-surface .ob-crumb em { font-style: normal; color: #6a6a72; }
+#ob-surface .ob-crumb .ob-openall { margin-inline-start: auto; }
+#ob-surface .ob-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4px; }
+#ob-surface .ob-it { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: 9px; min-width: 0; }
+#ob-surface .ob-it:hover { background: #262626; }
+#ob-surface .ob-it .ob-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ob-surface .ob-it small { font-size: 11px; color: #8e8e96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+#ob-surface .ob-empty, #ob-surface .ob-none { color: #8e8e96; padding: 0 8px; line-height: 28px; }

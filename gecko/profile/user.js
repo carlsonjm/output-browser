@@ -63,3 +63,8 @@ user_pref("browser.sessionstore.warnOnQuit", false);
 user_pref("browser.tabs.hoverPreview.enabled", false);
 user_pref("browser.tabs.hoverPreview.showThumbnails", false);
 user_pref("browser.tabs.groups.hoverPreview.enabled", false);
+// The address bar shows your bookmarks bar when empty (surface.js), so
+// Firefox's own list of top sites and recent searches stays closed until you type.
+user_pref("browser.urlbar.suggest.topsites", false);
+user_pref("browser.urlbar.suggest.trending", false);
+user_pref("browser.urlbar.suggest.recentsearches", false);

@@ -320,6 +320,8 @@
   const KINDS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed"];
   PU.observers.addListener(KINDS, onChange);
   window.addEventListener("unload", () => PU.observers.removeListener(KINDS, onChange), { once: true });
+  // The address bar's bookmarks surface (surface.js) reads the same places.
+  window.obBookmarks = { snapshot, iconOnly };
   write("window opened");
   log("ready in this window");
 })();
