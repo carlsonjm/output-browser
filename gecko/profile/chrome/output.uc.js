@@ -1493,13 +1493,14 @@
   // unused start page goes, and the tab you were on is shown again, so a
   // restart never adds a start tab. Only a start page nobody used, not
   // pinned or in a group, in a window with other tabs; and only the first
-  // one, within 3 seconds of the session coming back.
+  // one that was there when the session came back or opened in the 5 seconds after.
   function dropStartTabAfterRestore() {
     if (Services.__obRestoreWatch) return;
     Services.__obRestoreWatch = true;
     const fresh = t => {
       const b = t.linkedBrowser, spec = b?.currentURI?.spec || "";
-      return spec.startsWith(START) && (b?.sessionHistory?.count ?? 1) <= 1 && !t.pinned && !t.group;
+      const hist = b?.browsingContext?.sessionHistory?.count ?? b?.sessionHistory?.count ?? 1;
+      return spec.startsWith(START) && hist <= 1 && !t.pinned && !t.group;
     };
     const tidy = (w, t, why) => {
       const gb = w.gBrowser;
@@ -1519,33 +1520,59 @@
       ran = true;
       try { Services.obs.removeObserver(done, "sessionstore-windows-restored"); } catch (e) {}
       log("start: the session is back");
-      const until = Date.now() + 3000;
+      said("session back");
+      const until = Date.now() + 5000;
       for (const w of Services.wm.getEnumerator("navigator:browser")) {
         const gb = w.gBrowser; if (!gb) continue;
+        // Only tabs there when the session came back, or opened in the 5 s
+        // after: a new tab you open later is never taken for the extra page.
+        const known = new Set(gb.tabs);
         // The newest start page first: the session's own come back older.
         const now = [...gb.tabs].filter(fresh).sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
         if (now.length && tidy(w, now[0], "with the session")) continue;
         const onOpen = e => {
           if (Date.now() > until || w.__obStartDropped) { gb.tabContainer.removeEventListener("TabOpen", onOpen); return; }
           const t = e.target;
+          known.add(t);
           w.setTimeout(() => tidy(w, t, "after the session"), 400);
         };
         gb.tabContainer.addEventListener("TabOpen", onOpen);
-        w.setTimeout(() => gb.tabContainer.removeEventListener("TabOpen", onOpen), 3200);
+        w.setTimeout(() => gb.tabContainer.removeEventListener("TabOpen", onOpen), 5200);
         // One more look once things settle, for a page that was already open
         // but still loading when the session came back.
-        w.setTimeout(() => {
-          const late = [...gb.tabs].filter(fresh).sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
-          if (late.length) tidy(w, late[0], "once settled");
-        }, 1500);
+        for (const ms of [1500, 5000, 10000]) w.setTimeout(() => {
+          const late = [...gb.tabs].filter(t => known.has(t) && fresh(t)).sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
+          if (late.length) tidy(w, late[0], "once settled, " + ms + " ms");
+        }, ms);
       }
     };
     Services.obs.addObserver(done, "sessionstore-windows-restored");
-    // Already back by the time this window's code ran: go now.
+    // Already back by the time this window's code ran: go now. The window
+    // has SessionStore as its own global; the module moved between versions.
     try {
-      const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
-      SessionStore.promiseAllWindowsRestored.then(() => window.setTimeout(done, 0));
+      const SS = window.SessionStore;
+      if (SS && SS.promiseAllWindowsRestored) SS.promiseAllWindowsRestored.then(() => window.setTimeout(done, 0));
+      else log("start: no SessionStore in this window");
     } catch (e) { log("start: " + e); }
+    // What the tabs are at each moment of a start, for the self-check.
+    const said = why => {
+      for (const w of Services.wm.getEnumerator("navigator:browser")) {
+        const gb = w.gBrowser; if (!gb) continue;
+        log("start tabs (" + why + "): " + [...gb.tabs].map((t, i) => {
+          const b = t.linkedBrowser, spec = b?.currentURI?.spec || "";
+          const hist = b?.browsingContext?.sessionHistory?.count ?? b?.sessionHistory?.count ?? "?";
+          return i + (t === gb.selectedTab ? "*" : "") + ":" + (spec.startsWith(START) ? "start" : spec.slice(0, 24)) + "/h" + hist +
+            (t.pinned ? "/pin" : "") + (t.group ? "/grp" : "") + (t.hasAttribute("pending") ? "/lazy" : "");
+        }).join(" "));
+      }
+    };
+    for (const ms of [0, 1500, 5000, 12000]) window.setTimeout(() => said("window +" + ms + " ms"), ms);
+    const opened = e => {
+      const i = gBrowser.tabs.indexOf(e.target);
+      window.setTimeout(() => log("start: a tab opened at " + i + ", now " + (e.target.linkedBrowser?.currentURI?.spec || "").slice(0, 60)), 300);
+    };
+    gBrowser.tabContainer.addEventListener("TabOpen", opened);
+    window.setTimeout(() => gBrowser.tabContainer.removeEventListener("TabOpen", opened), 15000);
   }
 
   // The address results' edges, measured once per window the first time the
