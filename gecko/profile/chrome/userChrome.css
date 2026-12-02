@@ -893,8 +893,9 @@
 
 /* Pinned tabs: the icon sits dead centre in its pill, both ways. */
 #TabsToolbar .tabbrowser-tab[pinned] .tab-content {
-  padding: 0 !important; margin: 0 !important;
+  padding: 0 10px !important; margin: 0 !important; min-width: 36px !important;
   justify-content: center !important; align-items: center !important;
 }
+/* Even room on both sides keeps the pill its size and the icon centred. */
 #TabsToolbar .tabbrowser-tab[pinned] .tab-icon-stack { margin: 0 !important; }
 #TabsToolbar .tabbrowser-tab[pinned] :is(.tab-label-container, .tab-close-button, .tab-throbber-tabslist) { display: none !important; }
