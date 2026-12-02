@@ -175,6 +175,7 @@
     if (top) { try { sheet.showPopover(); } catch (e) {} }
     urlbar.setAttribute("ob-surface", "true");
     doc.getElementById("navigator-toolbox")?.setAttribute("ob-surface", "true");
+    requestAnimationFrame(align);
     if (!shown) {
       shown = true;
       requestAnimationFrame(() => {
@@ -184,6 +185,19 @@
             ", field " + Math.round(f.left) + "," + Math.round(f.top) + " " + Math.round(f.width) + "x" + Math.round(f.height));
       });
     }
+  }
+  // The field's words line up with the surface's labels: measure once the
+  // surface is drawn and keep the inset, so the text never moves on open.
+  function align() {
+    const hd = sheet.querySelector(".ob-hd > *");
+    if (!hd || sheet.hidden) return;
+    const want = hd.getBoundingClientRect().left;
+    const have = input.getBoundingClientRect().left;
+    const now = parseFloat(getComputedStyle(input).marginInlineStart) || 0;
+    const next = Math.max(0, Math.round(now + want - have));
+    if (Math.abs(want - have) < 1) return;
+    urlbar.style.setProperty("--ob-field-in", next + "px");
+    log("field text lined up with the labels: inset " + Math.round(now) + " -> " + next + " px");
   }
   function close(why) {
     if (sheet.hidden) return;

@@ -183,7 +183,9 @@
 #urlbar[open] #urlbar-background { border-radius: 16px !important; }
 #urlbar-input-container { padding-inline: 16px 4px !important; }
 /* The caret and the first letter stay clear of the rounded ends. */
-#urlbar-input { margin-inline: 0 6px !important; }
+#urlbar-input, #urlbar .urlbar-input { margin-inline: var(--ob-field-in, 14px) 6px !important; }
+/* The caret and the words in the field start on the same line as the
+   surface's labels and chips below; the surface measures and keeps it so. */
 #tracking-protection-icon-container, #page-action-buttons > :not(#urlbar-zoom-button),
 #identity-icon-label, #urlbar-label-box, #urlbar-search-mode-indicator,
 #urlbar-searchmode-switcher, .searchmode-switcher, #searchmode-switcher-chicklet { display: none !important; }
