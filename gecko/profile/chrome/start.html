@@ -379,7 +379,7 @@ function doCtx(c,g){
     case "url": editing=g;renaming=null;adding=null;reveal(g);render();break;
     case "icon": {const on=!(data.iconOnly||[]).includes(g);data.iconOnly=(data.iconOnly||[]).filter(x=>x!==g);if(on)data.iconOnly.push(g);render();ask("iconOnly",{g,on});break}
     case "copy": ask("copy",{url:n.u}).then(()=>toast("Link copied"));break;
-    case "fav": ask("move",{g,to:"bar",index:-1}).then(()=>{toast("Added to "+((data.space||{}).t||"this Space")+"'s favorites");shown=0;return reload()});break;
+    case "fav": toast("Added to "+((data.space||{}).t||"this Space")+"'s favorites");ask("move",{g,to:"bar",index:-1}).then(()=>{shown=0;return reload()}).catch(()=>toast("Couldn't add it to the favorites"));break;
     case "make": ask("makeShelf",{g}).then(()=>{show();jump(g)});break;
     case "stack": {const on=!isStack(n);data.stacks=(data.stacks||[]).filter(x=>x!==g);if(on)data.stacks.push(g);render();ask("stack",{g,on}).then(show);break}
     case "newFolder": ask("add",{to:g,t:"New folder"}).then(ng=>{openSet.add(g);renaming=ng;shown=0;show()});break;
@@ -401,7 +401,7 @@ function toast(t,undo){
   el.classList.add("on");
   if(undo) $("undo").onclick=()=>{el.classList.remove("on");undo()};
   // An Undo stays 12 s, and for as long as the pointer rests on it.
-  const hide=()=>{toastTimer=setTimeout(()=>el.classList.remove("on"),undo?12000:1800)};
+  const hide=()=>{toastTimer=setTimeout(()=>el.classList.remove("on"),undo?12000:3000)};
   clearTimeout(toastTimer); hide();
   el.onmouseenter=()=>clearTimeout(toastTimer); el.onmouseleave=()=>{clearTimeout(toastTimer);hide()};
 }
