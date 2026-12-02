@@ -336,7 +336,7 @@ function menuFor(g){
 function spacesMenu(){
   const cur=(data.space||{}).id;
   return (data.spaceList||[]).map(x=>`<div class="cmd${x.id===cur?" cur":""}" data-space="${esc(x.id)}"><i class="dot" style="--c:${esc(x.c)}"></i>${esc(x.t)}</div>`).join("")+
-    `<div class="sep"></div><div class="cmd" data-cmd="renameSpace">Rename this Space</div><div class="cmd" data-cmd="newSpace">+ New space</div>`;
+    `<div class="sep"></div><div class="cmd" data-cmd="renameSpace">Rename this Space</div><div class="cmd" data-cmd="newSpace">+ New space</div>${(data.spaceList||[])[0]&&(data.spaceList[0].id!==cur)?`<div class="sep"></div><div class="cmd" data-cmd="removeSpace">Stop using this Space</div>`:""}`;
 }
 // Right-click on a bookmark or folder, anywhere on the page.
 function ctxFor(g){
@@ -423,6 +423,7 @@ np.addEventListener("click",e=>{
     const spx=t.closest("[data-space]");
     if(spx){const id=spx.dataset.space;closePop();if(id!==(data.space||{}).id){find="";openSet.clear();ask("switchSpace",{id}).then(()=>{shown=0;return reload()})}return}
     if(c&&c.dataset.cmd==="newSpace"){closePop();ask("newSpace",{t:"New space"}).then(id=>{shown=0;return reload().then(()=>{renaming="space:"+id;render()})});return}
+    if(c&&c.dataset.cmd==="removeSpace"){const id=(data.space||{}).id;closePop();ask("removeSpace",{id}).then(()=>{shown=0;return reload()}).then(()=>toast("The Space's favorites and shelves are in Not sorted yet"));return}
     if(c&&c.dataset.cmd==="renameSpace"){closePop();renaming="space:"+(data.space||{}).id;render();return}
   }
   const chip=t.closest(".chip");

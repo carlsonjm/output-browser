@@ -292,6 +292,20 @@
         if (sp.fav !== "toolbar" && sp.shelves) await B().update({ guid: sp.shelves, title: sp.t });
         return true;
       }
+      case "removeSpace": {
+        // The Space's folder, with its favorites and shelves, goes back to Not
+        // sorted yet. Nothing is deleted. The first Space always stays.
+        const list = await spaceList(), i = list.findIndex(x => x.id === d.id);
+        if (i <= 0) return false;
+        const [sp] = list.splice(i, 1);
+        if (sp.shelves) await B().update({ guid: sp.shelves, parentGuid: B().unfiledGuid, index: B().DEFAULT_INDEX });
+        Services.prefs.setStringPref(LIST_PREF, JSON.stringify(list));
+        if (Services.prefs.getStringPref(CURRENT_PREF, "") === sp.id) Services.prefs.setStringPref(CURRENT_PREF, list[0].id);
+        const root = Services.prefs.getStringPref(ROOT_PREF, "");
+        if (root) { const t = await PU.promiseBookmarksTree(root); if (t && !(t.children || []).length) { await B().remove(root); Services.prefs.clearUserPref(ROOT_PREF); } }
+        log("a Space went back to Not sorted yet");
+        return true;
+      }
       case "stack": {
         const list = stacks().filter(g => g !== d.g);
         if (d.on) list.push(d.g);
