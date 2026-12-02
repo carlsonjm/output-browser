@@ -37,6 +37,7 @@
   window.addEventListener("resize", () => { if (!sheet.hidden) place(); });
   // Clicks inside keep the caret in the field.
   sheet.addEventListener("mousedown", e => e.preventDefault());
+  sheet.addEventListener("click", e => log("tap on " + (e.target.className || e.target.localName)), true);
 
   let data = null, path = null, shown = false;
   const isF = n => Array.isArray(n.k);

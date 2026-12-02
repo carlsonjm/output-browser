@@ -68,3 +68,4 @@ user_pref("browser.tabs.groups.hoverPreview.enabled", false);
 user_pref("browser.urlbar.suggest.topsites", false);
 user_pref("browser.urlbar.suggest.trending", false);
 user_pref("browser.urlbar.suggest.recentsearches", false);
+user_pref("browser.urlbar.groupLabels.enabled", false);

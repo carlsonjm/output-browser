@@ -831,37 +831,37 @@
 #ob-surface .ob-empty, #ob-surface .ob-none { color: #8e8e96; padding: 0 8px; line-height: 28px; }
 
 /* ---- Firefox's results, once you type, in the surface's own grey: no
-   navy, no outline round the field, quiet addresses. */
-#urlbar[open] {
+   navy, no outline round the field, no group headings, quiet addresses.
+   Set on every name Firefox has used for these parts. */
+:root, #urlbar, .urlbar {
   --toolbar-field-focus-background-color: var(--ob-raised) !important;
+  --toolbar-field-focus-color: var(--ob-ghost) !important;
   --toolbar-field-focus-border-color: transparent !important;
-  --urlbar-box-focus-bgcolor: #2e2e2e !important;
   --urlbarView-highlight-background: #333 !important;
   --urlbarView-highlight-color: var(--ob-ghost) !important;
   --urlbarView-hover-background: #2c2c2c !important;
   --urlbarView-url-color: #8e8e96 !important;
   --urlbarView-action-color: #8e8e96 !important;
   --urlbarView-separator-color: #303030 !important;
+  --urlbar-box-focus-bgcolor: #2e2e2e !important;
 }
-#urlbar[open] #urlbar-background {
-  background: var(--ob-raised) !important; border: 0 !important; outline: none !important; box-shadow: none !important;
+:is(#urlbar, .urlbar)[open] :is(#urlbar-background, .urlbar-background),
+:is(#urlbar, .urlbar):focus-within :is(#urlbar-background, .urlbar-background) {
+  background: var(--ob-raised) !important; background-color: var(--ob-raised) !important;
+  border: 0 !important; outline: none !important; box-shadow: none !important;
 }
-#urlbar .urlbarView { border-top: 1px solid #303030 !important; margin-inline: 8px !important; }
-#urlbar .urlbarView-url, #urlbar .urlbarView-action { color: #8e8e96 !important; }
-#urlbar .urlbarView-row[type="switchtab"] .urlbarView-action {
+.urlbarView, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
+.urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
+.urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
+.urlbarView-row[label] { margin-block-start: 0 !important; }
+.urlbarView-row:is([selected], [aria-selected="true"]) > .urlbarView-row-inner,
+.urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 10px !important; }
+.urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 10px !important; }
+.urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator) { color: #8e8e96 !important; }
+.urlbarView-row:is([selected], [aria-selected="true"]) :is(.urlbarView-url, .urlbarView-action, .urlbarView-title) { color: var(--ob-ghost) !important; }
+.urlbarView-row[type="switchtab"] .urlbarView-action {
   border: 0 !important; background: #3c3c3c !important; color: var(--ob-sec) !important;
   border-radius: 7px !important; padding: 1px 8px !important; font-size: 11px !important;
 }
-#urlbar .urlbarView-row[type="switchtab"] .urlbarView-action::before { display: none !important; }
-#urlbar .urlbarView-row:is([selected], :hover) > .urlbarView-row-inner { border-radius: 10px !important; }
-#urlbar .urlbarView-favicon-container .urlbarView-favicon-overlay,
-#urlbar .urlbarView-row .urlbarView-type-icon { display: none !important; }
-
-/* The open tab inside a group is as wide as a loose tab (output.uc.js
-   measures one), and keeps 160 px for its name when the row is crowded. */
-#TabsToolbar tab-group .tabbrowser-tab[selected][fadein]:not([closing]) {
-  flex: 0 0 var(--ob-tab-w, 210px) !important; width: var(--ob-tab-w, 210px) !important; max-width: 210px !important;
-}
-#tabbrowser-tabs[ob-crowded] tab-group .tabbrowser-tab[selected][fadein]:not([closing]) {
-  flex: 0 0 160px !important; width: 160px !important; min-width: 160px !important;
-}
+.urlbarView-row[type="switchtab"] .urlbarView-action::before { display: none !important; }
+.urlbarView-favicon-overlay, .urlbarView-type-icon { display: none !important; }
