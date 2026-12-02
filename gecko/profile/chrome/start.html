@@ -117,13 +117,17 @@ input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;colo
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{height:28px;border-radius:14px;border:0;background:#383838;color:var(--ghost);font-size:12.5px;padding:0 12px;cursor:pointer}
 #toast:not(:has(button)){padding-right:18px}
-.top{display:flex;align-items:center;gap:12px;min-height:36px}
+.foot{display:flex;justify-content:center;margin:40px 0 8px}
 .pill{height:36px;display:flex;align-items:center;gap:9px;padding:0 12px 0 14px;border-radius:18px;border:0;background:var(--on);color:var(--ghost);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .pill i{width:9px;height:9px;border-radius:50%;background:var(--c)}
 .pill svg{width:10px;height:10px;color:var(--hint)}
 .pill:hover,.pill.on{background:#333}
 .follows{font-size:12.5px;color:var(--hint)}
-.top .find{width:280px}
+.hd .find{height:30px;width:260px;margin-left:auto}
+.sect.shelves .hd{height:32px}
+.shelf>.sh{cursor:grab}
+.space.lift{opacity:.4}
+.space.shelf-to{outline-color:var(--ghost)}
 .barw{margin-top:12px}
 .barw .tg{position:absolute;right:0;top:2px;background:var(--piano)}
 .sect.shelves{margin-top:22px}
@@ -264,14 +268,12 @@ function render(){
   const sp=data.space||{t:"Everyday",c:"#6fa8c9"};
   const sy=scrollY;
   np.innerHTML=`
-  <div class="top"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button>
-    <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a saved site" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>
   <div class="barw" id="barw"><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
     const folder=isF(n), edit=renaming===n.g||editing===n.g, iconOnly=!edit&&(data.iconOnly||[]).includes(n.g);
     const tag=folder||edit?"div":"a";
     const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name" size="${Math.max(6,name(n).length)}">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" size="28" spellcheck="false">`:iconOnly?"":`<span>${esc(name(n))}</span>${folder?DN:""}`;
     return `<${tag} class="chip${iconOnly?" icon":""}${edit?" editing":""}${pop&&(pop.kind==="folder"||pop.kind==="ctx")&&pop.g===n.g?" on":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${tag==="a"?` href="${esc(n.u)}"`:""} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}${label}</${tag}>`}).join(""):'<div class="empty">Drag a site here to keep it in this Space\'s favorites</div>'}</div></div>
-  <div class="sect shelves"><div class="hd"><b>Shelves</b><small>${data.spaces.length}</small><button class="add" id="newshelf">+ New shelf</button></div></div>
+  <div class="sect shelves"><div class="hd"><b>Shelves</b><small>${data.spaces.length}</small><button class="add" id="newshelf">+ New shelf</button><label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Find a saved site" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div></div>
   <div class="coll" id="coll">${[spaces[spaces.length-1],...spaces.slice(0,-1)].map(s=>{
     const v=s.k.filter(matches), un=s.g==="unsorted";
     if(un&&!s.k.length&&!find) return "";
@@ -280,8 +282,9 @@ function render(){
     const fold=v.length>CAP&&!find?`<div class="addrow full" data-full="${esc(s.g)}">${fullSet.has(s.g)?"Show fewer":"Show all "+v.length}</div>`:"";
     const body=((un?v.slice(0,lim).map(item).join(""):shelfBody(s,lim))+fold)||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or stacks here</div>');
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
-    return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
-  }).join("")}</div>`;
+    return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"${un||renaming===s.g?"":' draggable="true" title="Drag to move this shelf"'}><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
+  }).join("")}</div>
+  <div class="foot"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>`;
   pack();
   if(scrollY!==sy) scrollTo(0,sy);
   if(pop) drawPop();
@@ -303,20 +306,21 @@ function fitBar(){
 }
 // Cards go across the first row in order, then each next one drops into
 // whichever column is shortest, so nothing waits below a long card.
+function cols(c,k){return Math.max(1,Math.min(k||1,Math.floor((c.clientWidth+10)/260)))}
 function pack(){
   const c=$("coll"); if(!c) return;
   const cards=[...c.children];
-  const n=Math.max(1,Math.floor((c.clientWidth+10)/(250+10)));
+  const n=cols(c,cards.length);
   c.textContent="";
-  const cols=Array.from({length:n},()=>{const d=document.createElement("div");d.className="col";c.appendChild(d);return d});
+  const lanes=Array.from({length:n},()=>{const d=document.createElement("div");d.className="col";c.appendChild(d);return d});
   cards.forEach((el,i)=>{
-    const to=i<n?cols[i]:cols.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a);
+    const to=i<n?lanes[i]:lanes.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a);
     to.appendChild(el);
   });
   packN=n;
 }
 let packN=0;
-addEventListener("resize",()=>{fitBar();const c=$("coll");if(c){const n=Math.max(1,Math.floor((c.clientWidth+10)/260));if(n!==packN){packN=n;render()}}if(pop)drawPop()});
+addEventListener("resize",()=>{fitBar();const c=$("coll");if(c){const n=cols(c,c.querySelectorAll(".space").length);if(n!==packN){packN=n;render()}}if(pop)drawPop()});
 
 // ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
 let popScroll=0;
@@ -345,7 +349,8 @@ function drawPop(){
   const r=anchor.getBoundingClientRect(), w=np.getBoundingClientRect();
   const left=pop.kind==="folder"||pop.kind==="spaces"?r.left-w.left:r.right-w.left-el.offsetWidth;
   el.style.left=Math.max(0,Math.min(left,np.clientWidth-el.offsetWidth))+"px";
-  el.style.top=(r.bottom-w.top+6)+"px";
+  const below=r.bottom+6+el.offsetHeight<=innerHeight-8;
+  el.style.top=(below||pop.kind!=="spaces"?r.bottom-w.top+6:r.top-w.top-6-el.offsetHeight)+"px";
 }
 function menuFor(g){
   const s=spaceById(g), un=g==="unsorted";
@@ -536,6 +541,33 @@ function toUrl(t){
 // ---- drag and drop: between Spaces, into folders, onto and along the bar
 let drag=null, mark=null, moved=null;
 function clearMarks(){np.querySelectorAll(".drop,.into,.before,.after").forEach(x=>x.classList.remove("drop","into","before","after"));mark=null}
+// ---- moving a shelf: drag it by its name row and drop it on another shelf;
+// it takes that shelf's place.
+let shelfDrag=null;
+const shelfOrder=()=>data.spaces.map(s=>s.g);
+np.addEventListener("dragstart",e=>{
+  const sh=e.target.closest&&e.target.closest(".shelf>.sh[draggable]"); if(!sh) return;
+  const card=sh.parentElement; shelfDrag={g:card.dataset.to,card}; closePop();
+  card.classList.add("lift");
+  e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",(spaceById(shelfDrag.g)||{}).t||"Shelf");
+  e.dataTransfer.setDragImage(card,20,16);
+  e.stopImmediatePropagation();
+},true);
+const shelfUnder=e=>{const c=e.target.closest&&e.target.closest(".shelf");return c&&c!==shelfDrag.card?c:null};
+document.addEventListener("dragover",e=>{
+  if(!shelfDrag) return;
+  const c=shelfUnder(e); np.querySelectorAll(".shelf-to").forEach(x=>{if(x!==c)x.classList.remove("shelf-to")});
+  if(!c) return; e.preventDefault(); e.dataTransfer.dropEffect="move"; c.classList.add("shelf-to");
+});
+document.addEventListener("drop",e=>{
+  if(!shelfDrag) return;
+  const c=shelfUnder(e); if(!c) return; e.preventDefault();
+  const o=shelfOrder(), from=o.indexOf(shelfDrag.g), to=o.indexOf(c.dataset.to);
+  const before=to>from?(o[to+1]||null):o[to];
+  const g=shelfDrag.g;
+  ask("moveShelf",{g,before}).then(()=>{shown=0;return reload()}).catch(()=>toast("Couldn't move the shelf"));
+});
+np.addEventListener("dragend",()=>{if(!shelfDrag) return;shelfDrag.card.classList.remove("lift");np.querySelectorAll(".shelf-to").forEach(x=>x.classList.remove("shelf-to"));shelfDrag=null},true);
 np.addEventListener("dragstart",e=>{
   const el=e.target.closest&&e.target.closest(".it,.chip,.stk"); if(!el||renaming) return;
   const n=nodes.get(el.dataset.g); if(!n) return;

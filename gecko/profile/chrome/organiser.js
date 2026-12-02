@@ -369,6 +369,21 @@
         log("new shelf");
         return f.guid;
       }
+      case "moveShelf": {
+        // A shelf goes in front of another shelf, or to the end.
+        const sg = await shelvesGuid(await current(), true);
+        const item = await B().fetch(d.g);
+        if (!item || item.parentGuid !== sg) return false;
+        let index = B().DEFAULT_INDEX;
+        if (d.before) {
+          const t = await B().fetch(d.before);
+          if (!t || t.parentGuid !== sg || t.guid === d.g) return false;
+          index = t.index > item.index ? t.index - 1 : t.index;
+        }
+        await B().update({ guid: d.g, parentGuid: sg, index });
+        log("moved a shelf");
+        return true;
+      }
       case "makeShelf": {
         const sg = await shelvesGuid(await current(), true);
         await B().update({ guid: d.g, parentGuid: sg, index: B().DEFAULT_INDEX });

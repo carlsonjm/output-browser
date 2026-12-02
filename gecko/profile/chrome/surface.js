@@ -133,13 +133,17 @@
     sheet.replaceChildren();
     if (!data) return;
     sheet.appendChild(el("div", "ob-rule"));
-    sheet.appendChild(header("Favorites", true));
-    const chips = el("div", "ob-chips");
-    const icons = new Set(data.iconOnly || []);
-    data.bar.forEach((n, i) => chips.appendChild(chip(n, "b" + i, icons.has(n.g))));
-    if (!data.bar.length) chips.appendChild(el("span", "ob-none", "Nothing on the bar yet. Add bookmarks to it in All bookmarks."));
-    sheet.appendChild(chips);
-    const b = opened("b"); if (b) sheet.appendChild(b);
+    // On the All saved sites page the Favorites are already on screen.
+    const onStart = !!window.obStartURL && (gBrowser.currentURI?.spec || "").startsWith(window.obStartURL);
+    if (!onStart) {
+      sheet.appendChild(header("Favorites", true));
+      const chips = el("div", "ob-chips");
+      const icons = new Set(data.iconOnly || []);
+      data.bar.forEach((n, i) => chips.appendChild(chip(n, "b" + i, icons.has(n.g))));
+      if (!data.bar.length) chips.appendChild(el("span", "ob-none", "Nothing on the bar yet. Add bookmarks to it in All bookmarks."));
+      sheet.appendChild(chips);
+      const b = opened("b"); if (b) sheet.appendChild(b);
+    }
     if (data.spaces.length) {
       sheet.appendChild(header("Shelves"));
       const sp = el("div", "ob-chips");
@@ -170,6 +174,8 @@
     if (typed()) return;
     try { if (gURLBar.view?.isOpen) gURLBar.view.close(); } catch (e) {}
     draw();
+    if (sheet.childElementCount < 2) { log("not shown: nothing to add on the All saved sites page"); return; }
+    if (!sheet.querySelector(".ob-all")) log("Favorites left out: the All saved sites page shows them");
     place();
     sheet.hidden = false;
     if (top) { try { sheet.showPopover(); } catch (e) {} }
