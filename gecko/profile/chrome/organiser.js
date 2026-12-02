@@ -335,11 +335,20 @@
     try { if (!(await IOUtils.exists(f))) { await IOUtils.makeDirectory(iconDir, { ignoreExisting: true });
       await IOUtils.write(f, Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))); } return f; } catch (e) { return null; }
   }
+  // A site's name for Search: its bookmark title, unless that is only its
+  // address; then the page's title from history; then its host.
+  async function siteName(n) {
+    const t = (n.t || "").trim();
+    const bare = x => x.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    if (t && bare(t) !== bare(n.u) && !/^https?:\/\//.test(t)) return t;
+    try { const h = await PU.history.fetch(n.u); if (h?.title && !/^https?:\/\//.test(h.title)) return h.title; } catch (e) {}
+    try { return new URL(n.u).hostname.replace(/^www\./, ""); } catch (e) { return n.u; }
+  }
   async function writeSaved(data, icons) {
     const plain = async l => { const out = [];
       for (const n of l) {
         if (n.k) out.push({ t: n.t || "", k: await plain(n.k) });
-        else if (n.u) { const o = { t: n.t || n.u, u: n.u }; const i = await iconFile(n.u, icons[n.u]); if (i) o.i = i; out.push(o); }
+        else if (n.u) { const o = { t: await siteName(n), u: n.u }; const i = await iconFile(n.u, icons[n.u]); if (i) o.i = i; out.push(o); }
       } return out; };
     const body = { v: 1, space: data.space.t, all: START, favorites: await plain(data.bar),
                    shelves: await Promise.all(data.spaces.map(async s => ({ t: s.t, k: await plain(s.k) }))) };
@@ -371,13 +380,29 @@
   async function act(d) {
     switch (d.c) {
       case "openStack": {
-        // From outside (Search): these sites as one stack, in this window.
+        // From outside (Search): these sites as one stack. The request came
+        // in a tab of its own; when the browser gave it a window of its own,
+        // the stack goes to the window that was already there.
+        const last = Services.prefs.getStringPref("outputbrowser.stack.last", "");
+        if (last === d.id) { log("open a stack from outside: already done"); return 0; }
+        Services.prefs.setStringPref("outputbrowser.stack.last", d.id);
         const urls = (Array.isArray(d.urls) ? d.urls : []).filter(u => typeof u === "string" && /^https?:/.test(u)).slice(0, 40);
         if (!urls.length) return 0;
-        const tabs = urls.map(u => gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
-        try { gBrowser.addTabGroup(tabs, { label: String(d.t || "").slice(0, 80), isUserTriggered: true }); } catch (e) { log("tab group: " + e); }
-        gBrowser.selectedTab = tabs[0];
-        log("opened a stack of " + tabs.length + " from outside");
+        const reqTab = d._browser ? gBrowser.getTabForBrowser(d._browser) : null;
+        const wins = [...Services.wm.getEnumerator("navigator:browser")].filter(w => !w.closed && w.gBrowser);
+        const alone = reqTab && gBrowser.tabs.length === 1;
+        const w = alone ? (wins.find(x => x !== window) || window) : window;
+        const before = w.gBrowser.tabs.length;
+        const tabs = urls.map(u => w.gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
+        let g = null;
+        try { g = w.gBrowser.addTabGroup(tabs, { label: String(d.t || "").slice(0, 80), isUserTriggered: true }); } catch (e) { log("tab group: " + e); }
+        w.gBrowser.selectedTab = tabs[0];
+        try { w.focus(); } catch (e) {}
+        log("open a stack from outside: " + wins.length + " windows, request " + (alone ? "alone in its window" : "in a window of " + gBrowser.tabs.length + " tabs") +
+            ", stack into " + (w === window ? "this window" : "the other window") + " (" + before + " -> " + w.gBrowser.tabs.length + " tabs), group " + (g ? "made" : "NOT made"));
+        if (reqTab) { if (alone && w !== window) window.close(); else if (gBrowser.tabs.length > 1) gBrowser.removeTab(reqTab); }
+        setTimeout(() => log("open a stack from outside, 2 s later: " + tabs.filter(t => t.isConnected && !t.closing).length + " of " + tabs.length +
+          " tabs still open, group " + (g && g.isConnected ? "still there" : "gone")), 2000);
         return tabs.length;
       }
       case "load": return true;
@@ -607,12 +632,8 @@
       if (!spec.startsWith(START + "#ob=")) return;
       let d;
       try { d = JSON.parse(decodeURIComponent(location.ref.slice(3))); } catch (e) { log("unreadable request"); return; }
-      handle(d).then(() => {
-        // A request from outside came in its own tab; it goes once handled.
-        if (d.c !== "openStack") return;
-        const t = gBrowser.getTabForBrowser(browser);
-        if (t && gBrowser.tabs.length > 1) gBrowser.removeTab(t);
-      });
+      if (d.c === "openStack") d._browser = browser;
+      handle(d);
     },
   });
 
