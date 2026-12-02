@@ -77,14 +77,14 @@ fi
 LOG="$DEST/run.log"
 [ -f "\$LOG" ] && [ "\$(stat -c %s "\$LOG")" -gt 5000000 ] && mv "\$LOG" "\$LOG.old"
 echo "--- start \$(date -Is)" >> "\$LOG"
-# --stack NAME URL...: those sites open together as one stack (Search's
-# "Open all as a stack"). It goes to the browser as one request in the start
+# --group NAME URL...: those sites open together as one group (Search's
+# "Open all as a group"). --stack is the older name and still works. It goes to the browser as one request in the start
 # page's address, which the browser reads and closes.
-if [ "\${1:-}" = "--stack" ] && [ \$# -ge 3 ] && command -v python3 >/dev/null; then
+if { [ "\${1:-}" = "--group" ] || [ "\${1:-}" = "--stack" ]; } && [ \$# -ge 3 ] && command -v python3 >/dev/null; then
   NAME="\$2"; shift 2
   REQ=\$(python3 -c 'import json,sys,time,urllib.parse; print(urllib.parse.quote(json.dumps({"c":"openStack","id":"x%x"%time.time_ns(),"t":sys.argv[1],"urls":sys.argv[2:]})))' "\$NAME" "\$@")
   set -- "file://$DEST/profile/chrome/start.html#ob=\$REQ"
-elif [ "\${1:-}" = "--stack" ]; then
+elif [ "\${1:-}" = "--group" ] || [ "\${1:-}" = "--stack" ]; then
   shift \$(( \$# < 2 ? \$# : 2 ))
 fi
 # A browser already running takes the address in its own window: the

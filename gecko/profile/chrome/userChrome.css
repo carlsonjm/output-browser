@@ -472,15 +472,25 @@
               height 220ms cubic-bezier(.65,0,.35,1), padding 220ms cubic-bezier(.65,0,.35,1),
               border-radius 220ms cubic-bezier(.65,0,.35,1), color 120ms linear !important;
 }
-/* An open group's mark is a dot in its colour; folding the group fills the
-   dot out to the name pill. */
+/* An open group keeps the same name pill it has when folded, so the thing
+   you tap never changes shape or moves. Folded, the pill also says how many
+   tabs are inside. */
 #TabsToolbar tab-group:not([collapsed]) .tab-group-label {
-  height: 12px !important; min-height: 12px !important; min-width: 12px !important; max-width: 12px !important;
-  padding: 0 !important; border-radius: 6px !important; color: transparent !important;
+  height: 20px !important; min-height: 20px !important; padding: 0 7px !important;
+  border-radius: 10px !important; color: #141414 !important;
+  max-width: 96px !important; text-overflow: ellipsis !important;
 }
 #TabsToolbar tab-group:not([collapsed]) .tab-group-label-container {
-  min-width: 24px !important; height: 32px !important; justify-content: center !important; align-items: center !important; cursor: default !important;
+  height: 32px !important; justify-content: center !important; align-items: center !important; cursor: default !important;
 }
+#TabsToolbar tab-group[collapsed] .tab-group-label[ob-count]::after {
+  display: inline !important; content: "\2002" attr(ob-count) !important;
+  color: rgba(20,20,20,.55) !important; font-weight: 500 !important;
+}
+#TabsToolbar tab-group[collapsed] .tab-group-label { max-width: 120px !important; }
+/* A group stands a little further from its neighbours than its own tabs
+   stand from each other, so it reads as one piece. */
+#TabsToolbar tab-group { margin-inline: 6px 12px !important; }
 #TabsToolbar tab-group .tab-group-line, #TabsToolbar .tab-group-line,
 #TabsToolbar tab-group .tab-group-overflow-count-container { display: none !important; }
 /* A grouped tab is a full tab: the same width and height as any other. */

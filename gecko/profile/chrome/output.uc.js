@@ -517,14 +517,14 @@
     /closeTab$/, /closeTabOptions/,
   ];
   let tabMenuLogged = false;
-  // A tab in a group: save its group to a shelf as a stack. Once saved, the
+  // A tab in a group: save it to a shelf. Once saved, the
   // row says where it is kept.
   function stackRow(menu) {
     let m = doc.getElementById("ob-stack-save");
     if (!m) {
       m = doc.createXULElement("menu");
       m.id = "ob-stack-save";
-      m.setAttribute("label", "Save stack to a shelf");
+      m.setAttribute("label", "Save group to a shelf");
       const pop = doc.createXULElement("menupopup");
       m.appendChild(pop);
       menu.appendChild(m);
@@ -555,7 +555,7 @@
     m._group = group;
     const saved = group && window.obBookmarks?.openMap?.()[group.id];
     m.toggleAttribute("disabled", !!saved);
-    m.setAttribute("label", saved ? "Saved as a stack on a shelf" : "Save stack to a shelf");
+    m.setAttribute("label", saved ? "Saved as a group on a shelf" : "Save group to a shelf");
     m.toggleAttribute("ob-show", !!group);
   }
   function shapeTabMenu(menu) {

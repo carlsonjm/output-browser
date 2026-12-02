@@ -110,7 +110,7 @@
       crumb.appendChild(s);
     });
     if (node.k.some(n => !isF(n))) {
-      const all = el("span", "ob-openall", "Open all as a stack");
+      const all = el("span", "ob-openall", "Open all as a group");
       all.addEventListener("click", () => openAll(node));
       crumb.appendChild(all);
     }

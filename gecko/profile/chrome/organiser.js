@@ -190,7 +190,7 @@
   function unlink(gid) { const m = openMap(); if (gid in m) { delete m[gid]; setOpen(m); } }
   async function saveStack(group, shelfGuid) {
     const urls = group.tabs.map(tabUrl).filter(keep);
-    const t = group.label || "Stack";
+    const t = group.label || "Group";
     const [made] = await B().insertTree({ guid: shelfGuid, children: [{ type: B().TYPE_FOLDER, title: t,
       children: urls.map(u => ({ url: u, title: (group.tabs.find(x => tabUrl(x) === u)?.label || "").slice(0, 200) })) }] });
     const list = stacks().filter(g => g !== made.guid); list.push(made.guid);

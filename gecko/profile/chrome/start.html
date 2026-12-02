@@ -245,12 +245,12 @@ function item(n){
   if(open) h+=`<div class="kids">${n.k.map(item).join("")}${addHere?addRow():""}</div>`;
   return h;
 }
-// A stack: the sites that open together, shown by their icons.
+// A group: the sites that open together, shown by their icons.
 function stackRow(n){
   if(!matches(n)) return "";
   const sites=[];const walk=k=>k.forEach(x=>isF(x)?walk(x.k):sites.push(x));walk(n.k);
   const head=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:`<b>${esc(name(n))}</b>`;
-  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open or close in it change this stack too."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
+  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open or close in it change this group too."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
 }
 // A card shows its first few entries, so a row of shelves stays one height
 // and the next row starts right under it; "Show all" opens that one card.
@@ -258,7 +258,7 @@ const CAP=8;
 function shelfBody(s,lim){
   const v=s.k.filter(matches), all=v.filter(isStack), st=all.slice(0,lim), rest=v.filter(n=>!isStack(n)).slice(0,Math.max(0,lim-st.length));
   if(!st.length) return rest.map(item).join("");
-  return `<div class="lbl2">Stacks</div>${st.map(stackRow).join("")}${rest.length?`<div class="lbl2">Folders</div>${rest.map(item).join("")}`:""}`;
+  return `<div class="lbl2">Groups</div>${st.map(stackRow).join("")}${rest.length?`<div class="lbl2">Folders</div>${rest.map(item).join("")}`:""}`;
 }
 function render(){
   if(!data) return;
@@ -280,7 +280,7 @@ function render(){
     const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Shelf name">`:`<b>${esc(s.t)}</b>${un?"":`<small>${s.k.length}</small>`}`;
     const lim=find||fullSet.has(s.g)?Infinity:CAP;
     const fold=v.length>CAP&&!find?`<div class="addrow full" data-full="${esc(s.g)}">${fullSet.has(s.g)?"Show fewer":"Show all "+v.length}</div>`:"";
-    const body=((un?v.slice(0,lim).map(item).join(""):shelfBody(s,lim))+fold)||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or stacks here</div>');
+    const body=((un?v.slice(0,lim).map(item).join(""):shelfBody(s,lim))+fold)||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or groups here</div>');
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
     return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"${un||renaming===s.g?"":' draggable="true" title="Drag to move this shelf"'}><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>
@@ -384,9 +384,9 @@ function ctxFor(g){
     const sites=countSites(n);
     const st=isStack(n);
     // The same rows every time, so the menu never shifts under the pointer.
-    return (sites?C("openAll",st?"Open all as a stack":"Open all in a tab group"):`<div class="cmd off">${st?"Open all as a stack":"Open all in a tab group"}</div>`)+S+
+    return (sites?C("openAll",st?"Open the group":"Open all as a group"):`<div class="cmd off">${st?"Open the group":"Open all as a group"}</div>`)+S+
       C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+
-      C("stack",st?"Turn into a folder":"Turn into a stack")+(onBar?"":C("fav","Add to favorites"))+
+      C("stack",st?"Turn into a folder":"Turn into a group")+(onBar?"":C("fav","Add to favorites"))+
       (st?"":C("make","Make a shelf from this folder"))+S+
       C("newFolder","New folder in here")+C("addSite","Add a site in here")+S+
       `<div class="cmd del" data-ctx="delete">Delete folder${sites?`<small>${sites} site${sites===1?"":"s"}</small>`:""}</div>`;
