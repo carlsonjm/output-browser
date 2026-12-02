@@ -217,6 +217,27 @@
     if (!sheet.hidden && urlbar.hasAttribute("open") && !input.value) { try { gURLBar.view.close(); } catch (e) {} }
     if (urlbar.hasAttribute("open") && input.value && !sheet.hidden) close("results took over");
   }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
+  // A tap in a field that already has the caret (after Esc) brings it back.
+  input.addEventListener("click", () => { if (sheet.hidden && !typed()) show("address tapped again"); });
+  // Once per run, when typed results first open: what paints each part, so a
+  // stray colour or outline can be traced to the part that draws it.
+  let traced = false;
+  new MutationObserver(() => {
+    if (traced || !urlbar.hasAttribute("open") || !input.value) return;
+    traced = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const parts = [urlbar, ...urlbar.querySelectorAll(":scope > *, .urlbarView, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results")];
+      for (const n of new Set(parts)) {
+        const c = getComputedStyle(n), r = n.getBoundingClientRect();
+        if (!r.width) continue;
+        log("results part " + n.localName + (n.id ? "#" + n.id : "") + (n.className && typeof n.className == "string" ? "." + n.className.trim().split(/\s+/).join(".") : "") +
+            (n.hasAttribute("popover") ? " [popover]" : "") + ": bg " + c.backgroundColor + ", border " + c.borderTopWidth + " " + c.borderTopColor +
+            ", outline " + c.outlineStyle + " " + c.outlineColor + ", shadow " + c.boxShadow + ", " + Math.round(r.width) + "x" + Math.round(r.height));
+      }
+      const sel = getComputedStyle(input, "::selection");
+      log("results part field selection: bg " + sel.backgroundColor + ", text " + sel.color);
+    }));
+  }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
   gBrowser.tabContainer.addEventListener("TabSelect", () => close("tab changed"));
   log("ready");
 })();

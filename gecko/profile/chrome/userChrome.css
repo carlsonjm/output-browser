@@ -852,6 +852,21 @@
   background: var(--ob-raised) !important; background-color: var(--ob-raised) !important;
   border: 0 !important; outline: none !important; box-shadow: none !important;
 }
+/* The address field is a pop-up layer while open; the page default for those
+   paints a system colour and a border round it. */
+:is(#urlbar, .urlbar)[popover], :is(#urlbar, .urlbar):popover-open {
+  background: transparent !important; border: 0 !important; outline: none !important; box-shadow: none !important;
+}
+:is(#urlbar, .urlbar), :is(#urlbar, .urlbar) * {
+  --focus-outline-color: transparent !important;
+  --focus-outline: none !important;
+}
+:is(#urlbar, .urlbar):is([focused], [open], :focus-within),
+:is(#urlbar, .urlbar):is([focused], [open], :focus-within) > :is(.urlbar-input-container, #urlbar-input-container) {
+  outline: none !important; box-shadow: none !important; border-color: transparent !important;
+}
+/* Words Firefox fills in ahead of you are marked in a quiet grey, not teal. */
+:is(#urlbar-input, .urlbar-input)::selection { background-color: #4a4a4f !important; color: var(--ob-ghost) !important; }
 .urlbarView, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
 .urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
 .urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
