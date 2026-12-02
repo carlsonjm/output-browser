@@ -896,8 +896,10 @@
 /* A result's highlight runs the full width of the panel, so its edges meet
    the address field's edges; the panel's rounded foot trims the last one.
    The row's words and icon stay where they were. */
-.urlbarView { overflow: clip !important; }
-.urlbarView-results { padding-inline: 0 !important; }
+.urlbarView { overflow: clip !important; margin-inline: 0 !important; width: 100% !important; }
+.urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results {
+  margin-inline: 0 !important; padding-inline: 0 !important; width: auto !important;
+}
 .urlbarView-row { padding-inline: 0 !important; margin-inline: 0 !important; }
 .urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 28px 18px !important; border-radius: 0 !important; }
 .urlbarView-row:is([selected], [aria-selected="true"]) > .urlbarView-row-inner,

@@ -1488,6 +1488,40 @@
     } catch (e) { log("new tab page: " + e); }
   }
 
+  // The address results' edges, measured once per window the first time the
+  // results open: where the field, the panel and a row's highlight sit.
+  function measureResults() {
+    const ub = doc.getElementById("urlbar");
+    if (!ub) return;
+    let done = false;
+    new MutationObserver(() => {
+      if (done || !ub.hasAttribute("open")) return;
+      setTimeout(() => {
+        if (done) return;
+        const r = sel => { const e = sel && (typeof sel === "string" ? doc.querySelector(sel) : sel); if (!e) return "none";
+          const b = e.getBoundingClientRect(); return Math.round(b.left) + "-" + Math.round(b.right); };
+        const row = doc.querySelector(".urlbarView-row[selected] > .urlbarView-row-inner, .urlbarView-row-inner[selected]") ||
+                    doc.querySelector(".urlbarView-row > .urlbarView-row-inner");
+        if (!row) return;
+        done = true;
+        log("address results edges (x from-to): field " + r("#urlbar-background") + ", urlbar " + r(ub) + ", panel " + r(".urlbarView") +
+            ", body " + r(".urlbarView-body-inner") + ", results " + r(".urlbarView-results") + ", row " + r(row.parentNode) + ", highlight " + r(row));
+      }, 150);
+    }).observe(ub, { attributes: true, attributeFilter: ["open"] });
+  }
+  // A window restored at a size made for a larger screen (the BenQ) onto a
+  // smaller one (the Tablet's own) shrinks to fit the screen it opened on.
+  function fitScreen(why) {
+    try {
+      if (window.windowState !== window.STATE_NORMAL) return;
+      const aw = screen.availWidth, ah = screen.availHeight, w = window.outerWidth, h = window.outerHeight;
+      if (!aw || !ah || (w <= aw && h <= ah)) return;
+      const nw = Math.min(w, aw), nh = Math.min(h, ah);
+      window.resizeTo(nw, nh);
+      log("window fitted to its screen (" + why + "): " + w + "x" + h + " -> " + nw + "x" + nh + " on " + aw + "x" + ah);
+    } catch (e) { log("fit screen: " + e); }
+  }
+
   // The organiser's browser side (organiser.js): it reads and changes the
   // real bookmarks for the page.
   function loadOrganiser() {
@@ -1536,6 +1570,8 @@
     try { trimMenu(); } catch (e) { log("menu: " + e); }
     try { holdTabs(); } catch (e) { log("tab menu: " + e); }
     try { favoritesEverywhere(); } catch (e) { log("favorites: " + e); }
+    try { measureResults(); } catch (e) { log("results edges: " + e); }
+    for (const ms of [300, 1200, 3000]) setTimeout(() => fitScreen("start, " + ms + " ms"), ms);
     try { loadRings(); } catch (e) { log("load rings: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }
