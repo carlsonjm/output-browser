@@ -870,7 +870,7 @@
 }
 /* Words Firefox fills in ahead of you are marked in a quiet grey, not teal. */
 :is(#urlbar-input, .urlbar-input)::selection { background-color: #4a4a4f !important; color: var(--ob-ghost) !important; }
-.urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
+.urlbarView-background, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
 /* The results list is its own pop-up layer, apart from the field's
    background, so it carries the surface's grey itself and closes the field
    off from below like the surface does. */
