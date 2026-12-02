@@ -353,7 +353,7 @@
   const savedFile = PathUtils.join(kitDir, "saved-sites.json"), iconDir = PathUtils.join(kitDir, "site-icons");
   const homeIndex = PathUtils.join(iconDir, "home-icons.json");
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
-  const BIG = 64, MAX = 192, RETRY_DAYS = 7;
+  const BIG = 64, MAX = 192, RETRY_DAYS = 7, HOME_V = 2;
   const big = { stored: new Map(), storedAt: 0, home: null, queue: [], busy: false, found: 0 };
 
   // The largest icon Firefox has stored for the page, as a PNG data URI and
@@ -375,13 +375,14 @@
   }
   // Any image Firefox can draw (PNG, ICO, SVG, WebP...) as a square PNG of at
   // most 192 px, with its width. Nothing is ever drawn larger than it is.
-  async function toPng(src) {
+  async function toPng(src, squareOnly) {
     try {
       const img = new window.Image();
       img.decoding = "sync";
       await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = src; });
       let w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) { w = h = MAX; }   // an SVG with no size of its own
+      if (squareOnly && Math.max(w, h) > 1.2 * Math.min(w, h)) return null;
       const side = Math.min(MAX, Math.max(w, h));
       const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
       c.width = c.height = side;
@@ -411,49 +412,74 @@
   }
   const sizeOf = v => Math.max(0, ...String(v || "").split(/\s+/).map(x => x.toLowerCase() === "any" ? 512 : parseInt(x, 10) || 0));
   // A site's home-screen icon: the largest one its home page or its manifest
-  // offers, then /apple-touch-icon.png. Only icons of 64 px or more count.
-  async function fetchHome(origin) {
-    const cands = [];
-    const page = await get(origin + "/", "text");
-    if (page) {
-      const doc = new DOMParser().parseFromString(page.text, "text/html");
-      const base = doc.querySelector("base[href]")?.getAttribute("href");
-      const abs = h => { try { return new URL(h, new URL(base || page.url, page.url)).href; } catch (e) { return null; } };
-      for (const l of doc.querySelectorAll("link[rel][href]")) {
-        const rel = l.getAttribute("rel").toLowerCase().split(/\s+/);
-        const u = abs(l.getAttribute("href"));
-        if (!u) continue;
-        if (rel.includes("apple-touch-icon") || rel.includes("apple-touch-icon-precomposed")) cands.push({ u, n: sizeOf(l.getAttribute("sizes")) || 180 });
-        else if (rel.includes("icon")) { const n = sizeOf(l.getAttribute("sizes")) || (/\.svg(\?|$)/i.test(u) ? 512 : 0); if (n >= BIG) cands.push({ u, n }); }
-        else if (rel.includes("manifest")) {
-          const m = await get(u, "json");
-          for (const i of (Array.isArray(m?.json?.icons) ? m.json.icons : [])) {
-            if (!i?.src || /maskable/.test(i.purpose || "") && !/any/.test(i.purpose || "")) continue;
-            try { cands.push({ u: new URL(i.src, m.url).href, n: sizeOf(i.sizes) }); } catch (e) {}
-          }
+  // offers, then /apple-touch-icon.png, then the largest picture inside
+  // /favicon.ico (many hold 48, 64 or 256 px ones). The home page first; if
+  // it has nothing of 64 px or more, the saved page itself. The best one
+  // found is kept even when smaller than 64, if it beats what's stored.
+  async function iconLinks(pageUrl, cands, notes) {
+    const page = await get(pageUrl, "text");
+    if (!page) { notes.push(new URL(pageUrl).pathname + " unreachable"); return; }
+    const doc = new DOMParser().parseFromString(page.text, "text/html");
+    const base = doc.querySelector("base[href]")?.getAttribute("href");
+    const abs = h => { try { return new URL(h, new URL(base || page.url, page.url)).href; } catch (e) { return null; } };
+    let n0 = cands.length;
+    for (const l of doc.querySelectorAll("link[rel][href]")) {
+      const rel = l.getAttribute("rel").toLowerCase().split(/\s+/);
+      const u = abs(l.getAttribute("href"));
+      if (!u) continue;
+      if (rel.includes("apple-touch-icon") || rel.includes("apple-touch-icon-precomposed")) cands.push({ u, n: sizeOf(l.getAttribute("sizes")) || 180 });
+      else if (rel.includes("icon")) cands.push({ u, n: sizeOf(l.getAttribute("sizes")) || (/\.svg(\?|#|$)/i.test(u) ? 512 : 1) });
+      else if (rel.includes("manifest")) {
+        const m = await get(u, "json");
+        for (const i of (Array.isArray(m?.json?.icons) ? m.json.icons : [])) {
+          if (!i?.src || /maskable/.test(i.purpose || "") && !/any/.test(i.purpose || "")) continue;
+          try { cands.push({ u: new URL(i.src, m.url).href, n: sizeOf(i.sizes) || 1 }); } catch (e) {}
         }
       }
     }
-    cands.push({ u: origin + "/apple-touch-icon.png", n: 180 });
-    // Nearest to 192 first, larger before smaller.
+    // A site's own logo picture, which some (Google's home page) give
+    // instead of a large icon. Only square ones are used.
+    const logo = doc.querySelector('meta[itemprop="image"][content]')?.getAttribute("content");
+    if (logo && abs(logo)) cands.push({ u: abs(logo), n: 2, square: true });
+    notes.push(new URL(page.url).host + new URL(page.url).pathname + " " + (cands.length - n0) + " offered");
+  }
+  async function tryIcons(cands, seen) {
+    // Nearest to 192 first, larger before smaller; unsized ones last.
     cands.sort((a, b) => (Math.abs(a.n - MAX) + (a.n < MAX ? 1000 : 0)) - (Math.abs(b.n - MAX) + (b.n < MAX ? 1000 : 0)));
-    const seen = new Set();
+    let best = null;
     for (const c of cands) {
       if (seen.has(c.u)) continue; seen.add(c.u);
       const b = await get(c.u, "blob");
       if (!b) continue;
       const src = URL.createObjectURL(b);
-      const p = await toPng(src);
+      // For an .ico, ask for the largest picture inside it.
+      const p = await toPng(src + "#-moz-resolution=256,256", c.square);
       URL.revokeObjectURL(src);
-      if (p && p.s >= BIG) return p;
+      if (p && (!best || p.s > best.s)) best = p;
+      if (best && best.s >= BIG) break;
     }
-    return null;
+    return best;
+  }
+  async function fetchHome(origin, sample) {
+    const notes = [], seen = new Set();
+    let cands = [];
+    await iconLinks(origin + "/", cands, notes);
+    cands.push({ u: origin + "/apple-touch-icon.png", n: 180 }, { u: origin + "/favicon.ico", n: 1 });
+    let best = await tryIcons(cands, seen);
+    if ((!best || best.s < BIG) && sample && originOf(sample) === origin && sample.replace(/#.*/, "") !== origin + "/") {
+      cands = [];
+      await iconLinks(sample, cands, notes);
+      const more = await tryIcons(cands, seen);
+      if (more && (!best || more.s > best.s)) best = more;
+    }
+    log("home-screen icon: " + origin + ": " + notes.join(", ") + "; " + (best ? best.s + " px" : "none"));
+    return best;
   }
   // One site at a time, in the background; a site with no icon to find is
   // asked again after a week.
-  function wantHome(origin) {
-    if (!origin || big.queue.includes(origin)) return;
-    big.queue.push(origin);
+  function wantHome(origin, sample) {
+    if (!origin || big.queue.some(q => q.origin === origin)) return;
+    big.queue.push({ origin, sample });
     if (!big.busy) runHome();
   }
   async function runHome() {
@@ -461,19 +487,21 @@
     const home = await loadHome();
     let changed = 0, tried = 0;
     while (big.queue.length && !window.closed) {
-      const origin = big.queue.shift();
+      const { origin, sample } = big.queue.shift();
       const was = home[origin];
-      if (was && (was.f || Date.now() - (was.at || 0) < RETRY_DAYS * 864e5)) continue;
+      // A find of 64 px or more is kept for good; anything less is looked
+      // for again after a week, or at once after this search got wider.
+      if (was && (was.s >= BIG || was.v === HOME_V && Date.now() - (was.at || 0) < RETRY_DAYS * 864e5)) continue;
       tried++;
-      const p = await fetchHome(origin);
-      if (p) {
+      const p = await fetchHome(origin, sample);
+      if (p && (!was?.f || p.s > (was.s || 0))) {
         const f = PathUtils.join(iconDir, "home-" + hash(origin) + ".png");
         try {
           await IOUtils.makeDirectory(iconDir, { ignoreExisting: true });
           await IOUtils.write(f, Uint8Array.from(atob(p.d.split(",")[1]), c => c.charCodeAt(0)));
-          home[origin] = { f, s: p.s, at: Date.now() }; changed++;
-        } catch (e) { home[origin] = { at: Date.now() }; }
-      } else home[origin] = { at: Date.now() };
+          home[origin] = { f, s: p.s, at: Date.now(), v: HOME_V }; changed++;
+        } catch (e) { home[origin] = { ...(was || {}), at: Date.now(), v: HOME_V }; }
+      } else home[origin] = { ...(was || {}), at: Date.now(), v: HOME_V };
     }
     try { await IOUtils.makeDirectory(iconDir, { ignoreExisting: true });
       await IOUtils.writeUTF8(homeIndex, JSON.stringify(home), { tmpPath: homeIndex + ".tmp" }); } catch (e) {}
@@ -486,8 +514,8 @@
   async function iconFor(u, small) {
     const home = (await loadHome())[originOf(u)];
     const st = await storedIcon(u);
-    if (home?.f && (!st || home.s >= st.s)) return { i: home.f, s: home.s };
-    if (!st || st.s < BIG) wantHome(originOf(u));
+    if (home?.f && (!st || home.s >= st.s)) { if (home.s < BIG) wantHome(originOf(u), u); return { i: home.f, s: home.s }; }
+    if (!st || st.s < BIG) wantHome(originOf(u), u);
     const p = st || (small ? await toPng(small) : null);
     if (!p) return null;
     const f = PathUtils.join(iconDir, hash(u) + "-" + p.s + ".png");
