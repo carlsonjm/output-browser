@@ -346,7 +346,8 @@ function ctxFor(g){
   if(isF(n)){
     const sites=countSites(n);
     const st=isStack(n);
-    return (sites?C("openAll",st?"Open all as a stack":"Open all in a tab group")+S:"")+
+    // The same rows every time, so the menu never shifts under the pointer.
+    return (sites?C("openAll",st?"Open all as a stack":"Open all in a tab group"):`<div class="cmd off">${st?"Open all as a stack":"Open all in a tab group"}</div>`)+S+
       C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+
       C("stack",st?"Turn into a folder":"Turn into a stack")+
       (st?"":C("make","Make a shelf from this folder"))+S+
@@ -421,9 +422,9 @@ np.addEventListener("click",e=>{
     if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
     if(mk){const g=mk.dataset.make;closePop();ask("makeShelf",{g}).then(()=>{show();jump(g)});return}
     const spx=t.closest("[data-space]");
-    if(spx){const id=spx.dataset.space;closePop();if(id!==(data.space||{}).id){find="";openSet.clear();ask("switchSpace",{id}).then(()=>{shown=0;return reload()})}return}
+    if(spx){const id=spx.dataset.space;closePop();if(id!==(data.space||{}).id){find="";openSet.clear();ask("switchSpace",{sid:id}).then(()=>{shown=0;return reload()})}return}
     if(c&&c.dataset.cmd==="newSpace"){closePop();ask("newSpace",{t:"New space"}).then(id=>{shown=0;return reload().then(()=>{renaming="space:"+id;render()})});return}
-    if(c&&c.dataset.cmd==="removeSpace"){const id=(data.space||{}).id;closePop();ask("removeSpace",{id}).then(()=>{shown=0;return reload()}).then(()=>toast("The Space's favorites and shelves are in Not sorted yet"));return}
+    if(c&&c.dataset.cmd==="removeSpace"){const id=(data.space||{}).id;closePop();ask("removeSpace",{sid:id}).then(()=>{shown=0;return reload()}).then(()=>toast("The Space's favorites and shelves are in Not sorted yet"));return}
     if(c&&c.dataset.cmd==="renameSpace"){closePop();renaming="space:"+(data.space||{}).id;render();return}
   }
   const chip=t.closest(".chip");
@@ -483,7 +484,7 @@ np.addEventListener("keydown",e=>{
 // A new name for a Space, a folder or a bookmark. An empty name leaves it as it was.
 function commitRename(v){
   const g=renaming,t=v.trim(); renaming=null;
-  if(String(g).startsWith("space:")){const sp=data.space;if(sp&&t&&t!==sp.t){sp.t=t;const x=(data.spaceList||[]).find(y=>y.id===sp.id);if(x)x.t=t;ask("renameSpace",{id:sp.id,t})}return}
+  if(String(g).startsWith("space:")){const sp=data.space;if(sp&&t&&t!==sp.t){sp.t=t;const x=(data.spaceList||[]).find(y=>y.id===sp.id);if(x)x.t=t;ask("renameSpace",{sid:sp.id,t})}return}
   const n=spaceById(g)||nodes.get(g);
   if(n&&t&&t!==n.t){n.t=t;ask("rename",{g,t})}
 }

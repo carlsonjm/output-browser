@@ -156,7 +156,10 @@
     const unsorted = [];
     for (const root of [B().menuGuid, B().unfiledGuid, B().mobileGuid])
       for (const n of await tree(root)) if (!skip.has(n.g)) { n.rp = root; unsorted.push(n); }
-    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: stacks(),
+    const marks = [];
+    for (const g of stacks()) { const f = await B().fetch(g); if (f && f.type === B().TYPE_FOLDER) marks.push(g); }
+    if (marks.length !== stacks().length) Services.prefs.setStringPref(STACKS_PREF, JSON.stringify(marks));
+    return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: marks,
              space: { id: sp.id, t: sp.t, c: sp.c }, spaceList: list.map(x => ({ id: x.id, t: x.t, c: x.c })) };
   }
 
@@ -279,13 +282,13 @@
       }
       case "switchSpace": {
         const list = await spaceList();
-        if (!list.some(x => x.id === d.id)) return false;
-        Services.prefs.setStringPref(CURRENT_PREF, d.id);
+        if (!list.some(x => x.id === d.sid)) return false;
+        Services.prefs.setStringPref(CURRENT_PREF, d.sid);
         log("showing another Space");
         return true;
       }
       case "renameSpace": {
-        const list = await spaceList(), sp = list.find(x => x.id === d.id);
+        const list = await spaceList(), sp = list.find(x => x.id === d.sid);
         if (!sp) return false;
         sp.t = String(d.t || sp.t).slice(0, 80);
         Services.prefs.setStringPref(LIST_PREF, JSON.stringify(list));
@@ -295,7 +298,7 @@
       case "removeSpace": {
         // The Space's folder, with its favorites and shelves, goes back to Not
         // sorted yet. Nothing is deleted. The first Space always stays.
-        const list = await spaceList(), i = list.findIndex(x => x.id === d.id);
+        const list = await spaceList(), i = list.findIndex(x => x.id === d.sid);
         if (i <= 0) return false;
         const [sp] = list.splice(i, 1);
         if (sp.shelves) await B().update({ guid: sp.shelves, parentGuid: B().unfiledGuid, index: B().DEFAULT_INDEX });
