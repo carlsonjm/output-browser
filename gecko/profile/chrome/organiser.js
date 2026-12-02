@@ -245,14 +245,17 @@
       await B().insert({ parentGuid: guid, url: u, title: (tab?.label || "").slice(0, 200) });
       added++;
     }
-    // Same order as the tabs.
+    // Same order as the tabs. Sites kept from closed tabs stay where they
+    // were; the open tabs' sites take the other places, in tab order.
     const now = ((await PU.promiseBookmarksTree(guid)).children || []).filter(n => n.type === SITE);
-    const used = new Set();
-    let at = 0;
+    const used = new Set(), ordered = [];
     for (const u of want) {
       const n = now.find(x => x.uri === u && !used.has(x.guid));
-      if (!n) continue;
-      used.add(n.guid);
+      if (n) { used.add(n.guid); ordered.push(n); }
+    }
+    const desired = now.map(n => used.has(n.guid) ? ordered.shift() : n);
+    let at = 0;
+    for (const n of desired) {
       if (n.index !== at) await B().update({ guid: n.guid, parentGuid: guid, index: at });
       at++;
     }
