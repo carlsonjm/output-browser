@@ -112,6 +112,7 @@ Exec="$DEST/run.sh" %u
 Icon=co.goodinput.output
 Terminal=false
 Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
 StartupNotify=true
 StartupWMClass=output-browser-gecko
 DESK
@@ -120,6 +121,18 @@ DESK
 APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$APPS"
 cp "$DEST/output-browser-gecko.desktop" "$APPS/"
+# A launcher the desktop made for the bare program (Open with, or a default
+# chosen by its path) starts it without its profile and looks, as a plain
+# Firefox. Such a launcher is pointed at run.sh instead, so whatever was
+# chosen with it still opens this browser.
+for f in "$APPS"/userapp-*.desktop; do
+  [ -f "$f" ] || continue
+  if grep -q "^Exec=.*$DEST/firefox/output-browser-gecko" "$f"; then
+    sed -i "s|^Exec=.*|Exec=\"$DEST/run.sh\" %u|; s|^Name=.*|Name=Output Browser|; s|^Icon=.*|Icon=co.goodinput.output|" "$f"
+    grep -q '^StartupWMClass=' "$f" || echo "StartupWMClass=output-browser-gecko" >> "$f"
+    echo "Repaired $(basename "$f"): it now opens Output Browser through run.sh"
+  fi
+done
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" >/dev/null 2>&1 || true
 # Plasma's dock finds launchers through its own cache (sycoca), which a new
 # file doesn't always reach by itself; without it the dock matches the
