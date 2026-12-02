@@ -180,7 +180,9 @@
   }
   const keep = u => /^(https?|ftp|file):/.test(u || "");
   const tabUrl = t => { try { return t.linkedBrowser.currentURI.spec; } catch (e) { return ""; } };
-  function link(gid, guid) { const m = openMap(); for (const k in m) if (m[k] === guid) delete m[k]; m[gid] = guid; setOpen(m); }
+  function link(gid, guid) {
+    for (const g of liveGroups().values()) { if (g.id === gid) g.setAttribute("ob-stack", guid); else if (g.getAttribute("ob-stack") === guid) g.removeAttribute("ob-stack"); }
+    const m = openMap(); for (const k in m) if (m[k] === guid) delete m[k]; m[gid] = guid; setOpen(m); }
   function unlink(gid) { const m = openMap(); if (gid in m) { delete m[gid]; setOpen(m); } }
   async function saveStack(group, shelfGuid) {
     const urls = group.tabs.map(tabUrl).filter(keep);
@@ -498,13 +500,20 @@
       case "openAll": {
         // An open stack is shown, not opened twice.
         const live = liveGroups();
-        log("open all: " + (stacks().includes(d.g) ? "a stack" : "a folder") + ", " + Object.keys(openMap()).length + " open stacks, " + live.size + " groups");
-        for (const [gid, guid] of Object.entries(openMap())) {
-          if (guid !== d.g || !live.has(gid)) continue;
-          const g = live.get(gid), w = g.ownerGlobal;
-          if (g.collapsed) g.collapsed = false;
-          w.gBrowser.selectedTab = g.tabs[0];
-          w.focus();
+        const m = openMap();
+        log("open all: " + (stacks().includes(d.g) ? "a stack" : "a folder") + ", " + Object.keys(m).length + " open stacks, " + live.size + " groups; " +
+            "links " + Object.entries(m).map(([k, v]) => k.slice(-6) + (live.has(k) ? "+" : "-") + (v === d.g ? "=" : "")).join(" ") +
+            "; marked " + [...live.values()].filter(x => x.getAttribute("ob-stack") === d.g).length);
+        // By the mark on the group, or by the group's id kept in the settings.
+        const found = [...live.values()].find(x => x.getAttribute("ob-stack") === d.g) ||
+                      live.get(Object.keys(m).find(k => m[k] === d.g && live.has(k)));
+        if (found) {
+          const g = found, w = g.ownerGlobal;
+          try {
+            if (g.collapsed) g.collapsed = false;
+            w.gBrowser.selectedTab = g.tabs[0];
+            w.focus();
+          } catch (e) { log("open all: showing the open stack: " + e); }
           log("showed an open stack");
           return g.tabs.length;
         }
