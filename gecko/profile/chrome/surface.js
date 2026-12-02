@@ -55,8 +55,8 @@
   function open(n, e) {
     const where = e && (e.button === 1 || e.ctrlKey || e.metaKey) ? "tab" : "current";
     close("opened a bookmark");
-    try { openTrustedLinkIn(n.u, where); } catch (err) { log("open: " + err); }
-    log("opened a bookmark" + (where === "tab" ? " in a new tab" : ""));
+    try { openTrustedLinkIn(n.u, where, where === "tab" ? { inBackground: true } : {}); } catch (err) { log("open: " + err); }
+    log("opened a bookmark" + (where === "tab" ? " in a new tab behind this one" : ""));
   }
   function openAll(node) {
     const sites = node.k.filter(n => !isF(n) && n.u);
@@ -225,7 +225,7 @@
   new MutationObserver(() => {
     if (traced || !urlbar.hasAttribute("open") || !input.value) return;
     traced = true;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    setTimeout(() => {
       const parts = [urlbar, ...urlbar.querySelectorAll(":scope > *, .urlbarView, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results")];
       for (const n of new Set(parts)) {
         const c = getComputedStyle(n), r = n.getBoundingClientRect();
@@ -236,7 +236,7 @@
       }
       const sel = getComputedStyle(input, "::selection");
       log("results part field selection: bg " + sel.backgroundColor + ", text " + sel.color);
-    }));
+    }, 600);
   }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
   gBrowser.tabContainer.addEventListener("TabSelect", () => close("tab changed"));
   log("ready");

@@ -180,7 +180,6 @@
   box-shadow: none !important;
   outline: none !important;
 }
-#urlbar[open] #urlbar-background { border-radius: 16px !important; }
 #urlbar-input-container { padding-inline: 16px 4px !important; }
 /* The caret and the first letter stay clear of the rounded ends. */
 #urlbar-input, #urlbar .urlbar-input { margin-inline: var(--ob-field-in, 14px) 6px !important; }
@@ -867,7 +866,16 @@
 }
 /* Words Firefox fills in ahead of you are marked in a quiet grey, not teal. */
 :is(#urlbar-input, .urlbar-input)::selection { background-color: #4a4a4f !important; color: var(--ob-ghost) !important; }
-.urlbarView, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
+.urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
+/* The results list is its own pop-up layer, apart from the field's
+   background, so it carries the surface's grey itself and closes the field
+   off from below like the surface does. */
+.urlbarView {
+  background: var(--ob-raised) !important; background-color: var(--ob-raised) !important;
+  color: var(--ob-ghost) !important; border: 0 !important; outline: none !important; box-shadow: none !important;
+  border-radius: 0 0 16px 16px !important;
+}
+:is(#urlbar, .urlbar)[open] :is(#urlbar-background, .urlbar-background) { border-radius: 16px 16px 0 0 !important; }
 .urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
 .urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
 .urlbarView-row[label] { margin-block-start: 0 !important; }
