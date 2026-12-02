@@ -211,8 +211,14 @@
   // caret back to the field; that isn't a tap, so the surface stays shut.
   let back = 0;
   window.addEventListener("activate", () => { back = Date.now(); });
+  // Shown for a tap or a key, not when the browser puts the caret there by
+  // itself (a new tab, or the tab left after a group closes).
+  let pressed = 0, keyed = 0;
+  urlbar.addEventListener("pointerdown", () => { pressed = Date.now(); }, true);
+  window.addEventListener("keydown", e => { if ((e.ctrlKey && /^[lk]$/i.test(e.key)) || (e.altKey && /^d$/i.test(e.key)) || e.key === "F6") keyed = Date.now(); }, true);
   input.addEventListener("focus", () => {
     if (Date.now() - back < 400) { log("not shown: the window came back to the field"); return; }
+    if (Date.now() - pressed > 800 && Date.now() - keyed > 800) { log("not shown: the caret came to the field by itself"); return; }
     setTimeout(() => show("address tapped"), 0);
   });
   input.addEventListener("blur", () => close("left the address"));

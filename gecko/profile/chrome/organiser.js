@@ -210,7 +210,15 @@
     const guid = openMap()[group.id];
     if (!guid) return;
     if (!(await B().fetch(guid))) { unlink(group.id); return; }
-    const want = group.tabs.map(tabUrl).filter(keep);
+    // A tab still on its way (blank, loading or not loaded yet) says nothing
+    // about where it is going: wait for it rather than take its site out.
+    const urls = group.tabs.map(tabUrl);
+    if (group.tabs.some((x, i) => x.hasAttribute("pending") || x.hasAttribute("busy") || !urls[i] || urls[i] === "about:blank")) {
+      log("open stack waits for its tabs to load (" + why + ")");
+      return;
+    }
+    const want = urls.filter(keep);
+    if (!want.length) return;
     const t = await PU.promiseBookmarksTree(guid);
     const have = (t.children || []).filter(n => n.type === SITE);
     const left = [...want];
@@ -247,7 +255,7 @@
       if (ev === "TabUngrouped" && e.detail?.localName === "tab-group") syncSoon(e.detail, "a tab left");
     }, true);
   gBrowser.tabContainer.addEventListener("TabClose", e => syncSoon(groupOf(e.target), "a tab closed"));
-  gBrowser.tabContainer.addEventListener("TabMove", e => syncSoon(groupOf(e.target), "tabs reordered"));
+  gBrowser.tabContainer.addEventListener("TabMove", e => syncSoon(groupOf(e.target), "tabs moved"));
   window.addEventListener("TabGroupRemoved", e => {
     const g = e.target;
     if (closingWindow || !g?.id) return;
@@ -490,6 +498,7 @@
       case "openAll": {
         // An open stack is shown, not opened twice.
         const live = liveGroups();
+        log("open all: " + (stacks().includes(d.g) ? "a stack" : "a folder") + ", " + Object.keys(openMap()).length + " open stacks, " + live.size + " groups");
         for (const [gid, guid] of Object.entries(openMap())) {
           if (guid !== d.g || !live.has(gid)) continue;
           const g = live.get(gid), w = g.ownerGlobal;
@@ -503,7 +512,7 @@
         const urls = [];
         const walk = n => { if (n.type === SITE && /^https?:/.test(n.uri)) urls.push(n.uri); (n.children || []).forEach(walk); };
         walk(t);
-        if (!urls.length) return 0;
+        if (!urls.length) { log("open all: nothing to open"); return 0; }
         const tabs = urls.slice(0, 40).map(u => gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
         try {
           const g = gBrowser.addTabGroup(tabs, { label: t.title || "", isUserTriggered: true });

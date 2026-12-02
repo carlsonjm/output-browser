@@ -142,8 +142,8 @@ input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;colo
 .stk .nm small{font-size:11.5px;color:var(--hint)}
 .stk .go{flex:none;height:28px;border-radius:14px;border:0;background:none;color:var(--sec);font-size:12px;font-weight:600;padding:0 10px;cursor:pointer}
 .stk .go:hover{background:#383838;color:var(--ghost)}
-.stk .go.live{display:flex;align-items:center;gap:7px;background:#2c2438;color:#e1cdff}
-.stk .go.live i{width:7px;height:7px;border-radius:50%;background:#d490ff}
+.stk .go.live{display:flex;align-items:center;gap:7px;background:#333;color:var(--ghost)}
+.stk .go.live i{width:7px;height:7px;border-radius:50%;background:var(--ghost)}
 .pop .cmd .dot{width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:10px;flex:none}
 .pop .cmd.cur{background:#2e2e2e;color:var(--ghost)}
 .msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
@@ -331,7 +331,7 @@ function menuFor(g){
   if(!un) h+=`<div class="cmd" data-cmd="rename">Rename</div><div class="sep"></div>`;
   h+=`<div class="lbl">Make a shelf from a folder</div>`;
   h+=folders.length?folders.map(f=>`<div class="cmd" data-make="${esc(f.g)}">${esc(name(f))}</div>`).join(""):`<div class="cmd off">No folders here</div>`;
-  if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a shelf</div>`;
+  if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a shelf</div><div class="cmd del" data-cmd="delshelf">Delete shelf</div>`;
   return h;
 }
 // The Space pill: every Space, which one shows, and a new one.
@@ -420,6 +420,7 @@ np.addEventListener("click",e=>{
     const c=t.closest("[data-cmd]"), col=t.closest("[data-colour]"), mk=t.closest("[data-make]");
     if(c&&c.dataset.cmd==="openAll"){const g=pop.g;closePop();ask("openAll",{g});e.preventDefault();return}
     if(c&&c.dataset.cmd==="rename"){renaming=pop.g;closePop();render();return}
+    if(c&&c.dataset.cmd==="delshelf"){const g=pop.g,sh=spaceById(g);closePop();ask("remove",{g}).then(u=>{shown=0;show();reload();if(u)toast("Deleted "+(sh?sh.t:"shelf"),()=>ask("restore",{u}).then(()=>{shown=0;return reload()}))});return}
     if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeShelf",{g}).then(show);return}
     if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
     if(mk){const g=mk.dataset.make;closePop();ask("makeShelf",{g}).then(()=>{show();jump(g)});return}
