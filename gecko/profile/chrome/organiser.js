@@ -314,6 +314,7 @@
           for (const u of urls) { const d = await icon(u); if (d) icons[u] = d; }
           const body = { v: Date.now(), data, icons, answers: shared.answers };
           await IOUtils.writeUTF8(dataFile, "obData(" + JSON.stringify(body) + ");\n", { tmpPath: dataFile + ".tmp" });
+          try { await writeSaved(data, icons); } catch (e) { log("saved-sites.json: " + e); }
           log("wrote the page's bookmarks (" + why + "): Space " + data.space.t + " of " + data.spaceList.length + ", favorites " + data.bar.length + ", " + data.spaces.length +
               " shelves, " + data.stacks.length + " stacks marked, not sorted " + data.unsorted.length + ", " + Object.keys(icons).length + " icons");
         } catch (e) { log("write: " + e); }
@@ -321,6 +322,28 @@
       shared.writing = null;
     })();
     return shared.writing;
+  }
+
+  // For Search: the current Space's favorites and shelves as plain JSON, in
+  // the kit's folder (saved-sites.json), each site's icon a PNG beside it.
+  const kitDir = PathUtils.parent(PathUtils.profileDir || Services.dirsvc.get("ProfD", Ci.nsIFile).path);
+  const savedFile = PathUtils.join(kitDir, "saved-sites.json"), iconDir = PathUtils.join(kitDir, "site-icons");
+  const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+  async function iconFile(u, d) {
+    const m = /^data:image\/png;base64,(.+)$/.exec(d || ""); if (!m) return null;
+    const f = PathUtils.join(iconDir, hash(u) + ".png");
+    try { if (!(await IOUtils.exists(f))) { await IOUtils.makeDirectory(iconDir, { ignoreExisting: true });
+      await IOUtils.write(f, Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))); } return f; } catch (e) { return null; }
+  }
+  async function writeSaved(data, icons) {
+    const plain = async l => { const out = [];
+      for (const n of l) {
+        if (n.k) out.push({ t: n.t || "", k: await plain(n.k) });
+        else if (n.u) { const o = { t: n.t || n.u, u: n.u }; const i = await iconFile(n.u, icons[n.u]); if (i) o.i = i; out.push(o); }
+      } return out; };
+    const body = { v: 1, space: data.space.t, favorites: await plain(data.bar),
+                   shelves: await Promise.all(data.spaces.map(async s => ({ t: s.t, k: await plain(s.k) }))) };
+    await IOUtils.writeUTF8(savedFile, JSON.stringify(body), { tmpPath: savedFile + ".tmp" });
   }
 
   function answer(id, ok, r) {
@@ -347,6 +370,16 @@
 
   async function act(d) {
     switch (d.c) {
+      case "openStack": {
+        // From outside (Search): these sites as one stack, in this window.
+        const urls = (Array.isArray(d.urls) ? d.urls : []).filter(u => typeof u === "string" && /^https?:/.test(u)).slice(0, 40);
+        if (!urls.length) return 0;
+        const tabs = urls.map(u => gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
+        try { gBrowser.addTabGroup(tabs, { label: String(d.t || "").slice(0, 80), isUserTriggered: true }); } catch (e) { log("tab group: " + e); }
+        gBrowser.selectedTab = tabs[0];
+        log("opened a stack of " + tabs.length + " from outside");
+        return tabs.length;
+      }
       case "load": return true;
       case "move": {
         const parentGuid = await parentFor(d.to);
@@ -574,7 +607,12 @@
       if (!spec.startsWith(START + "#ob=")) return;
       let d;
       try { d = JSON.parse(decodeURIComponent(location.ref.slice(3))); } catch (e) { log("unreadable request"); return; }
-      handle(d);
+      handle(d).then(() => {
+        // A request from outside came in its own tab; it goes once handled.
+        if (d.c !== "openStack") return;
+        const t = gBrowser.getTabForBrowser(browser);
+        if (t && gBrowser.tabs.length > 1) gBrowser.removeTab(t);
+      });
     },
   });
 

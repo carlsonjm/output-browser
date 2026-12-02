@@ -77,8 +77,20 @@ fi
 LOG="$DEST/run.log"
 [ -f "\$LOG" ] && [ "\$(stat -c %s "\$LOG")" -gt 5000000 ] && mv "\$LOG" "\$LOG.old"
 echo "--- start \$(date -Is)" >> "\$LOG"
+# --stack NAME URL...: those sites open together as one stack (Search's
+# "Open all as a stack"). It goes to the browser as one request in the start
+# page's address, which the browser reads and closes.
+if [ "\${1:-}" = "--stack" ] && [ \$# -ge 3 ] && command -v python3 >/dev/null; then
+  NAME="\$2"; shift 2
+  REQ=\$(python3 -c 'import json,sys,time,urllib.parse; print(urllib.parse.quote(json.dumps({"c":"openStack","id":"x%x"%time.time_ns(),"t":sys.argv[1],"urls":sys.argv[2:]})))' "\$NAME" "\$@")
+  set -- "file://$DEST/profile/chrome/start.html#ob=\$REQ"
+elif [ "\${1:-}" = "--stack" ]; then
+  shift \$(( \$# < 2 ? \$# : 2 ))
+fi
+# A browser already running takes the address in its own window: the
+# remoting name and the profile keep it apart from any other Firefox.
 exec "$DEST/firefox/output-browser-gecko" --name output-browser-gecko --class output-browser-gecko \\
-  --profile "$DEST/profile" --no-remote "\$@" >> "\$LOG" 2>&1
+  --profile "$DEST/profile" "\$@" >> "\$LOG" 2>&1
 RUN
 chmod +x "$DEST/run.sh"
 # The app's icon: the Output icon set, installed into the user's icon theme.
@@ -113,4 +125,6 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$APPS"
 # file doesn't always reach by itself; without it the dock matches the
 # program, firefox, to the system's Firefox launcher.
 for k in kbuildsycoca6 kbuildsycoca5; do command -v $k >/dev/null && { $k >/dev/null 2>&1 || true; break; }; done
+# On the PATH as output-browser-gecko, for Search and other apps.
+BIN="$HOME/.local/bin"; mkdir -p "$BIN"; ln -sf "$DEST/run.sh" "$BIN/output-browser-gecko"
 echo "Ready: $DEST/run.sh"
