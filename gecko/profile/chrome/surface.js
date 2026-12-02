@@ -207,7 +207,14 @@
     doc.getElementById("navigator-toolbox")?.removeAttribute("ob-surface");
     log("closed (" + why + ")");
   }
-  input.addEventListener("focus", () => setTimeout(() => show("address tapped"), 0));
+  // The window coming back (after a file picker or another app) hands the
+  // caret back to the field; that isn't a tap, so the surface stays shut.
+  let back = 0;
+  window.addEventListener("activate", () => { back = Date.now(); });
+  input.addEventListener("focus", () => {
+    if (Date.now() - back < 400) { log("not shown: the window came back to the field"); return; }
+    setTimeout(() => show("address tapped"), 0);
+  });
   input.addEventListener("blur", () => close("left the address"));
   input.addEventListener("input", () => { if (typed() || input.value) close("typing"); else show("field emptied"); });
   input.addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) { close("Esc"); e.preventDefault(); e.stopPropagation(); } }, true);
@@ -256,7 +263,7 @@
             if (c.colorScheme && c.colorScheme !== "normal") bits.push("scheme " + c.colorScheme);
             if (b.content !== "none" && b.content !== "normal") bits.push("::before bg " + b.backgroundColor + " " + b.backgroundImage.slice(0, 40));
             if (a.content !== "none" && a.content !== "normal") bits.push("::after bg " + a.backgroundColor + " " + a.backgroundImage.slice(0, 40));
-            log("  " + n.localName + (n.id ? "#" + n.id : "") + (typeof n.className == "string" && n.className ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : "") + ": " + bits.join(", "));
+            log("results layer " + n.localName + (n.id ? "#" + n.id : "") + (typeof n.className == "string" && n.className ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : "") + ": " + bits.join(", "));
           }
         }
         let p = v.parentElement, chain = [];
