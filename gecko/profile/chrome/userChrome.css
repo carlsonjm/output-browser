@@ -757,8 +757,9 @@
 #tabbrowser-tabs, #tabbrowser-arrowscrollbox, #pinned-tabs-container {
   margin-inline: 0 !important; padding-inline: 0 !important;
 }
-#tabbrowser-tabs { flex: 1 1 0 !important; min-width: 0 !important; }
-/* + always sits at the right end of the strip, not after the last tab. */
+/* The row is only as wide as its tabs, so + follows the last tab; once the
+   row fills, the tabs shrink and scroll and + stops at the right edge. */
+#tabbrowser-tabs { flex: 0 1 auto !important; min-width: 0 !important; }
 #tabs-newtab-button { display: none !important; }
 #TabsToolbar #new-tab-button {
   display: flex !important; visibility: visible !important;
