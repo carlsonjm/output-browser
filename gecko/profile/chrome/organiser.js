@@ -392,6 +392,14 @@
         const wins = [...Services.wm.getEnumerator("navigator:browser")].filter(w => !w.closed && w.gBrowser);
         const alone = reqTab && gBrowser.tabs.length === 1;
         const w = alone ? (wins.find(x => x !== window) || window) : window;
+        // The request's own tab goes first, once it has finished loading, and
+        // the stack is made after, outside the load that brought the request.
+        if (reqTab) {
+          for (let k = 0; k < 30 && reqTab.hasAttribute("busy"); k++) await new Promise(r => setTimeout(r, 100));
+          if (alone && w !== window) window.close();
+          else if (gBrowser.tabs.length > 1) gBrowser.removeTab(reqTab, { animate: false });
+          await new Promise(r => setTimeout(r, 50));
+        }
         const before = w.gBrowser.tabs.length;
         const tabs = urls.map(u => w.gBrowser.addTrustedTab(u, { inBackground: true, skipAnimation: true }));
         let g = null;
@@ -399,8 +407,8 @@
         w.gBrowser.selectedTab = tabs[0];
         try { w.focus(); } catch (e) {}
         log("open a stack from outside: " + wins.length + " windows, request " + (alone ? "alone in its window" : "in a window of " + gBrowser.tabs.length + " tabs") +
-            ", stack into " + (w === window ? "this window" : "the other window") + " (" + before + " -> " + w.gBrowser.tabs.length + " tabs), group " + (g ? "made" : "NOT made"));
-        if (reqTab) { if (alone && w !== window) window.close(); else if (gBrowser.tabs.length > 1) gBrowser.removeTab(reqTab); }
+            ", stack into " + (w === window ? "this window" : "the other window") + " (" + before + " -> " + w.gBrowser.tabs.length + " tabs; made " +
+            tabs.filter(t => t && t.isConnected).length + " connected), group " + (g ? "made" : "NOT made"));
         setTimeout(() => log("open a stack from outside, 2 s later: " + tabs.filter(t => t.isConnected && !t.closing).length + " of " + tabs.length +
           " tabs still open, group " + (g && g.isConnected ? "still there" : "gone")), 2000);
         return tabs.length;
