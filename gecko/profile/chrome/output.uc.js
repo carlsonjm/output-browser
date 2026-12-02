@@ -1488,6 +1488,29 @@
     } catch (e) { log("new tab page: " + e); }
   }
 
+  // At start, the window first shows a start page; when the last session's
+  // tabs come back beside it, that unused first page goes, so a restart
+  // doesn't leave one more start tab each time. Only a start page nobody
+  // used, in a window with other tabs, and not the one showing.
+  function dropStartTabAfterRestore() {
+    if (Services.__obRestoreWatch) return;
+    Services.__obRestoreWatch = true;
+    const done = () => {
+      Services.obs.removeObserver(done, "sessionstore-windows-restored");
+      for (const w of Services.wm.getEnumerator("navigator:browser")) {
+        const gb = w.gBrowser; if (!gb || gb.tabs.length < 2) continue;
+        const first = gb.tabs[0], b = first.linkedBrowser;
+        const spec = b?.currentURI?.spec || "";
+        const fresh = (b?.sessionHistory?.count ?? 1) <= 1;
+        if (spec.startsWith(START) && fresh && !first.pinned && first !== gb.selectedTab && !first.group) {
+          gb.removeTab(first, { animate: false });
+          log("start: the window's first start page went, the last session's tabs are back");
+        }
+      }
+    };
+    Services.obs.addObserver(done, "sessionstore-windows-restored");
+  }
+
   // The address results' edges, measured once per window the first time the
   // results open: where the field, the panel and a row's highlight sit.
   function measureResults() {
@@ -1542,6 +1565,7 @@
   // ---- start page and search
   async function startPageAndSearch() {
     holdNewTabPage();
+    try { dropStartTabAfterRestore(); } catch (e) { log("start: " + e); }
     loadOrganiser();
     // Our start page shows an empty address, as a new tab should.
     if (window.gInitialPages && !gInitialPages.includes(START)) gInitialPages.push(START);
