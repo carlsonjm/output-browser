@@ -161,6 +161,10 @@
     const marks = [];
     for (const g of stacks()) { const f = await B().fetch(g); if (f && f.type === B().TYPE_FOLDER) marks.push(g); }
     if (marks.length !== stacks().length) Services.prefs.setStringPref(STACKS_PREF, JSON.stringify(marks));
+    // Links to stacks that no longer exist are dropped.
+    { const m = openMap(); let gone = 0;
+      for (const k of Object.keys(m)) if (!(await B().fetch(m[k]))) { delete m[k]; gone++; }
+      if (gone) setOpen(m); }
     const live = liveGroups(), open = Object.entries(openMap()).filter(([id]) => live.has(id)).map(([, g]) => g);
     return { bar, spaces, unsorted, palette: PALETTE, iconOnly: iconOnly(), stacks: marks, open,
              space: { id: sp.id, t: sp.t, c: sp.c }, spaceList: list.map(x => ({ id: x.id, t: x.t, c: x.c })) };
@@ -175,7 +179,7 @@
   function liveGroups() {
     const ids = new Map();
     for (const w of Services.wm.getEnumerator("navigator:browser"))
-      for (const g of (w.gBrowser?.tabGroups || [])) ids.set(g.id, g);
+      for (const g of (w.gBrowser?.tabGroups || [])) { g._obWin = w; ids.set(g.id, g); }
     return ids;
   }
   const keep = u => /^(https?|ftp|file):/.test(u || "");
@@ -508,13 +512,14 @@
         const found = [...live.values()].find(x => x.getAttribute("ob-stack") === d.g) ||
                       live.get(Object.keys(m).find(k => m[k] === d.g && live.has(k)));
         if (found) {
-          const g = found, w = g.ownerGlobal;
+          // The group's own browser window, not the page's.
+          const g = found, w = g._obWin || g.ownerDocument?.defaultView;
           try {
             if (g.collapsed) g.collapsed = false;
             w.gBrowser.selectedTab = g.tabs[0];
             w.focus();
+            log("showed an open stack");
           } catch (e) { log("open all: showing the open stack: " + e); }
-          log("showed an open stack");
           return g.tabs.length;
         }
         const t = await PU.promiseBookmarksTree(d.g);
