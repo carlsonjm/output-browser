@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
-<!-- Several tabs: the app writes the count centred on 11.5, 8.5 (the front card), 9 px semibold, drawn at 22 px. Digit colour #1D1D1F. -->
-<defs><mask id="peek" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><rect width="20" height="20" fill="#fff"/><path d="M7.6 1 H15.4 A4.55 4.55 0 0 1 19.95 5.55 V11.45 A4.55 4.55 0 0 1 15.4 16 H7.6 A4.55 4.55 0 0 1 3.05 11.45 V5.55 A4.55 4.55 0 0 1 7.6 1 Z" fill="#000"/></mask></defs>
-<path d="M4.6 5.8 H12.4 A2.75 2.75 0 0 1 15.15 8.55 V14.45 A2.75 2.75 0 0 1 12.4 17.2 H4.6 A2.75 2.75 0 0 1 1.85 14.45 V8.55 A2.75 2.75 0 0 1 4.6 5.8 Z" fill="#7186F5" mask="url(#peek)"/>
-<path d="M7.6 2.8 H15.4 A2.75 2.75 0 0 1 18.15 5.55 V11.45 A2.75 2.75 0 0 1 15.4 14.2 H7.6 A2.75 2.75 0 0 1 4.85 11.45 V5.55 A2.75 2.75 0 0 1 7.6 2.8 Z" fill="#FF6B62"/>
-</svg>

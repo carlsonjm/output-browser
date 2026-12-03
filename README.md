@@ -1,57 +1,115 @@
 # Output Browser
 
-Output Browser is a web browser for the Shuffle desktop, built on the
-[Chromium Embedded Framework](https://github.com/chromiumembedded/cef) (CEF).
-The browser draws its own window, top row, tab strip and extension pop-overs;
-Chromium draws the web pages.
+Output Browser is a calm web browser for Linux. It is Firefox underneath, so
+sites, extensions, sync and security fixes come from Mozilla. On top sits a
+smaller frame of its own: one slim row, a tab strip that folds away, and a
+start page that keeps your saved sites in order. It runs on its own and does
+more on the [Shuffle](https://shuffleplasma.com) desktop, where each window is
+a Card and each Space can follow a Workspace.
 
-## How it is put together
+## What you get
 
-- `src/main.cc` is the browser. Each web page is a CEF Chrome-style browser
-  with Chrome's own toolbar switched off.
-- `ui/bar.html` is the top row and the tab strip that folds down under it.
-  `ui/menu.html` is the menu. Both are drawn in small Alloy-style browsers and
-  send their commands to `main.cc` as console lines that start with `ob:`.
-- `ui/start.html` is the page a new tab opens on, with the bookmarks under
-  its search box.
-- Extensions are Chrome's own, installed from the Chrome Web Store. The browser
-  reads which are installed from the profile, shows up to two in the address
-  bar and the rest in the extensions list, and opens an extension's pop-over
-  as a Chrome-style page laid over the top of the page box.
-- Bookmarks and the extensions shown in the address bar are kept in
-  `output-browser.json` in the profile folder.
+- **One slim row.** Back, forward, reload, the address, the star, the tab
+  button with its count, the menu. The tab strip folds down under the row from
+  the tab button and folds away again.
+- **Groups.** Tabs that belong together sit behind one coloured name pill. Tap
+  the pill to fold the group to the pill alone; tap again to open it. A group
+  can be saved to a Shelf and opened again later, all at once.
+- **Pinned tabs** stay as small icons at the start of the row. A tab making
+  sound shows a speaker in place of its icon.
+- **Spaces.** Each Space keeps its own Favorites and Shelves. Switch Space from
+  the pill at the top of the start page.
+- **A start page that is your library.** Favorites in one row, then Shelves:
+  cards holding groups and folders. Everything imported lands in *Not sorted
+  yet* until you place it. *Find a saved site* searches all of it.
+- **Nothing pushed at you.** No news feed, no sponsored tiles, no assistant
+  panel.
+- **Everything Firefox has**: extensions from addons.mozilla.org, the Firefox
+  account for sync, the password manager, tracking protection, the PDF viewer,
+  on-device translation, picture-in-picture.
 
-A CEF window can hold only one Chrome-style page, and a page cannot move to
-another window. So the main window holds only the row, and each tab is a
-Chrome-style browser embedded in it as an X11 child window (`src/x11.cc`):
-the tab that is showing sits over the page box and the others are hidden.
-The browser therefore runs on X11, through XWayland on a Wayland desktop.
+On the Shuffle desktop, also:
 
-## Building the browser
+- each browser window is a Card, and its media shows in the media island;
+- **Space follows Workspace**: give a Space to a Workspace (in the browser's
+  Space list, or Shuffle Settings > Workspace > Browser) and the browser shows
+  that Space whenever you're on that Workspace;
+- saved sites and groups appear in Shuffle Search.
+
+## Controls
+
+| To | Do |
+| --- | --- |
+| Show or hide the tab strip | Tap the tab button (it shows how many tabs are open) |
+| Move a tab | Hold it for a moment, then drag; with a mouse, drag |
+| A tab's menu | Hold a tab and lift, or right-click it |
+| Fold or open a group | Tap its name pill |
+| A group's menu (rename, colour, smaller tabs, save) | Hold its name pill, or right-click it |
+| Put a tab in a group | The tab's menu > Add tab to group |
+| Mute a tab | The tab's menu > Mute tab |
+| Switch Space | The Space pill at the top of the start page |
+
+Firefox's own keyboard shortcuts all work.
+
+## Install
+
+### 1. What you need
+
+- Linux on a 64-bit PC.
+- Firefox from your distribution's own package, at the current release
+  (Arch, CachyOS, Fedora, openSUSE Tumbleweed, Linux Mint). A Snap or Flatpak
+  Firefox, or an older ESR one, is not supported yet.
+- For Space follows Workspace: KDE Plasma 6.
+
+### 2. Download
 
 ```
-CEF=/path/to/cef_binary_... bash tools/build.sh out
-out/output-browser
+git clone https://github.com/carlsonjm/output-browser.git
+cd output-browser
 ```
 
-`CEF` is a CEF binary distribution (the "minimal" one is enough). The browser
-keeps its profile in `~/.local/share/output-browser`; `--profile-dir=` changes
-that, `--url=` opens a page instead of the start page, and `--square-corners`
-leaves the page corners square.
-
-## Building CEF
-
-`tools/build-cef.sh` builds CEF from source with Widevine and the H.264/AAC
-media formats switched on. It needs about 100 GB of free disk, `git`,
-`python3` and `curl`, and takes several hours.
+### 3. Install
 
 ```
-bash tools/build-cef.sh 8078
+bash install.sh
 ```
 
-The argument is the Chromium branch: the third part of a Chromium version
-(8078 for 156.0.8078.109).
+Nothing of your own Firefox changes: Output keeps a private copy of it and a
+profile of its own in `~/.local/share/output-browser-gecko`. It appears in your
+app launcher as **Output Browser**.
+
+### 4. Update
+
+```
+git pull
+bash install.sh
+```
+
+Then quit and reopen the browser. Run the install again after Firefox itself
+updates, so the private copy takes the update too. Your tabs, sign-ins,
+bookmarks and extensions are kept.
+
+### 5. Uninstall
+
+```
+bash uninstall.sh          # keeps your profile
+bash uninstall.sh --all    # removes the profile too
+```
+
+## For developers
+
+How the pieces fit together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md);
+[docs/README.md](docs/README.md) lists every document. Run `bash verify.sh`
+before an install: it checks every script parses. It needs `node` and
+`python3`.
+
+## Used in Shuffle
+
+Shuffle installs Output Browser as its web browser and adds the desktop side
+of Space follows Workspace to its Settings. The browser never needs Shuffle;
+without it, those parts simply aren't there.
 
 ## Licence
 
-GPL-2.0-or-later; see `LICENSE`. CEF and Chromium carry their own licences.
+GPL-2.0-or-later; see `LICENSE`. Firefox carries its own licence (MPL-2.0).
+Output Browser is not made or endorsed by Mozilla.

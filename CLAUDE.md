@@ -1,5 +1,5 @@
 # Output Browser — Claude Code entry point
 
 `AGENTS.md` is the working contract and applies unchanged; read it first.
-A CEF build needs a machine with about 100 GB free and several hours; a cloud
-session cannot run one.
+A cloud session can run `verify.sh` but not the browser; a check on a running
+desktop needs a local session.
