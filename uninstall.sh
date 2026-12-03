@@ -24,7 +24,7 @@ else
 fi
 # Gives the default browser back: links fall back to the desktop's next choice.
 MIMEAPPS=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
-[ -f "$MIMEAPPS" ] && sed -i '/=output-browser-gecko\.desktop;\?$/d' "$MIMEAPPS"
+for L in "$MIMEAPPS" "${MIMEAPPS%/*}"/*-mimeapps.list; do [ -f "$L" ] && sed -i '/=output-browser-gecko\.desktop;\?$/d' "$L"; done
 for k in kreadconfig6 kreadconfig5; do
   command -v $k >/dev/null || continue
   [ "$($k --file kdeglobals --group General --key BrowserApplication 2>/dev/null)" = output-browser-gecko.desktop ] &&

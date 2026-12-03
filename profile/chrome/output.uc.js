@@ -1844,9 +1844,8 @@
     }
     if (!ShellService || ShellService.obDefault) return;
     const gio = Cc["@mozilla.org/gio-service;1"]?.getService(Ci.nsIGIOService);
-    const ours = () => {
-      try { return gio.getAppForURIScheme("https")?.id === ID; } catch (e) { return false; }
-    };
+    const app = () => { try { return gio.getAppForURIScheme("https")?.id || "none"; } catch (e) { return "unknown"; } };
+    const ours = () => app() === ID;
     ShellService.obDefault = true;
     ShellService.isDefaultBrowser = () => ours();
     ShellService.setDefaultBrowser = () => {
@@ -1863,7 +1862,7 @@
       }
       log("default browser: xdg-mime missing, nothing set");
     };
-    log("default browser: " + (ours() ? "Output" : "another browser"));
+    log("default browser: " + (ours() ? "Output" : "another browser, " + app()));
   }
 
   onReady(() => {

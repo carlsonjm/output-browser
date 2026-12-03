@@ -166,28 +166,38 @@ for k in kbuildsycoca6 kbuildsycoca5; do command -v $k >/dev/null && { $k >/dev/
 # needs tools some systems lack) and Plasma's own browser setting.
 MIMEAPPS=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
 ASKED="$DEST/default-browser-asked"
-is_default() { grep -q '^x-scheme-handler/https=output-browser-gecko.desktop' "$MIMEAPPS" 2>/dev/null; }
+# Every default-apps list counts: the desktop's own (kde-mimeapps.list on
+# Plasma) is read before mimeapps.list, so each one that exists is written.
+mime_lists() { echo "$MIMEAPPS"; ls "${MIMEAPPS%/*}"/*-mimeapps.list 2>/dev/null || true; }
 make_default() {
   touch "$MIMEAPPS"
-  grep -q '^\[Default Applications\]' "$MIMEAPPS" || printf '\n[Default Applications]\n' >> "$MIMEAPPS"
-  # Only the Default Applications lines for web pages change; the rest stays.
-  awk -v app=output-browser-gecko.desktop '
-    /^\[/ { sec = $0 }
-    sec == "[Default Applications]" && /^(text\/html|application\/xhtml\+xml|x-scheme-handler\/https?)=/ { next }
-    { print }
-    $0 == "[Default Applications]" && !done { done = 1
-      print "text/html=" app; print "application/xhtml+xml=" app
-      print "x-scheme-handler/http=" app; print "x-scheme-handler/https=" app }
-  ' "$MIMEAPPS" > "$MIMEAPPS.new" && mv "$MIMEAPPS.new" "$MIMEAPPS"
+  for L in $(mime_lists); do
+    grep -q '^\[Default Applications\]' "$L" || printf '\n[Default Applications]\n' >> "$L"
+    # Only the Default Applications lines for web pages change; the rest stays.
+    awk -v app=output-browser-gecko.desktop '
+      /^\[/ { sec = $0 }
+      sec == "[Default Applications]" && /^(text\/html|application\/xhtml\+xml|x-scheme-handler\/https?)=/ { next }
+      { print }
+      $0 == "[Default Applications]" && !done { done = 1
+        print "text/html=" app; print "application/xhtml+xml=" app
+        print "x-scheme-handler/http=" app; print "x-scheme-handler/https=" app }
+    ' "$L" > "$L.new" && mv "$L.new" "$L"
+  done
   for k in kwriteconfig6 kwriteconfig5; do command -v $k >/dev/null && { $k --file kdeglobals --group General --key BrowserApplication output-browser-gecko.desktop || true; break; }; done
   echo "Output Browser is now the default browser."
 }
+is_default() { for L in $(mime_lists); do grep -q '^x-scheme-handler/https=output-browser-gecko.desktop' "$L" 2>/dev/null || return 1; done; }
 ANSWER=${OUTPUT_DEFAULT:-}
 if [ -z "$ANSWER" ] && ! is_default && [ ! -f "$ASKED" ] && [ -t 0 ]; then
   read -r -p "Make Output Browser the default browser, so links from other apps open in it? [Y/n] " ANSWER || ANSWER=n
   case "$ANSWER" in [nN]*) ANSWER=no ;; *) ANSWER=yes ;; esac
   echo "$ANSWER" > "$ASKED"
 fi
+# A yes given before is finished where a list still names another browser,
+# but only while some list still names Output: a browser picked since in the
+# desktop's settings is kept.
+if [ -z "$ANSWER" ] && [ "$(cat "$ASKED" 2>/dev/null)" = yes ] &&
+   grep -qs '^x-scheme-handler/https=output-browser-gecko.desktop' $(mime_lists); then ANSWER=yes; fi
 case "$ANSWER" in [yY]*) is_default || make_default ;; esac
 # On the PATH as output-browser-gecko, for Search and other apps.
 BIN="$HOME/.local/bin"; mkdir -p "$BIN"; ln -sf "$DEST/run.sh" "$BIN/output-browser-gecko"
