@@ -1327,6 +1327,17 @@
       const sel = gBrowser.selectedTab;
       setTimeout(() => log("group: folded" + (sel?.group === g ? ", the tab you're on stays shown" : "") +
         (gBrowser.selectedTab !== sel ? " (Firefox moved you to another tab)" : "")), 0);
+      // For the self-check: what each of its tabs looks like once folded.
+      setTimeout(() => {
+        try {
+          const lbl = g.querySelector(".tab-group-label");
+          log("group: folded look: collapsed=" + g.collapsed + " attr=" + g.hasAttribute("collapsed") +
+            " label " + Math.round(lbl?.getBoundingClientRect().width || 0) + "px count=" + lbl?.getAttribute("ob-count") +
+            "; tabs " + g.tabs.map(t => { const cs = getComputedStyle(t); return (t.selected ? "*" : "") + cs.display + "/" + cs.visibility + "/" +
+              Math.round(t.getBoundingClientRect().width) + "px"; }).join(" ") +
+            "; Firefox " + Services.appinfo.version);
+        } catch (e) { log("group: folded look: " + e); }
+      }, 400);
     };
     // A tap anywhere on the group's mark (the dot's whole 24 by 32 px square,
     // or the name pill) folds or opens it. The tap is handled here, not left
