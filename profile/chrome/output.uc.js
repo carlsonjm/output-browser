@@ -1832,6 +1832,40 @@
     } catch (e) { log("search engine: " + e); }
   }
 
+  // ---- Default browser: Firefox asks the desktop whether "firefox" is the
+  // default, so Settings said Output wasn't, and its Make default button set
+  // the system's Firefox. Both now ask about and set Output's own launcher.
+  function defaultBrowserIsOutput() {
+    const ID = "output-browser-gecko.desktop";
+    let ShellService;
+    for (const url of ["moz-src:///browser/components/shell/ShellService.sys.mjs",
+                       "resource:///modules/ShellService.sys.mjs"]) {
+      try { ShellService = ChromeUtils.importESModule(url).ShellService; if (ShellService) break; } catch (e) {}
+    }
+    if (!ShellService || ShellService.obDefault) return;
+    const gio = Cc["@mozilla.org/gio-service;1"]?.getService(Ci.nsIGIOService);
+    const ours = () => {
+      try { return gio.getAppForURIScheme("https")?.id === ID; } catch (e) { return false; }
+    };
+    ShellService.obDefault = true;
+    ShellService.isDefaultBrowser = () => ours();
+    ShellService.setDefaultBrowser = () => {
+      for (const dir of ["/usr/bin", "/usr/local/bin", "/bin"]) {
+        const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+        f.initWithPath(dir + "/xdg-mime");
+        if (!f.exists()) continue;
+        const p = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+        p.init(f);
+        p.run(true, ["default", ID, "x-scheme-handler/http", "x-scheme-handler/https",
+                     "text/html", "application/xhtml+xml"], 6);
+        log("default browser: set to Output, now " + (ours() ? "ours" : "not ours"));
+        return;
+      }
+      log("default browser: xdg-mime missing, nothing set");
+    };
+    log("default browser: " + (ours() ? "Output" : "another browser"));
+  }
+
   onReady(() => {
     try { buildRow(); } catch (e) { log("row: " + e); }
     try { keepExtensionsInPlace(); } catch (e) { log("extensions: " + e); }
@@ -1843,6 +1877,7 @@
     try { loadRings(); } catch (e) { log("load rings: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }
+    try { defaultBrowserIsOutput(); } catch (e) { log("default browser: " + e); }
     startPageAndSearch().then(() => setTimeout(placeholder, 300));
     placeholder();
     // For the self-check: say when the menu opens and closes.
