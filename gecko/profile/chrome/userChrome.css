@@ -939,11 +939,17 @@
 #TabsToolbar .tabbrowser-tab[pinned] .tab-icon-stack { margin: 0 !important; }
 #TabsToolbar .tabbrowser-tab[pinned] :is(.tab-label-container, .tab-close-button, .tab-throbber-tabslist) { display: none !important; }
 
-/* ---- One even gap in the tab row: 6 px between any two neighbours, be
-   they pinned tabs, groups (open or folded) or loose tabs. A loose tab
-   brings 3 px on each side; a group brings the same 3 px on each side. */
-#TabsToolbar tab-group, #TabsToolbar tab-group[collapsed] { margin-inline: 3px !important; }
-#TabsToolbar tab-group[collapsed]:not(:has(.tabbrowser-tab[selected])) .tab-group-label-container {
-  margin-inline-end: 0 !important;
+/* ---- One even gap in the tab row: 6 px between any two neighbours,
+   everywhere: pinned tabs, a group's pill, the tabs inside a group, loose
+   tabs, the tab you're on. Each piece carries its gap after it (and a tab
+   inside a group, before it); nothing pads its own sides. */
+#TabsToolbar .tabbrowser-tab, #TabsToolbar .tabbrowser-tab:first-of-type,
+#TabsToolbar .tabbrowser-tab[pinned], #TabsToolbar .tabbrowser-tab[selected] {
+  padding-inline: 0 !important; margin-inline: 0 6px !important;
 }
-#TabsToolbar tab-group[collapsed]:not(:has(.tabbrowser-tab[selected])) { padding-inline: 0 !important; gap: 0 !important; }
+#TabsToolbar tab-group, #TabsToolbar tab-group[collapsed] { margin-inline: 0 6px !important; padding-inline: 0 !important; gap: 0 !important; }
+#TabsToolbar tab-group .tabbrowser-tab,
+#TabsToolbar tab-group .tabbrowser-tab + .tabbrowser-tab { margin-inline: 6px 0 !important; }
+#TabsToolbar tab-group .tab-group-label-container { margin-inline: 0 !important; }
+#TabsToolbar .tabbrowser-tab[ob-lifted] { margin-inline: 0 !important; }
+#tabs-newtab-button { margin-inline-start: 0 !important; }

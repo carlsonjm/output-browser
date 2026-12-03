@@ -1283,15 +1283,21 @@
     setTimeout(refresh, 500);
 
     // Which group the menu is for: the one last held or right-clicked.
-    let menuGroup = null;
+    let menuGroup = null, heldAt = 0;
     const strip = gBrowser.tabContainer;
     strip.addEventListener("contextmenu", e => {
       const g = e.target.closest?.("tab-group");
-      if (g && e.target.closest(".tab-group-label-container")) menuGroup = g;
+      if (g && e.target.closest(".tab-group-label-container")) {
+        menuGroup = g;
+        // A long press makes this too, and Firefox opens the group's menu
+        // from it: the same rules as a hold (no typing, no tip on top).
+        heldAt = Date.now();
+        for (const tip of doc.querySelectorAll("tooltip")) tip.hidePopup?.();
+      }
     }, true);
     // A finger held on the name opens the group's menu; the lift that
     // follows doesn't also fold the group.
-    let hold = null, swallowClick = false, heldAt = 0;
+    let hold = null, swallowClick = false;
     strip.addEventListener("pointerdown", e => {
       // A new press starts clean: a hold whose lift landed on the menu, not
       // the pill, mustn't eat the next tap on the pill.
