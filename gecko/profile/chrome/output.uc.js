@@ -1437,6 +1437,31 @@
         if (extra.localName === "menuitem" && extra.getAttribute("tab-group-id")) continue;
         if (hidden && /saved/i.test(extra.id || extra.className || "")) extra.hidden = true;
       }
+      // Every group open in this window is offered, even one Firefox's own
+      // list skipped: it goes after the groups already listed.
+      try {
+        const ctx = window.TabContextMenu?.contextTab || gBrowser.selectedTab;
+        const tabs = ctx?.multiselected ? gBrowser.selectedTabs : [ctx];
+        const listed = new Set([...menu.querySelectorAll("menuitem[tab-group-id]")].filter(i => !i.hidden).map(i => i.getAttribute("tab-group-id")));
+        for (const old of menu.querySelectorAll(".ob-added-group")) old.remove();
+        const after = [...menu.querySelectorAll("menuitem[tab-group-id]")].filter(i => !i.hidden).pop();
+        let added = 0;
+        for (const g of gBrowser.tabGroups || []) {
+          if (listed.has(g.id) || tabs.every(t => t?.group === g)) continue;
+          const item = doc.createXULElement("menuitem");
+          item.className = "ob-added-group " + (after?.className || "");
+          item.setAttribute("label", String(g.label || "").trim() || "Group");
+          item.setAttribute("tab-group-id", g.id);
+          item.addEventListener("command", ev => {
+            ev.stopPropagation();
+            gBrowser.moveTabsToGroup ? gBrowser.moveTabsToGroup(tabs, g) : tabs.forEach(t => gBrowser.moveTabToGroup(t, g));
+            log("group menu: moved " + tabs.length + " tab(s) to '" + (g.label || "") + "'");
+          });
+          if (after) after.after(item); else menu.appendChild(item);
+          added++;
+        }
+        if (added) log("group menu: " + added + " open group(s) Firefox left out were added");
+      } catch (err) { log("group menu: adding open groups: " + err); }
       log("group menu: " + hidden + " saved group(s) left out of Add tab to group; items " +
         [...menu.children].map(i => i.localName[0] + ":" + (i.getAttribute("label") || "").slice(0, 12) + "[" +
           [...i.attributes].map(a => a.name).filter(n => !/^(label|class|style)$/.test(n)).join(",") + "]" + (i.hidden ? "-" : "")).join(" "));
