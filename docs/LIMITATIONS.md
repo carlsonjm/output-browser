@@ -8,6 +8,5 @@
 | The address results surface is 8 px wider each side than the closed field | The open field's edges don't line up with the closed one |
 | One profile | No separate people on one computer |
 | No settings page of its own | Browser settings are Firefox's own page |
-| Not offered as the default browser by the install | Links from other apps open the old default |
 | Space follows Workspace needs KDE Plasma 6 | Other desktops have Spaces without the Workspace link |
 | Tested on a 64-bit PC only | ARM machines untested |

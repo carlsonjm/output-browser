@@ -22,5 +22,15 @@ if [ "$ALL" = 1 ]; then
 else
   echo "Removed Output Browser. Your profile is kept in $DEST/profile; run with --all to remove it too."
 fi
+# Gives the default browser back: links fall back to the desktop's next choice.
+MIMEAPPS=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
+[ -f "$MIMEAPPS" ] && sed -i '/=output-browser-gecko\.desktop;\?$/d' "$MIMEAPPS"
+for k in kreadconfig6 kreadconfig5; do
+  command -v $k >/dev/null || continue
+  [ "$($k --file kdeglobals --group General --key BrowserApplication 2>/dev/null)" = output-browser-gecko.desktop ] &&
+    { ${k/read/write} --file kdeglobals --group General --key BrowserApplication --delete || true; }
+  break
+done
+rm -f "$DEST/default-browser-asked"
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" >/dev/null 2>&1 || true
 for k in kbuildsycoca6 kbuildsycoca5; do command -v $k >/dev/null && { $k >/dev/null 2>&1 || true; break; }; done

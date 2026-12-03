@@ -159,6 +159,36 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$APPS"
 # file doesn't always reach by itself; without it the dock matches the
 # program, firefox, to the system's Firefox launcher.
 for k in kbuildsycoca6 kbuildsycoca5; do command -v $k >/dev/null && { $k >/dev/null 2>&1 || true; break; }; done
+# Offered once as the default browser, so links from other apps open here.
+# Asked only at a terminal and only when it isn't already the default; the
+# answer is kept, so later installs don't ask again. OUTPUT_DEFAULT=yes or no
+# answers without asking. Written into mimeapps.list directly (xdg-settings
+# needs tools some systems lack) and Plasma's own browser setting.
+MIMEAPPS=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
+ASKED="$DEST/default-browser-asked"
+is_default() { grep -q '^x-scheme-handler/https=output-browser-gecko.desktop' "$MIMEAPPS" 2>/dev/null; }
+make_default() {
+  touch "$MIMEAPPS"
+  grep -q '^\[Default Applications\]' "$MIMEAPPS" || printf '\n[Default Applications]\n' >> "$MIMEAPPS"
+  # Only the Default Applications lines for web pages change; the rest stays.
+  awk -v app=output-browser-gecko.desktop '
+    /^\[/ { sec = $0 }
+    sec == "[Default Applications]" && /^(text\/html|application\/xhtml\+xml|x-scheme-handler\/https?)=/ { next }
+    { print }
+    $0 == "[Default Applications]" && !done { done = 1
+      print "text/html=" app; print "application/xhtml+xml=" app
+      print "x-scheme-handler/http=" app; print "x-scheme-handler/https=" app }
+  ' "$MIMEAPPS" > "$MIMEAPPS.new" && mv "$MIMEAPPS.new" "$MIMEAPPS"
+  for k in kwriteconfig6 kwriteconfig5; do command -v $k >/dev/null && { $k --file kdeglobals --group General --key BrowserApplication output-browser-gecko.desktop || true; break; }; done
+  echo "Output Browser is now the default browser."
+}
+ANSWER=${OUTPUT_DEFAULT:-}
+if [ -z "$ANSWER" ] && ! is_default && [ ! -f "$ASKED" ] && [ -t 0 ]; then
+  read -r -p "Make Output Browser the default browser, so links from other apps open in it? [Y/n] " ANSWER || ANSWER=n
+  case "$ANSWER" in [nN]*) ANSWER=no ;; *) ANSWER=yes ;; esac
+  echo "$ANSWER" > "$ASKED"
+fi
+case "$ANSWER" in [yY]*) is_default || make_default ;; esac
 # On the PATH as output-browser-gecko, for Search and other apps.
 BIN="$HOME/.local/bin"; mkdir -p "$BIN"; ln -sf "$DEST/run.sh" "$BIN/output-browser-gecko"
 echo "Ready: $DEST/run.sh"
