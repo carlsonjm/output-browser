@@ -13,7 +13,7 @@ rearranges and restyles Firefox's own window parts and adds the start page.
 | `install.sh` | Makes the private copy, the profile, the launcher (`run.sh`), the app entry and icons. Run again to update; the profile's data is kept. |
 | `uninstall.sh` | Removes all of that; keeps the profile unless `--all`. |
 | `autoconfig/` | Firefox's own settings-file mechanism. `config-prefs.js` turns it on; `config.js` loads `profile/chrome/output.uc.js` into each browser window. Goes into the private copy only. |
-| `policies/policies.json` | Firefox's policy file, read at every start. Output's defaults (no sponsored or recommended content, strict tracking protection, HTTPS-only, no studies) that a person can change, and locks only where Output would break: the start page, the hidden bookmarks toolbar and Firefox View. |
+| `policies/policies.json` | Firefox's policy file, read at every start. Output's defaults (no sponsored or recommended content, standard tracking protection, HTTPS-only, no studies) that a person can change, and locks only where Output would break: the start page, the hidden bookmarks toolbar and Firefox View. |
 | `profile/user.js` | The profile's own look and behaviour settings: dark theme, colours, session saving, no hover cards. |
 | `profile/chrome/output.uc.js` | The frame's behaviour, in each window: the slim row, the folding tab strip, touch holds and drags, groups (fold, name pill, menu, saved groups), pinned tabs, restart tidying, window fitting, and the address results surface. |
 | `profile/chrome/userChrome.css` | The frame's look: sizes, colours, the tab row's spacing, groups, pinned tabs, the address bar. |
