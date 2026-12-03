@@ -1413,14 +1413,20 @@
     doc.addEventListener("popupshowing", e => {
       const menu = e.target;
       if (!/moveTabToGroup/i.test(menu.id || "")) return;
+      let savedIds = new Set();
+      try { savedIds = new Set((window.SessionStore?.getSavedTabGroups?.() || []).map(x => x.id)); } catch (err) {}
       let hidden = 0;
       for (const item of menu.querySelectorAll("menuitem")) {
         const id = item.getAttribute("tab-group-id") || item.dataset?.tabGroupId || "";
         if (!id) continue;
         let grp = null;
         for (const w of Services.wm.getEnumerator("navigator:browser"))
-          grp = grp || w.gBrowser?.getTabGroupById?.(id) || w.document.getElementById(id);
-        const open = !!grp;
+          grp = grp || w.gBrowser?.getTabGroupById?.(id) || w.document.getElementById(id) ||
+            [...(w.gBrowser?.tabGroups || [])].find(x => x.id === id);
+        // Only a group Firefox lists as saved away, and open in no window,
+        // is left out; anything else (a group just made, on a shelf, in
+        // another window) stays.
+        const open = !!grp || !savedIds.has(id);
         item.hidden = !open;
         // A group with no name is "Group" here as on its pill.
         if (grp && !String(grp.label || "").trim()) item.setAttribute("label", "Group");
