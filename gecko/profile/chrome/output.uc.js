@@ -1291,8 +1291,11 @@
     }, true);
     // A finger held on the name opens the group's menu; the lift that
     // follows doesn't also fold the group.
-    let hold = null, swallowClick = false;
+    let hold = null, swallowClick = false, heldAt = 0;
     strip.addEventListener("pointerdown", e => {
+      // A new press starts clean: a hold whose lift landed on the menu, not
+      // the pill, mustn't eat the next tap on the pill.
+      swallowClick = false;
       if (e.pointerType !== "touch") return;
       const label = e.target.closest?.(".tab-group-label-container");
       if (!label) return;
@@ -1300,6 +1303,8 @@
       hold = { x: e.screenX, y: e.screenY, timer: setTimeout(() => {
         hold = null; menuGroup = g; swallowClick = true;
         const r = label.getBoundingClientRect();
+        heldAt = Date.now();
+        for (const tip of doc.querySelectorAll("tooltip")) tip.hidePopup?.();
         let opened = false;
         try { if (gBrowser.tabGroupMenu?.openEditModal) { gBrowser.tabGroupMenu.openEditModal(g); opened = true; } } catch (err) {}
         if (!opened) label.querySelector(".tab-group-label")?.dispatchEvent(new MouseEvent("contextmenu",
@@ -1412,8 +1417,13 @@
       for (const item of menu.querySelectorAll("menuitem")) {
         const id = item.getAttribute("tab-group-id") || item.dataset?.tabGroupId || "";
         if (!id) continue;
-        const open = [...Services.wm.getEnumerator("navigator:browser")].some(w => w.document.getElementById(id) || w.gBrowser?.getTabGroupById?.(id));
+        let grp = null;
+        for (const w of Services.wm.getEnumerator("navigator:browser"))
+          grp = grp || w.gBrowser?.getTabGroupById?.(id) || w.document.getElementById(id);
+        const open = !!grp;
         item.hidden = !open;
+        // A group with no name is "Group" here as on its pill.
+        if (grp && !String(grp.label || "").trim()) item.setAttribute("label", "Group");
         if (!open) hidden++;
       }
       // A heading or rule left with nothing under it goes too.
@@ -1434,18 +1444,21 @@
     // Holding a group's pill opens its menu to act on it, not to type: the
     // name box isn't focused, so the on-screen keyboard stays down. A tap
     // in the box still focuses it. A group just made still starts in it.
-    doc.addEventListener("popupshown", e => {
-      const panel = e.target;
-      if (!/tab-group-editor|tabGroupEditor/i.test(panel.id || "")) return;
+    const editorOf = n => n?.closest?.("panel, [id*='tab-group-editor' i], [id*='tabGroupEditor' i]");
+    doc.addEventListener("focusin", e => {
+      if (!heldAt || Date.now() - heldAt > 1500) return;
+      const f = e.target, panel = editorOf(f);
+      if (!panel || !/tab-group-editor|tabGroupEditor/i.test(panel.id || "")) return;
       if (gBrowser.tabGroupMenu?.createMode) return;
-      for (const ms of [0, 60]) setTimeout(() => {
-        const f = doc.activeElement;
-        if (f && panel.contains(f) && /input|textarea/i.test(f.localName)) {
-          f.blur(); panel.focus?.();
-          log("group menu: name box left unfocused");
-        }
-      }, ms);
-    });
+      if (!/input|textarea/i.test(f.localName || "")) return;
+      setTimeout(() => { f.blur(); log("group menu: name box left unfocused (" + f.localName + ")"); }, 0);
+    }, true);
+    // While the held menu is up, the pill's "name, Expanded" tip stays away.
+    doc.addEventListener("popupshowing", e => {
+      if (e.target.localName !== "tooltip") return;
+      const ed = doc.querySelector("[id*='tab-group-editor' i], [id*='tabGroupEditor' i]");
+      if ((heldAt && Date.now() - heldAt < 1500) || ed?.state === "open" || ed?.state === "showing") e.preventDefault();
+    }, true);
     // The row in the group's menu.
     doc.addEventListener("popupshowing", e => {
       const panel = e.target;
