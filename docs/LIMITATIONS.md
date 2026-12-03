@@ -2,7 +2,7 @@
 
 | Limitation | Effect |
 | --- | --- |
-| The private Firefox copy updates only when `install.sh` runs | Security fixes in a new Firefox reach Output after the next install |
+| The private Firefox copy follows the system's Firefox at the browser's next start | A Firefox update installed while Output is open reaches Output when it is next closed and opened |
 | Needs Firefox from the distribution's package, at the current release | Ubuntu (Snap Firefox) and Debian stable (ESR) are not supported |
 | The frame is code loaded into Firefox's window, written for one release | A Firefox release can move a part the frame relies on |
 | The address results surface is 8 px wider each side than the closed field | The open field's edges don't line up with the closed one |

@@ -16,9 +16,10 @@ build scripts and its build job were removed; the last commit holding them is
 
 The install copies the system's Firefox instead of shipping one. Mozilla's
 trademark rules don't allow a changed Firefox to be handed out under its name,
-and copying the user's own Firefox hands nothing out. The cost is in
-[LIMITATIONS.md](LIMITATIONS.md): the copy only updates when the install runs
-again.
+and copying the user's own Firefox hands nothing out. The copy follows the
+system's Firefox: at each start the launcher makes it again when the system's
+is newer, so Output is never more than one restart behind the system's
+security fixes.
 
 ## One slim row; the tab strip folds away
 

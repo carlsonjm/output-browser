@@ -15,21 +15,52 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 DEST=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/output-browser-gecko}
 SRC=${FIREFOX_DIR:-/usr/lib/firefox}
 [ -x "$SRC/firefox" ] || { echo "No Firefox at $SRC. Install firefox, or set FIREFOX_DIR."; exit 1; }
-mkdir -p "$DEST"
-if [ ! -x "$DEST/firefox/firefox" ] || [ "$SRC/omni.ja" -nt "$DEST/firefox/omni.ja" ]; then
-  rm -rf "$DEST/firefox"
-  cp -a "$SRC" "$DEST/firefox"
-fi
-# The program under the browser's own name (a second name for the same
-# file), so nothing matches it to the system's Firefox by its file name.
-ln -f "$DEST/firefox/firefox" "$DEST/firefox/output-browser-gecko"
-mkdir -p "$DEST/firefox/defaults/pref"
-cp "$HERE/autoconfig/config-prefs.js" "$DEST/firefox/defaults/pref/"
-cp "$HERE/autoconfig/config.js" "$DEST/firefox/config.js"
-mkdir -p "$DEST/firefox/distribution"
+mkdir -p "$DEST/kit"
+# Output's own files for the Firefox copy, kept with the install so the
+# launcher can lay them on a fresh copy without this checkout.
+cp "$HERE/autoconfig/config-prefs.js" "$HERE/autoconfig/config.js" "$DEST/kit/"
 # Firefox's own policy file: Output's defaults, locked only where Output
 # would break (its start page, the hidden toolbar and Firefox View).
-sed "s|@START@|file://$DEST/profile/chrome/start.html|" "$HERE/policies/policies.json" > "$DEST/firefox/distribution/policies.json"
+sed "s|@START@|file://$DEST/profile/chrome/start.html|" "$HERE/policies/policies.json" > "$DEST/kit/policies.json"
+for n in 16 32 48 64 128; do cp "$HERE/icons/hicolor/${n}x${n}/apps/co.goodinput.output.png" "$DEST/kit/default$n.png"; done
+# Makes or refreshes the private copy of Firefox. The launcher runs it at
+# every start, so the copy follows the system's Firefox: when the system's
+# is newer, and the browser is closed, the copy is made again.
+cat > "$DEST/refresh-firefox.sh" <<REFRESH
+#!/usr/bin/env bash
+set -euo pipefail
+SRC="$SRC"; DEST="$DEST"
+REFRESH
+cat >> "$DEST/refresh-firefox.sh" <<'REFRESH'
+[ -x "$SRC/firefox" ] || { echo "[output-browser] firefox: none at $SRC, keeping the copy"; exit 0; }
+ver() { sed -n 's/^Version=//p' "$1/application.ini" 2>/dev/null | head -1; }
+if [ ! -x "$DEST/firefox/firefox" ] || [ "$SRC/omni.ja" -nt "$DEST/firefox/omni.ja" ]; then
+  if pgrep -f "$DEST/firefox/" >/dev/null 2>&1; then
+    echo "[output-browser] firefox: the system has $(ver "$SRC"); the copy follows once the browser is closed"
+    exit 0
+  fi
+  rm -rf "$DEST/firefox.new" "$DEST/firefox.old"
+  cp -a "$SRC" "$DEST/firefox.new"
+  [ -d "$DEST/firefox" ] && mv "$DEST/firefox" "$DEST/firefox.old"
+  mv "$DEST/firefox.new" "$DEST/firefox"
+  rm -rf "$DEST/firefox.old" "$DEST/profile/startupCache"
+  echo "[output-browser] firefox: copy is now $(ver "$DEST/firefox")"
+fi
+# Output's files, laid on every time: a fresh copy has none, and an install
+# may have changed them.
+F="$DEST/firefox"
+# The program under the browser's own name (a second name for the same
+# file), so nothing matches it to the system's Firefox by its file name.
+ln -f "$F/firefox" "$F/output-browser-gecko"
+mkdir -p "$F/defaults/pref" "$F/distribution" "$F/browser/chrome/icons/default"
+cp "$DEST/kit/config-prefs.js" "$F/defaults/pref/"
+cp "$DEST/kit/config.js" "$F/config.js"
+cp "$DEST/kit/policies.json" "$F/distribution/policies.json"
+# Firefox's own window icons, which the dock falls back to, become ours.
+for n in 16 32 48 64 128; do cp "$DEST/kit/default$n.png" "$F/browser/chrome/icons/default/default$n.png"; done
+REFRESH
+chmod +x "$DEST/refresh-firefox.sh"
+"$DEST/refresh-firefox.sh"
 mkdir -p "$DEST/profile/chrome"
 cp "$HERE"/profile/chrome/* "$DEST/profile/chrome/"
 # Firefox keeps compiled copies of the code it loads; drop them so the files
@@ -78,6 +109,8 @@ fi
 if command -v python3 >/dev/null && command -v busctl >/dev/null && command -v dbus-monitor >/dev/null; then
   python3 "$DEST/workspace-helper.py" "$DEST/workspace.json" "\$\$" >> "\$LOG" 2>&1 &
 fi
+# The copy follows the system's Firefox (refresh-firefox.sh).
+"$DEST/refresh-firefox.sh" >> "\$LOG" 2>&1 || true
 # A browser already running takes the address in its own window: the
 # remoting name and the profile keep it apart from any other Firefox.
 exec "$DEST/firefox/output-browser-gecko" --name output-browser-gecko --class output-browser-gecko \\
@@ -91,10 +124,6 @@ mkdir -p "$ICONS"
 cp -r "$HERE/icons/hicolor/." "$ICONS/"
 rm -f "$DEST/output-browser.svg"
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$ICONS" >/dev/null 2>&1 || true
-# Firefox's own window icons, which the dock falls back to, become ours too.
-WIN="$DEST/firefox/browser/chrome/icons/default"
-mkdir -p "$WIN"
-for n in 16 32 48 64 128; do cp "$HERE/icons/hicolor/${n}x${n}/apps/co.goodinput.output.png" "$WIN/default$n.png"; done
 cat > "$DEST/output-browser-gecko.desktop" <<DESK
 [Desktop Entry]
 Type=Application

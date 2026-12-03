@@ -85,9 +85,11 @@ git pull
 bash install.sh
 ```
 
-Then quit and reopen the browser. Run the install again after Firefox itself
-updates, so the private copy takes the update too. Your tabs, sign-ins,
-bookmarks and extensions are kept.
+Then quit and reopen the browser. Your tabs, sign-ins, bookmarks and
+extensions are kept.
+
+Firefox updates need nothing from you: when your system's Firefox updates,
+Output takes the same version the next time it starts.
 
 ### 5. Uninstall
 

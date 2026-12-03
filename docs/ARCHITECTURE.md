@@ -11,6 +11,7 @@ rearranges and restyles Firefox's own window parts and adds the start page.
 | Path | What it is |
 | --- | --- |
 | `install.sh` | Makes the private copy, the profile, the launcher (`run.sh`), the app entry and icons. Run again to update; the profile's data is kept. |
+| `refresh-firefox.sh` (made by the install, in the install folder) | Run by `run.sh` at every start: when the system's Firefox is newer than the private copy and the browser is closed, makes the copy again, then lays Output's settings files, policy file and window icons on it from the install's `kit/` folder. |
 | `uninstall.sh` | Removes all of that; keeps the profile unless `--all`. |
 | `autoconfig/` | Firefox's own settings-file mechanism. `config-prefs.js` turns it on; `config.js` loads `profile/chrome/output.uc.js` into each browser window. Goes into the private copy only. |
 | `policies/policies.json` | Firefox's policy file, read at every start. Output's defaults (no sponsored or recommended content, standard tracking protection, HTTPS-only, no studies) that a person can change, and locks only where Output would break: the start page, the hidden bookmarks toolbar and Firefox View. |
