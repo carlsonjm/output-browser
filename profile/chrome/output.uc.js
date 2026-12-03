@@ -1906,6 +1906,7 @@
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }
     try { defaultBrowserIsOutput(); } catch (e) { log("default browser: " + e); }
+    try { Services.scriptloader.loadSubScript("resource://outputbrowser/sheet.js", window); } catch (e) { log("sheet: " + e); }
     startPageAndSearch().then(() => setTimeout(placeholder, 300));
     placeholder();
     // For the self-check: say when the menu opens and closes.

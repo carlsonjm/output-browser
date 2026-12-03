@@ -21,6 +21,7 @@ rearranges and restyles Firefox's own window parts and adds the start page.
 | `profile/chrome/start.html` | The start page and every new tab: the Space pill, *Find a saved site*, Favorites, Shelves, *Not sorted yet*. |
 | `profile/chrome/organiser.js` | The browser's side of the start page: reads and writes bookmarks, Spaces, groups and Workspace links, and hands the page what to show. |
 | `profile/chrome/surface.js` | The favorites surface under an empty address field. |
+| `profile/chrome/sheet.js` | The menu sheet the ⋯ button opens in place of Firefox's menu: this page, page tools, new tab / private / pop out, live cards for history, downloads, saved sites and passwords, and extensions, clear data and settings. |
 | `helper/workspace-helper.py` | Started by `run.sh`; reports the desktop's Workspaces and the current one (KDE's window manager, over D-Bus) to `workspace.json`. Ends with the browser. |
 | `verify.sh` | Checks every script parses and no public text names a person. Runs on every push. |
 | `gecko/install.sh` | Forwards to `install.sh`, for older instructions. |
