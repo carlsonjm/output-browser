@@ -141,8 +141,9 @@
     gear.title = "Settings";
     // Firefox's profiles: each has its own sign-ins, history and extensions.
     parts.profile = btn("ob-pill ob-gear ob-prof", "profiles", () => {
-      const page = Services.prefs.getBoolPref("browser.profiles.enabled", false) ? "about:profilemanager" : "about:profiles";
-      gBrowser.selectedTab = gBrowser.addTrustedTab(page);
+      // about:profilemanager draws nothing on its own here; about:profiles
+      // lists every profile and opens or makes one.
+      gBrowser.selectedTab = gBrowser.addTrustedTab("about:profiles");
     });
     parts.profile.title = "Profiles";
     foot.append(clear, el("div", "ob-sp"), parts.ext, gear, parts.profile);
@@ -280,7 +281,7 @@
     if (!panel) build();
     if (panel.state === "open" || panel.state === "showing") { panel.hidePopup(); return; }
     fill();
-    panel.openPopup(doc.getElementById("PanelUI-menu-button"), "bottomright topright", 0, 6);
+    panel.openPopup(doc.getElementById("PanelUI-menu-button"), "bottomright topright", 0, 10);
   }
 
   // The ⋯ button and anything that asks for Firefox's menu open the sheet.
