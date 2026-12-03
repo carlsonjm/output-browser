@@ -1274,6 +1274,10 @@
         g.querySelector(".tab-group-label")?.setAttribute("ob-count", String(n));
         // A group with no name still shows a name pill to tap, reading "Group".
         g.querySelector(".tab-group-label")?.toggleAttribute("ob-unnamed", !String(g.label || "").trim());
+        // The pill already shows the name; Firefox's "name — Collapsed" tip
+        // only covers the group's menu when a finger holds it.
+        for (const el of g.querySelectorAll(".tab-group-label, .tab-group-label-container"))
+          for (const a of ["tooltiptext", "title"]) if (el.hasAttribute(a)) el.removeAttribute(a);
         g.toggleAttribute("ob-active", !!g.querySelector(".tabbrowser-tab[selected]"));
       }
     };
@@ -1281,6 +1285,11 @@
                       "TabGroupCollapse", "TabGroupExpand", "TabGroupRemoved", "TabGroupUpdate"])
       gBrowser.tabContainer.addEventListener(ev, () => setTimeout(refresh, 0));
     setTimeout(refresh, 500);
+    // Firefox puts the tip back whenever a group changes: take it off again.
+    new MutationObserver(list => {
+      for (const m of list) if (m.target.matches?.(".tab-group-label, .tab-group-label-container") && m.target.hasAttribute(m.attributeName))
+        m.target.removeAttribute(m.attributeName);
+    }).observe(gBrowser.tabContainer, { subtree: true, attributes: true, attributeFilter: ["tooltiptext", "title"] });
 
     // Which group the menu is for: the one last held or right-clicked.
     let menuGroup = null, heldAt = 0, typedAt = 0;
