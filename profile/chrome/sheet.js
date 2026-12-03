@@ -146,6 +146,9 @@
       gBrowser.selectedTab = gBrowser.addTrustedTab("about:profiles");
     });
     parts.profile.title = "Profiles";
+    // The profile button waits for Output's own profiles page: Firefox's
+    // about:profiles lists the system Firefox's profiles, not Output's.
+    parts.profile.hidden = true;
     foot.append(clear, el("div", "ob-sp"), parts.ext, gear, parts.profile);
 
     sheet.append(page, tools, big, grid, foot);
