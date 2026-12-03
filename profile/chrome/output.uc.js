@@ -1843,8 +1843,37 @@
       try { ShellService = ChromeUtils.importESModule(url).ShellService; if (ShellService) break; } catch (e) {}
     }
     if (!ShellService || ShellService.obDefault) return;
-    const gio = Cc["@mozilla.org/gio-service;1"]?.getService(Ci.nsIGIOService);
-    const app = () => { try { return gio.getAppForURIScheme("https")?.id || "none"; } catch (e) { return "unknown"; } };
+    // The desktop's own default-apps lists, read as the desktop reads them:
+    // its own list (kde-mimeapps.list on Plasma) first, then mimeapps.list.
+    // Firefox's own lookup answered nothing here, so the files are read.
+    const readText = path => {
+      try {
+        const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+        f.initWithPath(path);
+        if (!f.exists()) return "";
+        const fs = Cc["@mozilla.org/network/file-input-stream;1"].createInstance(Ci.nsIFileInputStream);
+        fs.init(f, -1, 0, 0);
+        const ss = Cc["@mozilla.org/scriptableinputstream;1"].createInstance(Ci.nsIScriptableInputStream);
+        ss.init(fs);
+        const t = ss.read(ss.available());
+        ss.close(); fs.close();
+        return t;
+      } catch (e) { return ""; }
+    };
+    const app = () => {
+      const env = Services.env;
+      const conf = env.get("XDG_CONFIG_HOME") || env.get("HOME") + "/.config";
+      const desks = (env.get("XDG_CURRENT_DESKTOP") || "").toLowerCase().split(":").filter(Boolean);
+      for (const name of [...desks.map(d => d + "-mimeapps.list"), "mimeapps.list"]) {
+        let sec = "";
+        for (const line of readText(conf + "/" + name).split("\n")) {
+          if (line.startsWith("[")) { sec = line.trim(); continue; }
+          if (sec === "[Default Applications]" && line.startsWith("x-scheme-handler/https="))
+            return line.slice(23).split(";")[0].trim() || "none";
+        }
+      }
+      return "none";
+    };
     const ours = () => app() === ID;
     ShellService.obDefault = true;
     ShellService.isDefaultBrowser = () => ours();
