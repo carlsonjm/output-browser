@@ -1362,6 +1362,50 @@
       const g = e.target.closest?.("tab-group") || e.target;
       setTimeout(() => leaveGroup(g), 0);
     });
+    // A tab put into a folded group opens the group, so the tab stays in view
+    // instead of seeming to close.
+    strip.addEventListener("TabGrouped", e => {
+      const g = e.target.group;
+      if (g && g.collapsed) { g.collapsed = false; log("group: opened, a tab joined it while folded"); }
+    });
+    // A pinned tab can't sit in a group, and Firefox leaves it where it was
+    // when asked: it's unpinned first, then it joins.
+    for (const name of ["moveTabToGroup", "addTabGroup"]) {
+      const orig = gBrowser[name];
+      if (typeof orig !== "function" || orig.__ob) continue;
+      const wrapped = function (first, ...rest) {
+        const list = Array.isArray(first) ? first : [first];
+        const pinned = list.filter(t => t && t.pinned);
+        for (const t of pinned) gBrowser.unpinTab(t);
+        if (pinned.length) log("group: " + pinned.length + " pinned tab(s) unpinned to join a group");
+        return orig.call(this, first, ...rest);
+      };
+      wrapped.__ob = true;
+      gBrowser[name] = wrapped;
+    }
+    // "Add tab to group" also lists groups saved away (closed); a tab sent
+    // to one leaves the window with it and seems to close. Only the groups
+    // open in a window are offered.
+    doc.addEventListener("popupshowing", e => {
+      const menu = e.target;
+      if (!/moveTabToGroup/i.test(menu.id || "")) return;
+      let hidden = 0;
+      for (const item of menu.querySelectorAll("menuitem")) {
+        const id = item.getAttribute("tab-group-id") || item.dataset?.tabGroupId || "";
+        if (!id) continue;
+        const open = [...Services.wm.getEnumerator("navigator:browser")].some(w => w.document.getElementById(id) || w.gBrowser?.getTabGroupById?.(id));
+        item.hidden = !open;
+        if (!open) hidden++;
+      }
+      // A heading or rule left with nothing under it goes too.
+      for (const extra of menu.querySelectorAll("menuseparator, .tab-group-saved-header, [id*='saved' i]")) {
+        if (extra.localName === "menuitem" && extra.getAttribute("tab-group-id")) continue;
+        if (hidden && /saved/i.test(extra.id || extra.className || "")) extra.hidden = true;
+      }
+      log("group menu: " + hidden + " saved group(s) left out of Add tab to group; items " +
+        [...menu.children].map(i => i.localName[0] + ":" + (i.getAttribute("label") || "").slice(0, 12) + "[" +
+          [...i.attributes].map(a => a.name).filter(n => !/^(label|class|style)$/.test(n)).join(",") + "]" + (i.hidden ? "-" : "")).join(" "));
+    });
     // A tab selected inside a folded group (from the menu or a link) opens it.
     strip.addEventListener("TabSelect", e => {
       const g = e.target.group;
