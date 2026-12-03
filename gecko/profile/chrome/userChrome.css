@@ -970,4 +970,7 @@
 }
 #TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])):is([soundplaying], [muted], [activemedia-blocked]) .tab-audio-button {
   display: flex !important; margin: 0 !important;
+  /* Only a sign here, as in Chrome: a tap opens the tab. Mute is in the
+     tab's hold menu. */
+  pointer-events: none !important;
 }
