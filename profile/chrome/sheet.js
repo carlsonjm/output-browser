@@ -87,11 +87,12 @@
     parts.find = chip("find", "Find", () => gBrowser.getFindBar().then(f => f.onFindCommand()));
     parts.translate = chip("translate", "Translate", ev => translate(ev));
     parts.print = chip("print", "Print", () => PrintUtils.startPrintWindow(gBrowser.selectedBrowser.browsingContext));
-    const zoom = el("div", "ob-chip ob-zoom");
-    const zbtn = (t, job) => { const b = btn("ob-z", "zoom", () => { job(); setTimeout(showZoom, 60); }, true); b.textContent = t; return b; };
-    parts.zoom = el("span", "ob-zval");
-    parts.zoom.addEventListener("click", () => { FullZoom.reset(); setTimeout(showZoom, 60); });
-    zoom.append(zbtn("−", () => FullZoom.reduce()), parts.zoom, zbtn("+", () => FullZoom.enlarge()));
+    // Zoom: the whole tile answers. Its left third zooms out, its right
+    // third in, and the number in the middle goes back to 100%.
+    const zoom = el("div", "ob-zoom");
+    const zbtn = (cls, t, job) => { const b = btn("ob-z " + cls, "zoom " + t, () => { job(); setTimeout(showZoom, 60); }, true); b.textContent = t; return b; };
+    parts.zoom = zbtn("ob-zval", "100%", () => FullZoom.reset());
+    zoom.append(zbtn("ob-zout", "−", () => FullZoom.reduce()), parts.zoom, zbtn("ob-zin", "+", () => FullZoom.enlarge()));
     tools.append(parts.find, parts.translate, parts.print, zoom);
 
     // Open something new.
@@ -122,7 +123,9 @@
 
     // Extensions, clear data, settings.
     const foot = el("div", "ob-foot");
-    parts.ext = btn("ob-exts", "extensions", () => setTimeout(() => window.gUnifiedExtensions?.togglePanel(), 0));
+    parts.ext = btn("ob-pill ob-gear ob-exts", "extensions", () => setTimeout(() => window.gUnifiedExtensions?.togglePanel(), 0));
+    parts.ext.append(icon("puzzle"));
+    parts.ext.title = "Extensions";
     const clear = btn("ob-pill", "clear data", () => {
       const { Sanitizer } = imp("resource:///modules/Sanitizer.sys.mjs", "moz-src:///browser/modules/Sanitizer.sys.mjs");
       Sanitizer.showUI(window);
@@ -191,21 +194,29 @@
     showStar(); showZoom();
     parts.hist.textContent = "…"; parts.saved.textContent = "…"; parts.pw.textContent = "…";
     // Passwords for this site.
-    try {
-      const n = web ? Services.logins.countLogins(uri.prePath, "", null) : 0;
-      parts.pw.textContent = !web ? "Saved sign-ins" : n ? n + " saved for this site" : "None for this site";
-    } catch (e) { parts.pw.textContent = "Saved sign-ins"; }
+    if (!web) parts.pw.textContent = "Saved sign-ins";
+    else Services.logins.searchLoginsAsync({ origin: uri.prePath })
+      .then(l => { parts.pw.textContent = l.length ? l.length + " saved for this site" : "None for this site"; })
+      .catch(e => { parts.pw.textContent = "Saved sign-ins"; log("passwords: " + e); });
     // The last site visited before this one.
-    PlacesUtils.promiseDBConnection().then(db => db.execute(
-      `SELECT p.title, p.url, v.visit_date FROM moz_historyvisits v JOIN moz_places p ON p.id = v.place_id
-       WHERE p.url LIKE 'http%' AND p.url <> :u ORDER BY v.visit_date DESC LIMIT 1`, { u: uri.spec }))
-      .then(rows => {
-        const r = rows[0];
-        if (!r) { parts.hist.textContent = "Nothing yet"; return; }
-        let name = r.getResultByName("title");
-        if (!name) try { name = new URL(r.getResultByName("url")).host.replace(/^www\./, ""); } catch (e) { name = "A site"; }
-        parts.hist.textContent = name + " · " + ago(r.getResultByName("visit_date") / 1000);
-      }).catch(e => { parts.hist.textContent = "Every site you visited"; log("history: " + e); });
+    try {
+      const hs = PlacesUtils.history, o = hs.getNewQueryOptions();
+      o.sortingMode = o.SORT_BY_DATE_DESCENDING;
+      o.maxResults = 8;
+      const root = hs.executeQuery(hs.getNewQuery(), o).root;
+      root.containerOpen = true;
+      let shown = "Nothing yet";
+      for (let i = 0; i < root.childCount; i++) {
+        const n = root.getChild(i);
+        if (!/^https?:/.test(n.uri) || n.uri === uri.spec) continue;
+        let name = n.title;
+        if (!name) try { name = new URL(n.uri).host.replace(/^www\./, ""); } catch (e) { name = "A site"; }
+        shown = name + " · " + ago(n.time / 1000);
+        break;
+      }
+      root.containerOpen = false;
+      parts.hist.textContent = shown;
+    } catch (e) { parts.hist.textContent = "Every site you visited"; log("history: " + e); }
     // Favorites and shelves in this Space.
     Promise.resolve(window.obBookmarks?.snapshot()).then(s => {
       if (!s) { parts.saved.textContent = "Favorites and shelves"; return; }
@@ -231,24 +242,8 @@
       parts.barFill.style.width = (d.hasProgress ? d.progress : 30) + "%";
     } catch (e) { parts.dl.textContent = "Your downloads"; parts.bar.hidden = true; }
   }
-  async function showExtensions() {
-    const box = parts.ext;
-    box.textContent = "";
-    try {
-      const { AddonManager } = imp("resource://gre/modules/AddonManager.sys.mjs");
-      const { addons } = await AddonManager.getActiveAddons(["extension"]);
-      for (const a of addons.filter(a => !a.hidden && !a.isBuiltin && !a.isSystem).slice(0, 3)) {
-        const i = el("img", "ob-exti");
-        i.src = AddonManager.getPreferredIconURL(a, 32, window) || "chrome://mozapps/skin/extensions/extension.svg";
-        i.title = a.name;
-        box.append(i);
-      }
-    } catch (e) { log("extensions: " + e); }
-    const pz = el("span", "ob-extp");
-    pz.append(icon("puzzle"));
-    box.append(pz);
-    box.title = "Extensions";
-    box.toggleAttribute("attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
+  function showExtensions() {
+    parts.ext.toggleAttribute("attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
   }
 
   function open() {
