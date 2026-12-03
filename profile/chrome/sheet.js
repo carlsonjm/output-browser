@@ -27,6 +27,7 @@
     key: ring(8, 15, 4) + "M11 12l9-9M17 6l3 3M15 8l2 2",
     puzzle: "M10 4a2 2 0 114 0v2h4v4h-2a2 2 0 100 4h2v4h-4v-2a2 2 0 10-4 0v2H6v-4h2a2 2 0 100-4H6V6h4z",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+    person: ring(12, 8, 4) + "M4 21c0-4 3.6-7 8-7s8 3 8 7",
     gear: ring(12, 12, 3) + "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z",
   };
   function icon(name) {
@@ -138,7 +139,13 @@
     const gear = btn("ob-pill ob-gear", "settings", () => openPreferences());
     gear.append(icon("gear"));
     gear.title = "Settings";
-    foot.append(clear, el("div", "ob-sp"), parts.ext, gear);
+    // Firefox's profiles: each has its own sign-ins, history and extensions.
+    parts.profile = btn("ob-pill ob-gear ob-prof", "profiles", () => {
+      const page = Services.prefs.getBoolPref("browser.profiles.enabled", false) ? "about:profilemanager" : "about:profiles";
+      gBrowser.selectedTab = gBrowser.addTrustedTab(page);
+    });
+    parts.profile.title = "Profiles";
+    foot.append(clear, el("div", "ob-sp"), parts.ext, gear, parts.profile);
 
     sheet.append(page, tools, big, grid, foot);
     panel.appendChild(sheet);
@@ -231,6 +238,7 @@
     clearInterval(ticker);
     ticker = setInterval(showDownload, 500);
     showExtensions();
+    showProfile();
   }
   async function showDownload() {
     try {
@@ -245,6 +253,24 @@
       parts.bar.hidden = !going;
       parts.barFill.style.width = (d.hasProgress ? d.progress : 30) + "%";
     } catch (e) { parts.dl.textContent = "Your downloads"; parts.bar.hidden = true; }
+  }
+  // The profile button: its picture where Firefox has one, else its initial.
+  async function showProfile() {
+    const b = parts.profile;
+    b.textContent = "";
+    let name = "";
+    try {
+      const { SelectableProfileService: P } = imp("resource:///modules/profiles/SelectableProfileService.sys.mjs",
+        "moz-src:///browser/components/profiles/SelectableProfileService.sys.mjs");
+      const cur = P?.currentProfile;
+      if (cur) {
+        name = cur.name || "";
+        const url = typeof cur.getAvatarURL === "function" ? await cur.getAvatarURL(32) : null;
+        if (url) { const i = el("img", "ob-profi"); i.src = url; b.append(i); b.title = name; return; }
+      }
+    } catch (e) {}
+    if (name) b.append(el("span", "ob-profl", name[0].toUpperCase())); else b.append(icon("person"));
+    b.title = name || "Profiles";
   }
   function showExtensions() {
     parts.ext.toggleAttribute("attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
