@@ -979,15 +979,20 @@
    One 6 px gap everywhere, the same as its edge, and the sheet's corner is a
    piece's corner plus that edge, so every corner runs parallel. */
 #ob-sheet {
-  appearance: none !important; background: transparent !important; border: none !important;
-  --panel-background: transparent; --panel-border-color: transparent; --panel-shadow: none;
-  --panel-padding: 0; --panel-shadow-margin: 0; box-shadow: none !important;
+  --panel-background: #1a1a1a !important;
+  --panel-border-color: var(--ob-divider) !important;
+  --panel-border-radius: 18px !important;
+  --panel-padding: 0 !important;
+  --panel-shadow: none !important;
+  --arrowpanel-background: #1a1a1a !important;
+  --arrowpanel-border-color: var(--ob-divider) !important;
+  --arrowpanel-border-radius: 18px !important;
+  --arrowpanel-padding: 0 !important;
 }
-#ob-sheet::part(content) { background: transparent !important; border: none !important; padding: 0 !important; box-shadow: none !important; }
 .ob-sheet {
   --g: 6px; --r: 12px;
   width: 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--g); padding: var(--g);
-  background: #1a1a1a; border: 1px solid var(--ob-divider); border-radius: calc(var(--r) + var(--g)); color: var(--ob-ghost);
+  background: transparent; color: var(--ob-ghost);
   font: 13px system-ui, sans-serif;
 }
 .ob-sheet button {

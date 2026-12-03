@@ -59,6 +59,10 @@
   function build() {
     panel = doc.createXULElement("panel");
     panel.id = "ob-sheet";
+    // Firefox's own pop-over kind, as the extensions list uses: it draws the
+    // sheet's rounded surface itself, with nothing square behind it.
+    panel.setAttribute("type", "arrow");
+    panel.classList.add("panel-no-padding");
     panel.setAttribute("noautofocus", "true");
     panel.setAttribute("consumeoutsideclicks", "true");
     const sheet = el("div", "ob-sheet");
@@ -134,7 +138,7 @@
     const gear = btn("ob-pill ob-gear", "settings", () => openPreferences());
     gear.append(icon("gear"));
     gear.title = "Settings";
-    foot.append(parts.ext, el("div", "ob-sp"), clear, gear);
+    foot.append(clear, el("div", "ob-sp"), parts.ext, gear);
 
     sheet.append(page, tools, big, grid, foot);
     panel.appendChild(sheet);
