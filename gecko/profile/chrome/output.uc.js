@@ -1283,7 +1283,32 @@
     setTimeout(refresh, 500);
 
     // Which group the menu is for: the one last held or right-clicked.
-    let menuGroup = null, heldAt = 0;
+    let menuGroup = null, heldAt = 0, typedAt = 0;
+    // The group's menu, wherever this Firefox keeps it.
+    const editorPanel = () => {
+      const m = gBrowser.tabGroupMenu;
+      return m?.panel || (m?.localName === "panel" ? m : m?.querySelector?.("panel")) ||
+        doc.querySelector("#tab-group-editor, [id*='tabGroupEditor' i], [id*='tab-group-editor' i]");
+    };
+    const editorOpen = () => /open|showing/.test(editorPanel()?.state || "");
+    // After a hold, the name box is let go of for a moment however and
+    // whenever Firefox focuses it, until a finger touches the menu.
+    const noTyping = () => {
+      heldAt = Date.now();
+      const until = heldAt + 1500;
+      const tick = () => {
+        if (Date.now() > until || typedAt > heldAt) return;
+        for (const tip of doc.querySelectorAll("tooltip")) if (tip.state === "open") tip.hidePopup?.();
+        const panel = editorPanel(), f = doc.activeElement;
+        if (panel && f && panel.contains(f) && /input|textarea/i.test(f.localName || "") && !gBrowser.tabGroupMenu?.createMode) {
+          f.blur(); panel.focus?.();
+          log("group menu: name box left unfocused (" + f.localName + ")");
+        }
+        setTimeout(tick, 40);
+      };
+      tick();
+    };
+    doc.addEventListener("pointerdown", e => { if (editorPanel()?.contains(e.target)) typedAt = Date.now(); }, true);
     const strip = gBrowser.tabContainer;
     strip.addEventListener("contextmenu", e => {
       const g = e.target.closest?.("tab-group");
@@ -1291,8 +1316,7 @@
         menuGroup = g;
         // A long press makes this too, and Firefox opens the group's menu
         // from it: the same rules as a hold (no typing, no tip on top).
-        heldAt = Date.now();
-        for (const tip of doc.querySelectorAll("tooltip")) tip.hidePopup?.();
+        noTyping();
       }
     }, true);
     // A finger held on the name opens the group's menu; the lift that
@@ -1309,8 +1333,7 @@
       hold = { x: e.screenX, y: e.screenY, timer: setTimeout(() => {
         hold = null; menuGroup = g; swallowClick = true;
         const r = label.getBoundingClientRect();
-        heldAt = Date.now();
-        for (const tip of doc.querySelectorAll("tooltip")) tip.hidePopup?.();
+        noTyping();
         let opened = false;
         try { if (gBrowser.tabGroupMenu?.openEditModal) { gBrowser.tabGroupMenu.openEditModal(g); opened = true; } } catch (err) {}
         if (!opened) label.querySelector(".tab-group-label")?.dispatchEvent(new MouseEvent("contextmenu",
@@ -1493,8 +1516,7 @@
     // While the held menu is up, the pill's "name, Expanded" tip stays away.
     doc.addEventListener("popupshowing", e => {
       if (e.target.localName !== "tooltip") return;
-      const ed = doc.querySelector("[id*='tab-group-editor' i], [id*='tabGroupEditor' i]");
-      if ((heldAt && Date.now() - heldAt < 1500) || ed?.state === "open" || ed?.state === "showing") e.preventDefault();
+      if ((heldAt && Date.now() - heldAt < 1500) || editorOpen()) e.preventDefault();
     }, true);
     // The row in the group's menu.
     doc.addEventListener("popupshowing", e => {
