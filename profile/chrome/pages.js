@@ -1,0 +1,86 @@
+// Output's own pages (History, Downloads): shared pieces. These pages run in
+// the browser itself (chrome://outputbrowser/content/), so they read history
+// and downloads directly. The window they sit in does the opening.
+"use strict";
+const OB = (() => {
+  const imp = u => ChromeUtils.importESModule(u);
+  const win = () => window.browsingContext.topChromeWindow;
+  const log = m => console.log("[output-browser] page: " + m);
+  const P = {
+    x: "M6 6l12 12M18 6L6 18", tab: "M12 5v14M5 12h14",
+    priv: "M3 11h18M6 11l2-6h8l2 6M10 16h4M4 16a3 3 0 106 0 3 3 0 10-6 0M14 16a3 3 0 106 0 3 3 0 10-6 0",
+    link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
+    star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+    folder: "M4 4h6l2 3h8v12H4z", page: "M4 11a7 7 0 1014 0 7 7 0 10-14 0", retry: "M4 12a8 8 0 0114-5l2 2M20 4v5h-5",
+    search: "M4 11a7 7 0 1014 0 7 7 0 10-14 0M20 20l-4-4",
+  };
+  function icon(k) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", P[k]);
+    s.append(p);
+    return s;
+  }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function button(cls, content, fn) {
+    const b = el("button", cls);
+    for (const c of [].concat(content)) b.append(typeof c === "string" ? c : c);
+    b.addEventListener("click", ev => { ev.stopPropagation(); try { fn(ev); } catch (e) { log(e); } });
+    return b;
+  }
+  function copy(text) {
+    Components.classes["@mozilla.org/widget/clipboardhelper;1"].getService(Components.interfaces.nsIClipboardHelper).copyString(text);
+  }
+  function host(url) { try { return new URL(url).host.replace(/^www\./, ""); } catch (e) { return ""; } }
+  // A site's icon, or its first letter when it has none.
+  function favicon(url) {
+    const f = el("div", "fv", (host(url)[0] || "•").toUpperCase());
+    const i = el("img");
+    i.onload = () => { f.textContent = ""; f.append(i); f.style.background = "transparent"; };
+    i.src = "page-icon:" + url;
+    return f;
+  }
+  // A hold or right-click menu. Items: [iconKey, label, fn, red] or "-".
+  // A red item asks for a second tap before it acts.
+  let openMenu = null;
+  function menu(x, y, items) {
+    closeMenu();
+    const m = el("div", "menu");
+    for (const it of items) {
+      if (it === "-") { m.append(el("hr")); continue; }
+      const [k, label, fn, red] = it;
+      const b = button(red ? "red" : "", [icon(k), label], () => {
+        if (red && !b.dataset.sure) { b.dataset.sure = "1"; b.lastChild.textContent = red; return; }
+        closeMenu(); fn();
+      });
+      m.append(b);
+    }
+    document.body.append(m);
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
+    m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+    openMenu = m;
+  }
+  function closeMenu() { openMenu?.remove(); openMenu = null; }
+  addEventListener("click", closeMenu);
+  addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+  addEventListener("scroll", closeMenu, true);
+  const day = t => {
+    const d = new Date(t), now = new Date();
+    const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((start(now) - start(d)) / 86400000);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Yesterday";
+    return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  };
+  const time = t => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+  return { imp, win, log, icon, el, button, copy, host, favicon, menu, closeMenu, day, time, size };
+})();

@@ -2,7 +2,9 @@
 // Firefox's menu: this page (favorite, copy link), page tools (find,
 // translate, print, zoom), new tab / private window / pop out, four live
 // cards (history, downloads, saved sites, passwords), and extensions, clear
-// data and settings. Loaded into each browser window by output.uc.js.
+// data and settings. Clear data and Extensions open in the sheet's place;
+// History and Downloads open as Output's own pages (history.html,
+// downloads.html). Loaded into each browser window by output.uc.js.
 (function () {
   "use strict";
   if (window.obSheet) return;
@@ -28,6 +30,12 @@
     puzzle: "M10 4a2 2 0 114 0v2h4v4h-2a2 2 0 100 4h2v4h-4v-2a2 2 0 10-4 0v2H6v-4h2a2 2 0 100-4H6V6h4z",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
     person: ring(12, 8, 4) + "M4 21c0-4 3.6-7 8-7s8 3 8 7",
+    close: "M6 6l12 12M18 6L6 18",
+    pin: "M12 17v5M5 9l7-7 7 7-4 1-1 5H10l-1-5z",
+    dots: "M5 12h.01M12 12h.01M19 12h.01",
+    shield: "M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z",
+    flag: "M5 21V4h11l-2 4 2 4H5",
+    back: "M15 5l-7 7 7 7",
     gear: ring(12, 12, 3) + "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z",
   };
   function icon(name) {
@@ -121,20 +129,17 @@
       return b;
     };
     grid.append(
-      card("history", "History", () => PlacesCommandHook.showPlacesOrganizer("History"), "hist"),
-      card("download", "Downloads", () => DownloadsPanel.showDownloadsHistory(), "dl"),
+      card("history", "History", () => openPage("history"), "hist"),
+      card("download", "Downloads", () => openPage("downloads"), "dl"),
       card("saved", "Saved sites", () => window.obOpenOrganiser?.(), "saved"),
       card("key", "Passwords", () => passwords(), "pw"));
 
     // Extensions, clear data, settings.
     const foot = el("div", "ob-foot");
-    parts.ext = btn("ob-pill ob-gear ob-exts", "extensions", () => setTimeout(() => window.gUnifiedExtensions?.togglePanel(), 0));
+    parts.ext = btn("ob-pill ob-gear ob-exts", "extensions", () => show("ext"), true);
     parts.ext.append(icon("puzzle"));
     parts.ext.title = "Extensions";
-    const clear = btn("ob-pill", "clear data", () => {
-      const { Sanitizer } = imp("resource:///modules/Sanitizer.sys.mjs", "moz-src:///browser/modules/Sanitizer.sys.mjs");
-      Sanitizer.showUI(window);
-    });
+    const clear = btn("ob-pill", "clear data", () => show("clear"), true);
     clear.append(icon("trash"), el("span", null, "Clear data"));
     const gear = btn("ob-pill ob-gear", "settings", () => openPreferences());
     gear.append(icon("gear"));
@@ -152,10 +157,278 @@
     foot.append(clear, el("div", "ob-sp"), parts.ext, gear, parts.profile);
 
     sheet.append(page, tools, big, grid, foot);
-    panel.appendChild(sheet);
+    views.main = sheet;
+    views.clear = buildClear();
+    views.ext = buildExt();
+    panel.append(sheet, views.clear, views.ext);
     (doc.getElementById("mainPopupSet") || doc.documentElement).appendChild(panel);
     panel.addEventListener("popuphidden", () => { clearInterval(ticker); ticker = null; });
   }
+
+  // ---- The sheet's other views, shown in its place: Clear data and Extensions.
+  const views = {};
+  function show(name) {
+    for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
+    if (name === "clear") fillClear();
+    if (name === "ext") fillExt();
+  }
+  function head(iconName, title) {
+    const h = el("div", "ob-vhead");
+    const back = btn("ob-round ob-flat", "back", () => show("main"), true);
+    back.append(icon("back"));
+    back.title = "Back";
+    h.append(back, icon(iconName), el("b", null, title), el("div", "ob-sp"));
+    const x = btn("ob-round ob-flat", "close", () => {});
+    x.append(icon("close"));
+    x.title = "Close";
+    h.append(x);
+    return h;
+  }
+  function sw(on) { const s = el("span", "ob-sw"); s.toggleAttribute("on", !!on); return s; }
+
+  // Clear data: Firefox's own clearing, with its own ranges and choices.
+  const SAN = () => imp("resource:///modules/Sanitizer.sys.mjs", "moz-src:///browser/modules/Sanitizer.sys.mjs").Sanitizer;
+  const RANGES = [["Last hour", 1], ["2 hours", 2], ["4 hours", 3], ["Today", 4], ["Everything", 0]];
+  const KINDS = [
+    ["browsingHistoryAndDownloads", "History and downloads list", "Sites you visited and files you saved"],
+    ["cookiesAndStorage", "Cookies and site data", "Signs you out of sites"],
+    ["cache", "Temporary files", "Helps sites load faster"],
+    ["formdata", "Saved form info", "Names, emails and form entries"],
+    ["siteSettings", "Site settings", "Permissions like camera and location"],
+  ];
+  const kindPref = k => "privacy.clearHistory." + k;
+  function buildClear() {
+    const v = el("div", "ob-sheet ob-view");
+    v.hidden = true;
+    v.append(head("trash", "Clear data"));
+    parts.ranges = el("div", "ob-ranges");
+    for (const [label, span] of RANGES) {
+      const c = btn("ob-range", "range " + label, () => {
+        Services.prefs.setIntPref("privacy.sanitize.timeSpan", span);
+        fillClear();
+      }, true);
+      c.textContent = label;
+      c.dataset.span = span;
+      parts.ranges.append(c);
+    }
+    v.append(parts.ranges);
+    parts.kinds = {};
+    for (const [k, label, sub] of KINDS) {
+      const r = btn("ob-opt", "choice " + k, () => {
+        Services.prefs.setBoolPref(kindPref(k), !Services.prefs.getBoolPref(kindPref(k), k !== "siteSettings"));
+        fillClear();
+      }, true);
+      const tx = el("div", "ob-tx");
+      const subEl = el("span", null, sub);
+      tx.append(el("b", null, label), subEl);
+      const s = sw(false);
+      r.append(tx, s);
+      parts.kinds[k] = { s, subEl, sub };
+      v.append(r);
+    }
+    const onClose = btn("ob-opt ob-line", "clear on close", () => {
+      const on = !Services.prefs.getBoolPref("privacy.sanitize.sanitizeOnShutdown", false);
+      Services.prefs.setBoolPref("privacy.sanitize.sanitizeOnShutdown", on);
+      for (const [k] of KINDS) Services.prefs.setBoolPref("privacy.clearOnShutdown_v2." + k, on && chosen(k));
+      fillClear();
+    }, true);
+    const tx = el("div", "ob-tx");
+    tx.append(el("b", null, "Clear when Output closes"), el("span", null, "Uses the choices above every time"));
+    parts.onClose = sw(false);
+    onClose.append(tx, parts.onClose);
+    v.append(onClose);
+    const go = el("div", "ob-go");
+    const cancel = btn("ob-pill ob-big-btn", "clear cancel", () => show("main"), true);
+    cancel.textContent = "Cancel";
+    parts.clearGo = btn("ob-pill ob-big-btn ob-danger", "clear", () => clearNow(), true);
+    parts.clearGo.textContent = "Clear";
+    go.append(cancel, parts.clearGo);
+    v.append(go);
+    return v;
+  }
+  const chosen = k => Services.prefs.getBoolPref(kindPref(k), k !== "siteSettings");
+  const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+  function fillClear() {
+    const span = Services.prefs.getIntPref("privacy.sanitize.timeSpan", 1);
+    for (const c of parts.ranges.children) c.toggleAttribute("on", +c.dataset.span === span);
+    for (const [k] of KINDS) parts.kinds[k].s.toggleAttribute("on", chosen(k));
+    parts.onClose.toggleAttribute("on", Services.prefs.getBoolPref("privacy.sanitize.sanitizeOnShutdown", false));
+    parts.clearGo.disabled = !KINDS.some(([k]) => chosen(k));
+    parts.clearGo.textContent = "Clear";
+    // Sizes, as Firefox's own dialog shows them.
+    try {
+      const { SiteDataManager } = imp("resource:///modules/SiteDataManager.sys.mjs");
+      SiteDataManager.updateSites().then(() => SiteDataManager.getTotalUsage()).then(b => {
+        const k = parts.kinds.cookiesAndStorage; k.subEl.textContent = k.sub + " · " + size(b);
+      }).catch(() => {});
+      SiteDataManager.getCacheSize?.().then(b => {
+        const k = parts.kinds.cache; k.subEl.textContent = k.sub + " · " + size(b);
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  async function clearNow() {
+    const San = SAN();
+    const span = Services.prefs.getIntPref("privacy.sanitize.timeSpan", 1);
+    const items = KINDS.map(([k]) => k).filter(chosen);
+    parts.clearGo.disabled = true;
+    parts.clearGo.textContent = "Clearing…";
+    try {
+      await San.sanitize(items, { range: span ? San.getClearRange(span) : null, ignoreTimespan: !span });
+      log("cleared " + items.join(", ") + " (range " + span + ")");
+      panel.hidePopup();
+    } catch (e) {
+      log("clear: " + e);
+      parts.clearGo.textContent = "Couldn't clear";
+      // Firefox's own dialog stays a way through.
+      setTimeout(() => { panel.hidePopup(); try { San.showUI(window); } catch (x) {} }, 900);
+    }
+  }
+
+  // Extensions: tap one to open it, pin it to the top bar, turn it on or
+  // off, or open its own menu.
+  const imod = () => imp("resource://gre/modules/AddonManager.sys.mjs").AddonManager;
+  const widgetOf = id => id.toLowerCase().replace(/[^a-z0-9_-]/g, "_") + "-browser-action";
+  function buildExt() {
+    const v = el("div", "ob-sheet ob-view");
+    v.hidden = true;
+    v.append(head("puzzle", "Extensions"));
+    parts.extList = el("div", "ob-extlist");
+    v.append(parts.extList);
+    const go = el("div", "ob-go");
+    const find = btn("ob-pill ob-big-btn", "find extensions", () => BrowserAddonUI.openAddonsMgr("addons://discover/"));
+    find.append(icon("plus"), el("span", null, "Find extensions"));
+    const manage = btn("ob-pill ob-big-btn", "manage extensions", () => BrowserAddonUI.openAddonsMgr("addons://list/extension"));
+    manage.textContent = "Manage";
+    go.append(find, manage);
+    v.append(go);
+    return v;
+  }
+  async function fillExt() {
+    const box = parts.extList;
+    box.textContent = "";
+    let addons = [];
+    try { addons = (await imod().getAddonsByTypes(["extension"])).filter(a => !a.hidden && !a.isBuiltin && !a.isSystem); }
+    catch (e) { log("extensions list: " + e); }
+    if (!addons.length) { box.append(el("div", "ob-empty", "No extensions yet")); return; }
+    addons.sort((a, b) => a.name.localeCompare(b.name));
+    for (const a of addons) {
+      const row = el("div", "ob-opt ob-extrow");
+      const run = btn("ob-extrun", "open extension", () => runExtension(a));
+      const i = el("img", "ob-exti");
+      i.src = imod().getPreferredIconURL(a, 32, window) || "chrome://mozapps/skin/extensions/extension.svg";
+      const tx = el("div", "ob-tx");
+      const wid = widgetOf(a.id);
+      const hasButton = !!CustomizableUI.getWidget(wid)?.provider;
+      tx.append(el("b", null, a.name), el("span", null, !a.isActive ? "Turned off" : hasButton ? "Tap to open" : "Runs on its own"));
+      run.append(i, tx);
+      run.disabled = !a.isActive || !hasButton;
+      const pinned = CustomizableUI.getPlacementOfWidget(wid)?.area === "nav-bar";
+      const pin = btn("ob-round" + (pinned ? " ob-on" : ""), "pin extension", () => {
+        try {
+          if (pinned) CustomizableUI.addWidgetToArea(wid, CustomizableUI.AREA_ADDONS || "unified-extensions-area");
+          else CustomizableUI.addWidgetToArea(wid, "nav-bar");
+        } catch (e) { log("pin: " + e); }
+        setTimeout(fillExt, 100);
+      }, true);
+      pin.append(icon("pin"));
+      pin.title = pinned ? "Take out of the top bar" : "Show in the top bar";
+      pin.disabled = !a.isActive || !hasButton;
+      const toggle = btn("ob-swbtn", "extension on/off", async () => {
+        try { a.isActive ? await a.disable() : await a.enable(); } catch (e) { log("on/off: " + e); }
+        setTimeout(fillExt, 150);
+      }, true);
+      toggle.append(sw(a.isActive));
+      toggle.title = a.isActive ? "Turn off" : "Turn on";
+      const more = btn("ob-round", "extension menu", ev => extMenu(a, ev.currentTarget), true);
+      more.append(icon("dots"));
+      more.title = "More";
+      row.append(run, pin, toggle, more);
+      box.append(row);
+    }
+  }
+  function runExtension(a) {
+    try {
+      const { ExtensionParent } = imp("resource://gre/modules/ExtensionParent.sys.mjs");
+      const ext = WebExtensionPolicy.getByID(a.id)?.extension;
+      const action = ext && ExtensionParent.apiManager.global.browserActionFor?.(ext);
+      if (action?.triggerAction) { action.triggerAction(window); return; }
+    } catch (e) { log("open extension: " + e); }
+    // Firefox's own list, where every extension opens with a tap.
+    setTimeout(() => window.gUnifiedExtensions?.togglePanel(), 0);
+  }
+  function extMenu(a, anchor) {
+    let m = doc.getElementById("ob-extmenu");
+    if (!m) {
+      m = doc.createXULElement("menupopup");
+      m.id = "ob-extmenu";
+      (doc.getElementById("mainPopupSet") || doc.documentElement).appendChild(m);
+    }
+    m.textContent = "";
+    const item = (label, fn, cls) => {
+      const mi = doc.createXULElement("menuitem");
+      mi.setAttribute("label", label);
+      if (cls) mi.className = cls;
+      mi.addEventListener("command", () => { try { fn(); log("extension menu: " + label); } catch (e) { log(label + ": " + e); } });
+      m.append(mi);
+    };
+    // Site access, where Firefox lets this extension's reach be chosen.
+    try {
+      const { OriginControls } = imp("resource://gre/modules/ExtensionPermissions.sys.mjs");
+      const policy = WebExtensionPolicy.getByID(a.id);
+      const st = policy && OriginControls?.getState(policy, gBrowser.currentURI);
+      if (st && !st.noAccess && !st.allDomains) {
+        const h = doc.createXULElement("menucaption");
+        h.setAttribute("label", "On this site");
+        m.append(h);
+        if (st.whenClicked !== undefined) item("Allow once", () => { panel.hidePopup(); runExtension(a); });
+        if (st.alwaysOn !== undefined && !st.hasAccess) item("Always allow here", () => OriginControls.setAlwaysOn(policy, gBrowser.currentURI));
+        if (st.hasAccess && st.whenClicked !== undefined) item("Only when tapped", () => OriginControls.setWhenClicked(policy, gBrowser.currentURI));
+        m.append(doc.createXULElement("menuseparator"));
+      }
+    } catch (e) {}
+    item("Manage", () => { panel.hidePopup(); BrowserAddonUI.openAddonsMgr("addons://detail/" + encodeURIComponent(a.id)); });
+    item("Report", () => { panel.hidePopup(); BrowserAddonUI.reportAddon(a.id, "unified_context_menu"); });
+    item("Remove", () => { panel.hidePopup(); BrowserAddonUI.removeAddon(a.id, "unifiedExtensions"); }, "ob-red");
+    m.openPopup(anchor, "after_end", 0, 4);
+  }
+
+  // ---- Output's own History and Downloads pages, in place of Firefox's
+  // Library window. They are privileged pages in the profile's chrome folder,
+  // given a chrome:// address so they can read history and downloads.
+  function registerPages() {
+    if (Services.obOutputPages) return;
+    try {
+      const dir = Services.dirsvc.get("UChrm", Ci.nsIFile);
+      const manifest = dir.clone();
+      manifest.append("chrome.manifest");
+      Cc["@mozilla.org/addons/addon-manager-startup;1"].getService(Ci.amIAddonManagerStartup)
+        .registerChrome(Services.io.newFileURI(manifest), [["content", "outputbrowser", "./"]]);
+      Services.obOutputPages = true;
+    } catch (e) { log("pages: " + e); }
+  }
+  registerPages();
+  const PAGES = { history: "chrome://outputbrowser/content/history.html", downloads: "chrome://outputbrowser/content/downloads.html" };
+  function openPage(name) {
+    const url = PAGES[name];
+    const there = gBrowser.tabs.find(t => t.linkedBrowser.currentURI?.spec === url);
+    if (there) { gBrowser.selectedTab = there; return; }
+    gBrowser.selectedTab = gBrowser.addTrustedTab(url);
+  }
+  // Ctrl+H, Ctrl+Shift+Y and anything else asking for the Library opens ours.
+  try {
+    const showOrg = PlacesCommandHook.showPlacesOrganizer.bind(PlacesCommandHook);
+    PlacesCommandHook.showPlacesOrganizer = what => {
+      const w = Array.isArray(what) ? what[0] : what;
+      if (w === "History") return openPage("history");
+      if (w === "Downloads") return openPage("downloads");
+      return showOrg(what);
+    };
+    DownloadsPanel.showDownloadsHistory = () => openPage("downloads");
+    if (window.SidebarController) {
+      const toggle = SidebarController.toggle.bind(SidebarController);
+      SidebarController.toggle = (id, ...rest) => id === "viewHistorySidebar" ? openPage("history") : toggle(id, ...rest);
+    }
+  } catch (e) { log("library hooks: " + e); }
 
   function translate(ev) {
     const P = window.FullPageTranslationsPanel;
@@ -280,10 +553,11 @@
     parts.ext.toggleAttribute("attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
   }
 
-  function open() {
+  function open(view) {
     if (!panel) build();
     if (panel.state === "open" || panel.state === "showing") { panel.hidePopup(); return; }
     fill();
+    show(typeof view === "string" && views[view] ? view : "main");
     panel.openPopup(doc.getElementById("PanelUI-menu-button"), "bottomright topright", 0, 10);
   }
 
@@ -300,6 +574,6 @@
     PanelUI.toggle = () => open();
     PanelUI.show = () => { open(); return Promise.resolve(); };
   } catch (e) { log("menu hook: " + e); }
-  window.obSheet = { open };
+  window.obSheet = { open, openPage };
   log("ready");
 })();

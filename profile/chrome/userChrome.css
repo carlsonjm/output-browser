@@ -1035,3 +1035,34 @@
 .ob-profi { width: 22px; height: 22px; border-radius: 11px; }
 .ob-profl { font-weight: 700; font-size: 13px; }
 .ob-sheet button[hidden] { display: none; }
+/* The sheet's other views: Clear data and Extensions. */
+.ob-sheet[hidden] { display: none !important; }
+.ob-view { width: 360px; }
+.ob-vhead { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; font-size: 15px; }
+.ob-vhead b { font-weight: 600; }
+.ob-sheet .ob-flat { background: transparent; width: 28px; height: 28px; }
+.ob-ranges { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--g); }
+.ob-sheet .ob-range { height: 36px; border-radius: var(--r); justify-content: center; font-size: 11px; color: #d8dae0; padding: 0 2px; }
+.ob-sheet .ob-range[on] { background: var(--ob-ghost); color: #141414; font-weight: 600; }
+.ob-sheet .ob-opt { min-height: 50px; border-radius: var(--r); padding: 8px 12px; gap: 10px; text-align: start; width: 100%; }
+.ob-opt .ob-tx b { display: block; font-size: 13px; font-weight: 500; }
+.ob-opt .ob-tx span { display: block; font-size: 11px; color: var(--ob-sec); margin-top: 2px; }
+.ob-sheet .ob-line { background: transparent; border: 1px solid var(--ob-divider); }
+.ob-sw { width: 38px; height: 22px; border-radius: 11px; background: #3a3a3a; position: relative; flex: none; }
+.ob-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: #8a8a8a; }
+.ob-sw[on] { background: var(--ob-ghost); }
+.ob-sw[on]::after { left: auto; right: 3px; background: #141414; }
+.ob-go { display: flex; gap: var(--g); }
+.ob-sheet .ob-big-btn { flex: 1; height: 40px; border-radius: var(--r); justify-content: center; font-size: 13px; }
+.ob-sheet .ob-danger { background: #ff8fa3; color: #141414; font-weight: 600; }
+.ob-sheet .ob-danger:hover { background: #ffa3b4; }
+.ob-extlist { display: flex; flex-direction: column; gap: var(--g); }
+.ob-extrow { display: flex; align-items: center; background: var(--ob-raised); }
+.ob-sheet .ob-extrun { flex: 1; min-width: 0; gap: 10px; background: transparent; text-align: start; padding: 0; }
+.ob-extrow .ob-exti { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.ob-extrow .ob-tx b { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-extrow .ob-tx span { display: block; font-size: 11px; color: var(--ob-sec); }
+.ob-sheet .ob-round.ob-on { background: var(--ob-ghost); color: #141414; }
+.ob-sheet .ob-swbtn { background: transparent; padding: 0 2px; }
+.ob-empty { padding: 16px; text-align: center; color: var(--ob-sec); }
+#ob-extmenu .ob-red { color: #ff8fa3; }
