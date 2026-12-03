@@ -1642,8 +1642,12 @@
         w.setTimeout(() => gb.tabContainer.removeEventListener("TabOpen", onOpen), 5200);
         // One more look once things settle, for a page that was already open
         // but still loading when the session came back.
-        for (const ms of [1500, 5000, 10000]) w.setTimeout(() => {
-          const late = [...gb.tabs].filter(t => known.has(t) && fresh(t)).sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
+        // A start page still waiting to load (Firefox restored it lazily,
+        // behind the others) is never one you opened: a tab you open loads
+        // at once. It can arrive well after the session says it's back.
+        for (const ms of [1500, 5000, 10000, 20000, 30000]) w.setTimeout(() => {
+          const late = [...gb.tabs].filter(t => (known.has(t) || (t.hasAttribute("pending") && !t.selected)) && fresh(t))
+            .sort((x, y) => gb.tabs.indexOf(y) - gb.tabs.indexOf(x));
           if (late.length) tidy(w, late[0], "once settled, " + ms + " ms");
         }, ms);
       }
