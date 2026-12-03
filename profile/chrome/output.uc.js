@@ -1819,9 +1819,15 @@
       }
       if (!search) { log("search engine: left to the policy file"); return; }
       await search.init();
+      // DuckDuckGo is the default once, on a profile's first start; a
+      // search engine picked in Settings afterwards is kept.
+      const ONCE = "outputbrowser.search.defaultSet";
       const ddg = (await search.getVisibleEngines()).find(e => /duckduckgo/i.test(e.name));
-      if (ddg && (await search.getDefault())?.name !== ddg.name)
-        await search.setDefault(ddg, Ci.nsISearchService.CHANGE_REASON_USER);
+      if (ddg && !Services.prefs.getBoolPref(ONCE, false)) {
+        if ((await search.getDefault())?.name !== ddg.name)
+          await search.setDefault(ddg, Ci.nsISearchService.CHANGE_REASON_USER);
+        Services.prefs.setBoolPref(ONCE, true);
+      }
       log("search engine: " + (await search.getDefault())?.name);
     } catch (e) { log("search engine: " + e); }
   }

@@ -27,7 +27,9 @@ mkdir -p "$DEST/firefox/defaults/pref"
 cp "$HERE/autoconfig/config-prefs.js" "$DEST/firefox/defaults/pref/"
 cp "$HERE/autoconfig/config.js" "$DEST/firefox/config.js"
 mkdir -p "$DEST/firefox/distribution"
-echo '{"policies":{"SearchEngines":{"Default":"DuckDuckGo"}}}' > "$DEST/firefox/distribution/policies.json"
+# Firefox's own policy file: Output's defaults, locked only where Output
+# would break (its start page, the hidden toolbar and Firefox View).
+sed "s|@START@|file://$DEST/profile/chrome/start.html|" "$HERE/policies/policies.json" > "$DEST/firefox/distribution/policies.json"
 mkdir -p "$DEST/profile/chrome"
 cp "$HERE"/profile/chrome/* "$DEST/profile/chrome/"
 # Firefox keeps compiled copies of the code it loads; drop them so the files

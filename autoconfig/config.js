@@ -1,6 +1,11 @@
 // Output Browser on Firefox. (Firefox skips this file's first line.)
 // Loads output.uc.js from the profile's chrome folder into every browser
 // window, as soon as the window's document exists.
+// Defaults a person can change in Settings: no usage data sent to Mozilla.
+defaultPref("datareporting.healthreport.uploadEnabled", false);
+defaultPref("toolkit.telemetry.enabled", false);
+defaultPref("toolkit.telemetry.unified", false);
+defaultPref("toolkit.telemetry.archive.enabled", false);
 try {
   const { classes: Cc, interfaces: Ci, utils: Cu } = Components;
   const svc = (c, i) => Cc[c].getService(i);
