@@ -488,6 +488,9 @@
   color: rgba(20,20,20,.55) !important; font-weight: 500 !important;
 }
 #TabsToolbar tab-group[collapsed] .tab-group-label { max-width: 120px !important; }
+#TabsToolbar tab-group .tab-group-label[ob-unnamed]::before {
+  display: inline !important; content: "Group" !important;
+}
 /* A group stands a little further from its neighbours than its own tabs
    stand from each other, so it reads as one piece. */
 #TabsToolbar tab-group { margin-inline: 6px 12px !important; }

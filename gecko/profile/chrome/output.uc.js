@@ -1272,11 +1272,13 @@
         g.toggleAttribute("ob-small", small.has(g.id));
         const n = g.tabs ? g.tabs.length : g.querySelectorAll(".tabbrowser-tab").length;
         g.querySelector(".tab-group-label")?.setAttribute("ob-count", String(n));
+        // A group with no name still shows a name pill to tap, reading "Group".
+        g.querySelector(".tab-group-label")?.toggleAttribute("ob-unnamed", !String(g.label || "").trim());
         g.toggleAttribute("ob-active", !!g.querySelector(".tabbrowser-tab[selected]"));
       }
     };
     for (const ev of ["TabOpen", "TabClose", "TabSelect", "TabGrouped", "TabUngrouped", "TabGroupCreate",
-                      "TabGroupCollapse", "TabGroupExpand", "TabGroupRemoved"])
+                      "TabGroupCollapse", "TabGroupExpand", "TabGroupRemoved", "TabGroupUpdate"])
       gBrowser.tabContainer.addEventListener(ev, () => setTimeout(refresh, 0));
     setTimeout(refresh, 500);
 
@@ -1364,13 +1366,26 @@
     });
     // A tab put into a folded group opens the group, so the tab stays in view
     // instead of seeming to close.
-    strip.addEventListener("TabGrouped", e => {
-      const g = e.target.group;
-      if (g && g.collapsed) { g.collapsed = false; log("group: opened, a tab joined it while folded"); }
+    const openFor = (g, why) => {
+      if (!g || g.localName !== "tab-group") return;
+      // Once Firefox has finished placing the tab: it may fold the group
+      // again as it settles, so look twice.
+      for (const ms of [0, 250]) setTimeout(() => {
+        if (!g.collapsed && !g.hasAttribute("collapsed")) return;
+        g.collapsed = false; g.removeAttribute("collapsed");
+        log("group: opened, a tab joined it while folded (" + why + ", " + ms + " ms); now collapsed=" + g.collapsed);
+      }, ms);
+    };
+    gBrowser.tabContainer.addEventListener("TabGrouped", e => {
+      const t = e.target;
+      const g = (e.detail?.localName === "tab-group" && e.detail) || (t.localName === "tab-group" && t) ||
+        t.group || t.closest?.("tab-group") || (e.detail?.group);
+      log("group: a tab joined " + (g ? "'" + (g.label || "") + "' collapsed=" + g.collapsed : "an unknown group"));
+      openFor(g, "event");
     });
     // A pinned tab can't sit in a group, and Firefox leaves it where it was
     // when asked: it's unpinned first, then it joins.
-    for (const name of ["moveTabToGroup", "addTabGroup"]) {
+    for (const name of ["moveTabToGroup", "moveTabsToGroup", "addTabGroup"]) {
       const orig = gBrowser[name];
       if (typeof orig !== "function" || orig.__ob) continue;
       const wrapped = function (first, ...rest) {
@@ -1378,7 +1393,11 @@
         const pinned = list.filter(t => t && t.pinned);
         for (const t of pinned) gBrowser.unpinTab(t);
         if (pinned.length) log("group: " + pinned.length + " pinned tab(s) unpinned to join a group");
-        return orig.call(this, first, ...rest);
+        const out = orig.call(this, first, ...rest);
+        const g = (rest[0]?.localName === "tab-group" && rest[0]) || (out?.localName === "tab-group" && out) || list[0]?.group;
+        log("group: " + name + " (" + list.length + " tab(s))");
+        openFor(g, name);
+        return out;
       };
       wrapped.__ob = true;
       gBrowser[name] = wrapped;
@@ -1412,6 +1431,21 @@
       if (g && g.collapsed) { g.collapsed = false; log("group: opened for the tab you went to"); }
     });
 
+    // Holding a group's pill opens its menu to act on it, not to type: the
+    // name box isn't focused, so the on-screen keyboard stays down. A tap
+    // in the box still focuses it. A group just made still starts in it.
+    doc.addEventListener("popupshown", e => {
+      const panel = e.target;
+      if (!/tab-group-editor|tabGroupEditor/i.test(panel.id || "")) return;
+      if (gBrowser.tabGroupMenu?.createMode) return;
+      for (const ms of [0, 60]) setTimeout(() => {
+        const f = doc.activeElement;
+        if (f && panel.contains(f) && /input|textarea/i.test(f.localName)) {
+          f.blur(); panel.focus?.();
+          log("group menu: name box left unfocused");
+        }
+      }, ms);
+    });
     // The row in the group's menu.
     doc.addEventListener("popupshowing", e => {
       const panel = e.target;
