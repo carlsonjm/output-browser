@@ -4,7 +4,7 @@
 (() => {
   const { el, button, icon, menu, host, day, size, win, log, imp } = OB;
   const { Downloads } = imp("resource://gre/modules/Downloads.sys.mjs");
-  const { DownloadsCommon } = imp("resource:///modules/DownloadsCommon.sys.mjs");
+  const { DownloadsCommon } = window.browsingContext.topChromeWindow;
   const { FileUtils } = imp("resource://gre/modules/FileUtils.sys.mjs");
   const out = document.getElementById("out"), q = document.getElementById("q");
   document.getElementById("search").prepend(icon("search"));

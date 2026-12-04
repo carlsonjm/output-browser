@@ -257,7 +257,8 @@
     parts.clearGo.textContent = "Clear";
     // Sizes, as Firefox's own dialog shows them.
     try {
-      const { SiteDataManager } = imp("resource:///modules/SiteDataManager.sys.mjs");
+      const { SiteDataManager } = imp("resource:///modules/SiteDataManager.sys.mjs",
+        "moz-src:///browser/components/preferences/SiteDataManager.sys.mjs");
       SiteDataManager.updateSites().then(() => SiteDataManager.getTotalUsage()).then(b => {
         const k = parts.kinds.cookiesAndStorage; k.subEl.textContent = k.sub + " · " + size(b);
       }).catch(() => {});
