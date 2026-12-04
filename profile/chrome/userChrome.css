@@ -985,8 +985,10 @@
   padding: 0 !important; background: center / 12px no-repeat !important;
   -moz-context-properties: fill, fill-opacity !important; fill: currentColor !important;
 }
+/* Firefox's own button inside, with its off-centre hover circle, is not
+   shown; the tab's own highlight is the only one. */
 #TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button::part(button) {
-  background-image: none !important;
+  display: none !important;
 }
 #TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button[soundplaying] {
   background-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg") !important;
