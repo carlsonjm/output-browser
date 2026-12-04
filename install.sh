@@ -66,6 +66,9 @@ cp "$HERE"/profile/chrome/* "$DEST/profile/chrome/"
 # Firefox keeps compiled copies of the code it loads; drop them so the files
 # just copied are the ones it runs.
 rm -rf "$DEST/profile/startupCache"
+# A browser left running keeps the old scripts and writes them back into
+# that cache as it quits, so the next fresh start clears it again (run.sh).
+date +%s%N > "$DEST/chrome-stamp"
 sed "s|@START@|file://$DEST/profile/chrome/start.html|" "$HERE/profile/user.js" > "$DEST/profile/user.js"
 cat > "$DEST/run.sh" <<RUN
 #!/usr/bin/env bash
@@ -108,6 +111,17 @@ fi
 # is given this script's process, which becomes the browser's just below.
 if command -v python3 >/dev/null && command -v busctl >/dev/null && command -v dbus-monitor >/dev/null; then
   python3 "$DEST/workspace-helper.py" "$DEST/workspace.json" "\$\$" >> "\$LOG" 2>&1 &
+fi
+# Firefox keeps ready-made copies of the browser's own scripts and styles.
+# The first start after an install with no copy of the browser running throws
+# them away, so a browser that was still open at install time can't bring the
+# old ones back.
+if ! cmp -s "$DEST/chrome-stamp" "$DEST/cache-stamp" 2>/dev/null; then
+  PID=\$(readlink "$DEST/profile/lock" 2>/dev/null | sed 's/.*+//')
+  if [ -z "\$PID" ] || ! kill -0 "\$PID" 2>/dev/null; then
+    rm -rf "$DEST/profile/startupCache"
+    cp "$DEST/chrome-stamp" "$DEST/cache-stamp" 2>/dev/null || true
+  fi
 fi
 # The copy follows the system's Firefox (refresh-firefox.sh).
 "$DEST/refresh-firefox.sh" >> "\$LOG" 2>&1 || true
