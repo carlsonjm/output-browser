@@ -974,10 +974,7 @@
      the tab's hold menu. */
   pointer-events: none !important;
 }
-/* On the open pinned tab, a tap anywhere on it mutes or unmutes. */
-#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned][selected]:is([soundplaying], [muted], [activemedia-blocked]) .tab-audio-button {
-  pointer-events: auto !important; flex: 1 !important; align-self: stretch !important; height: auto !important;
-}
+/* On the open pinned tab, a tap anywhere on it mutes or unmutes (sheet.js). */
 /* Firefox's own speaker button comes out empty and 0 px wide on a pinned tab,
    so the speaker is drawn on the button itself, at the site icon's size. */
 #TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button {

@@ -461,6 +461,20 @@
   }
   setTimeout(() => evenMenuGap("window opened"), 1500);
   window.addEventListener("resize", () => setTimeout(() => evenMenuGap("resized"), 200));
+  // A tap on the open pinned tab that is making sound mutes or unmutes it;
+  // the tap that opens it only opens it.
+  let tapWasOpen = null;
+  gBrowser.tabContainer.addEventListener("pointerdown", ev => {
+    const t = ev.target.closest?.(".tabbrowser-tab");
+    tapWasOpen = t && t.selected ? t : null;
+  }, true);
+  gBrowser.tabContainer.addEventListener("click", ev => {
+    const t = ev.target.closest?.(".tabbrowser-tab");
+    if (ev.button !== 0 || !t || t !== tapWasOpen || !t.pinned || !(t.soundPlaying || t.muted)) return;
+    if (ev.target.closest(".tab-audio-button")) return; // Firefox's own handling
+    t.toggleMuteAudio();
+    log("tab sound: " + (t.muted ? "muted" : "unmuted") + " by a tap on the open pinned tab");
+  });
   // What a pin-sized tab making sound actually draws, for the log.
   gBrowser.tabContainer.addEventListener("TabAttrModified", ev => {
     const t = ev.target;
