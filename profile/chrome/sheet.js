@@ -461,6 +461,23 @@
   }
   setTimeout(() => evenMenuGap("window opened"), 1500);
   window.addEventListener("resize", () => setTimeout(() => evenMenuGap("resized"), 200));
+  // What a pin-sized tab making sound actually draws, for the log.
+  gBrowser.tabContainer.addEventListener("TabAttrModified", ev => {
+    const t = ev.target;
+    if (!ev.detail?.changed?.some(a => ["soundplaying", "muted", "activemedia-blocked"].includes(a))) return;
+    setTimeout(() => {
+      try {
+        const b = t.querySelector(".tab-audio-button"), r = b?.getBoundingClientRect();
+        const inner = b?.shadowRoot?.querySelector("button");
+        const cs = inner && getComputedStyle(inner);
+        log(`tab sound: pinned ${t.pinned}, sound ${t.hasAttribute("soundplaying")}, muted ${t.hasAttribute("muted")}; ` +
+          `button ${b ? getComputedStyle(b).display : "none"} ${r ? Math.round(r.width) + "x" + Math.round(r.height) : ""}, ` +
+          `attrs [${b ? [...b.attributes].map(a => a.name).join(" ") : ""}], ` +
+          `inner ${inner ? Math.round(inner.getBoundingClientRect().width) + "px " + cs.backgroundImage.slice(0, 90) + " size " + cs.backgroundSize + " fill " + cs.fill : "none"}; ` +
+          `icon stack ${getComputedStyle(t.querySelector(".tab-icon-stack")).display}`);
+      } catch (e) { log("tab sound: " + e); }
+    }, 300);
+  });
   // Ctrl+H, Ctrl+Shift+Y and anything else asking for the Library opens ours.
   try {
     const showOrg = PlacesCommandHook.showPlacesOrganizer.bind(PlacesCommandHook);
