@@ -396,14 +396,17 @@
   // Library window. They are privileged pages in the profile's chrome folder,
   // given a chrome:// address so they can read history and downloads.
   function registerPages() {
-    if (Services.obOutputPages) return;
+    // registerChrome hands back a handle that unregisters the pages when it is
+    // garbage-collected, so it is kept on Services for the whole session.
+    if (Services.obOutputPagesHandle) return;
     try {
       const dir = Services.dirsvc.get("UChrm", Ci.nsIFile);
       const manifest = dir.clone();
       manifest.append("chrome.manifest");
-      Cc["@mozilla.org/addons/addon-manager-startup;1"].getService(Ci.amIAddonManagerStartup)
-        .registerChrome(Services.io.newFileURI(manifest), [["content", "outputbrowser", "./"]]);
-      Services.obOutputPages = true;
+      Services.obOutputPagesHandle = Cc["@mozilla.org/addons/addon-manager-startup;1"]
+        .getService(Ci.amIAddonManagerStartup)
+        .registerChrome(Services.io.newFileURI(manifest),
+          [["content", "outputbrowser", Services.io.newFileURI(dir).spec]]);
     } catch (e) { log("pages: " + e); }
   }
   registerPages();
