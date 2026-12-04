@@ -1041,8 +1041,8 @@
 .ob-vhead { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; font-size: 15px; }
 .ob-vhead b { font-weight: 600; }
 .ob-sheet .ob-flat { background: transparent; width: 28px; height: 28px; }
-.ob-ranges { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--g); }
-.ob-sheet .ob-range { height: 36px; border-radius: var(--r); justify-content: center; font-size: 10px; color: #d8dae0; padding: 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+.ob-ranges { display: flex; gap: var(--g); }
+.ob-sheet .ob-range { height: 36px; border-radius: var(--r); justify-content: center; font-size: 11px; color: #d8dae0; padding: 0 8px; flex: 1 1 auto; white-space: nowrap; }
 .ob-sheet .ob-range[on] { background: var(--ob-ghost); color: #141414; font-weight: 600; }
 .ob-sheet .ob-opt { min-height: 50px; border-radius: var(--r); padding: 8px 12px; gap: 10px; text-align: start; width: 100%; }
 .ob-opt .ob-tx b { display: block; font-size: 13px; font-weight: 500; }
