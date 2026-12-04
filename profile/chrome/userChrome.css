@@ -974,6 +974,21 @@
      tab's hold menu. */
   pointer-events: none !important;
 }
+/* Firefox draws the speaker only on tabs that aren't pinned, so a pinned
+   tab's speaker is drawn here; every pin-sized speaker is the icon's size. */
+#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button::part(button) {
+  background-repeat: no-repeat !important; background-position: center !important; background-size: 16px !important;
+  -moz-context-properties: fill, fill-opacity !important; fill: currentColor !important;
+}
+#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned] .tab-audio-button[soundplaying]::part(button) {
+  background-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg") !important;
+}
+#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned] .tab-audio-button[muted]::part(button) {
+  background-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg") !important;
+}
+#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned] .tab-audio-button[activemedia-blocked]::part(button) {
+  background-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-circle-12.svg") !important;
+}
 
 /* ---- the menu sheet (sheet.js): opens under ⋯ in place of Firefox's menu.
    One 6 px gap everywhere, the same as its edge, and the sheet's corner is a
