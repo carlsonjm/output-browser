@@ -38,9 +38,9 @@
       `SELECT p.url, p.title, MAX(v.visit_date) AS t, COUNT(*) AS n FROM moz_historyvisits v
        JOIN moz_places p ON p.id = v.place_id
        WHERE p.url LIKE :web AND v.visit_date >= :f AND v.visit_date < :t
-         AND (:q = '' OR p.title LIKE :like ESCAPE '\\' OR p.url LIKE :like ESCAPE '\\')
+         AND (:q = '' OR p.title LIKE :pat ESCAPE '\\' OR p.url LIKE :pat ESCAPE '\\')
        GROUP BY p.id ORDER BY t DESC LIMIT :l`,
-      { f: from * 1000, t: to === Infinity ? Number.MAX_SAFE_INTEGER : to * 1000, q: text, like: "%" + text + "%", web: "http%", l: limit });
+      { f: from * 1000, t: to === Infinity ? Number.MAX_SAFE_INTEGER : to * 1000, q: text, pat: "%" + text + "%", web: "http%", l: limit });
     return rows.map(r => ({ url: r.getResultByName("url"), title: r.getResultByName("title"),
       t: r.getResultByName("t") / 1000, n: r.getResultByName("n") }));
   }
