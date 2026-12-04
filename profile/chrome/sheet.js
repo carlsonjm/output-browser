@@ -439,6 +439,28 @@
     gURLBar.inputField.addEventListener("blur", later);
     later();
   } catch (e) { log("page names: " + e); }
+  // ⋯ keeps the same gap from whatever sits before it (the address, or an
+  // extension pinned after it) as reload keeps from the address: measured,
+  // because Firefox's own button padding differs with its density setting.
+  function evenMenuGap(why) {
+    try {
+      const box = doc.getElementById("PanelUI-button");
+      const dots = doc.querySelector("#PanelUI-menu-button > .toolbarbutton-badge-stack")?.getBoundingClientRect();
+      const reload = doc.querySelector("#reload-button > .toolbarbutton-icon")?.getBoundingClientRect();
+      const bar = doc.getElementById("urlbar-container")?.getBoundingClientRect();
+      const before = [...(doc.getElementById("nav-bar-customization-target")?.children || [])]
+        .map(e => e.getBoundingClientRect()).filter(r => r.width > 1 && r.right <= (dots?.left ?? 0) + 1)
+        .reduce((a, r) => (!a || r.right > a.right ? r : a), null);
+      if (!box || !dots?.width || !reload?.width || !bar?.width || !before) return;
+      const want = Math.round(bar.left - reload.right), have = Math.round(dots.left - before.right);
+      const now = parseFloat(box.style.marginInlineStart) || 0;
+      const next = Math.max(0, now + want - have);
+      if (next !== now) box.style.setProperty("margin-inline-start", next + "px", "important");
+      log(`menu gap (${why}): reload to address ${want} px, before ⋯ ${have} px, ⋯ moved ${next} px`);
+    } catch (e) { log("menu gap: " + e); }
+  }
+  setTimeout(() => evenMenuGap("window opened"), 1500);
+  window.addEventListener("resize", () => setTimeout(() => evenMenuGap("resized"), 200));
   // Ctrl+H, Ctrl+Shift+Y and anything else asking for the Library opens ours.
   try {
     const showOrg = PlacesCommandHook.showPlacesOrganizer.bind(PlacesCommandHook);

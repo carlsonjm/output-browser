@@ -151,10 +151,6 @@
   width: 32px !important; height: 32px !important; padding: 8px !important; border-radius: 16px !important;
 }
 #nav-bar toolbarbutton[disabled] > .toolbarbutton-icon { opacity: .35 !important; }
-/* ⋯ stands as far from the address as reload does on the other side: the
-   address keeps 2 px at both ends, and ⋯ takes the same padding as reload. */
-#nav-bar #PanelUI-button { padding: 0 !important; margin: 0 !important; }
-#nav-bar #PanelUI-menu-button { padding-inline: var(--toolbarbutton-outer-padding) !important; margin: 0 !important; }
 
 /* ⋯ for the menu */
 #PanelUI-menu-button .toolbarbutton-icon {
@@ -167,7 +163,7 @@
 /* The pill is drawn on the address's container, so it joins the extension
    buttons after it. Firefox's own background only shows for the results. */
 #urlbar-container {
-  margin-inline: 2px !important; padding: 0 !important;
+  margin-inline: 2px 0 !important; padding: 0 !important;
   height: 32px !important; align-self: center !important;
   background: var(--ob-raised) !important; border-radius: 16px !important;
 }
@@ -201,7 +197,7 @@
   overflow: hidden !important; opacity: 0 !important; pointer-events: none !important;
 }
 #nav-bar .unified-extensions-item { margin-inline: 2px !important; }
-#nav-bar #urlbar-container + .unified-extensions-item { margin-inline-start: 4px !important; }
+#nav-bar #urlbar-container + .unified-extensions-item { margin-inline-start: 6px !important; }
 /* an extension asking for attention puts a small dot on the menu button and
    on its Extensions row */
 #PanelUI-button[ob-attention] #PanelUI-menu-button > .toolbarbutton-badge-stack { position: relative !important; }
