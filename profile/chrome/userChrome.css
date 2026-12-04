@@ -974,19 +974,23 @@
      tab's hold menu. */
   pointer-events: none !important;
 }
-/* Firefox draws the speaker only on tabs that aren't pinned, so a pinned
-   tab's speaker is drawn here; every pin-sized speaker is the icon's size. */
-#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button::part(button) {
-  background-repeat: no-repeat !important; background-position: center !important; background-size: 16px !important;
+/* Firefox's own speaker button comes out empty and 0 px wide on a pinned tab,
+   so the speaker is drawn on the button itself, at the site icon's size. */
+#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button {
+  width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;
+  padding: 0 !important; background: center / 16px no-repeat !important;
   -moz-context-properties: fill, fill-opacity !important; fill: currentColor !important;
 }
-#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned] .tab-audio-button[soundplaying]::part(button) {
+#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button::part(button) {
+  background-image: none !important;
+}
+#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button[soundplaying] {
   background-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg") !important;
 }
-#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned] .tab-audio-button[muted]::part(button) {
+#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button[muted] {
   background-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg") !important;
 }
-#TabsToolbar#TabsToolbar .tabbrowser-tab[pinned] .tab-audio-button[activemedia-blocked]::part(button) {
+#TabsToolbar#TabsToolbar :is(.tabbrowser-tab[pinned], tab-group .tabbrowser-tab:not([selected])) .tab-audio-button[activemedia-blocked] {
   background-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-circle-12.svg") !important;
 }
 
