@@ -418,6 +418,27 @@
     if (there) { gBrowser.selectedTab = there; return; }
     gBrowser.selectedTab = gBrowser.addTrustedTab(url);
   }
+  // The address bar names our pages (History, Downloads) instead of showing
+  // their internal address; tapping into the bar shows the address as usual.
+  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads" };
+  const pageName = () => PAGE_NAMES[(gBrowser.selectedBrowser?.currentURI?.spec || "").split(/[?#]/)[0]];
+  function nameBar() {
+    const name = pageName();
+    if (!name || gURLBar.focused || gURLBar.valueIsTyped) return;
+    if (gURLBar.value !== name) gURLBar.value = name;
+  }
+  const later = () => setTimeout(nameBar, 0);
+  try {
+    window.obPageNames = {
+      onLocationChange: later,
+      QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+    };
+    gBrowser.addProgressListener(window.obPageNames);
+    gBrowser.tabContainer.addEventListener("TabSelect", later);
+    gURLBar.inputField.addEventListener("focus", () => { if (pageName()) gURLBar.setURI(); });
+    gURLBar.inputField.addEventListener("blur", later);
+    later();
+  } catch (e) { log("page names: " + e); }
   // Ctrl+H, Ctrl+Shift+Y and anything else asking for the Library opens ours.
   try {
     const showOrg = PlacesCommandHook.showPlacesOrganizer.bind(PlacesCommandHook);
