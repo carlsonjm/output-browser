@@ -146,6 +146,18 @@
       if (box) nav.appendChild(box);
     }
     if (box) box.classList.add("ob-wins");
+    // Firefox hands a pop-up window (a sign-in or verification page) back to
+    // the desktop's own frame. Ours keeps the same row and window buttons as
+    // every other Output window.
+    try {
+      if (!CustomTitlebar.obKeepsPopups) {
+        const allowedBy = CustomTitlebar.allowedBy.bind(CustomTitlebar);
+        CustomTitlebar.allowedBy = (condition, allow) => allowedBy(condition, condition === "non-popup" ? true : allow);
+        CustomTitlebar.obKeepsPopups = true;
+        CustomTitlebar.allowedBy("non-popup", true);
+      }
+      if (!window.toolbar.visible) log("pop-up window: Output's own frame (" + CustomTitlebar.enabled + ")");
+    } catch (e) { log("pop-up frame: " + e); }
     log("row ready");
   }
 
