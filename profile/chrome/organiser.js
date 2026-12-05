@@ -455,7 +455,8 @@
   // there is: the biggest Firefox has stored for the page, or else the
   // site's own home-screen icon (apple-touch-icon, or its web app manifest),
   // fetched once in the background and kept in site-icons/. "i" is the PNG,
-  // at most 192 px; "s" is its width in pixels.
+  // at most 192 px; "s" is its width in pixels; "o" marks a site shown on
+  // the bar as its icon alone.
   const kitDir = PathUtils.parent(PathUtils.profileDir || Services.dirsvc.get("ProfD", Ci.nsIFile).path);
   const savedFile = PathUtils.join(kitDir, "saved-sites.json"), iconDir = PathUtils.join(kitDir, "site-icons");
   const homeIndex = PathUtils.join(iconDir, "home-icons.json");
@@ -649,10 +650,12 @@
     try { return new URL(n.u).hostname.replace(/^www\./, ""); } catch (e) { return n.u; }
   }
   async function writeSaved(data, icons) {
+    // "o": shown on the bar as its icon alone, and so in Search too.
+    const shown = data.iconOnly || [];
     const plain = async l => { const out = [];
       for (const n of l) {
         if (n.k) out.push({ t: n.t || "", k: await plain(n.k) });
-        else if (n.u) { const o = { t: await siteName(n), u: n.u }; const ic = await iconFor(n.u, icons[n.u]); if (ic) { o.i = ic.i; o.s = ic.s; } out.push(o); }
+        else if (n.u) { const o = { t: await siteName(n), u: n.u }; const ic = await iconFor(n.u, icons[n.u]); if (ic) { o.i = ic.i; o.s = ic.s; } if (shown.includes(n.g)) o.o = true; out.push(o); }
       } return out; };
     const body = { v: 1, space: data.space.t, all: START, favorites: await plain(data.bar),
                    shelves: await Promise.all(data.spaces.map(async s => ({ t: s.t, k: await plain(s.k) }))) };
