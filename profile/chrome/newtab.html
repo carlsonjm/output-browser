@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>New tab</title>
+<link rel="stylesheet" href="newtab.css">
+<script src="pages.js"></script><script src="newtab.js" defer></script>
+</head><body>
+<aside id="side" hidden>
+  <div class="sh"><b>Search history</b><button class="ib" id="sideX" aria-label="Close"></button></div>
+  <label class="find"><input id="hq" placeholder="Find in history" spellcheck="false" autocomplete="off"></label>
+  <div id="topics"></div>
+  <button class="all" id="allHist">All history</button>
+</aside>
+<div id="page">
+  <div class="top">
+    <button class="ib" id="histBtn" aria-label="Search history" title="Search history"></button>
+    <div class="rt">
+      <button class="pill" id="spaceBtn"><i></i><span></span></button>
+      <button class="ib av" id="profBtn" aria-label="Profile"></button>
+      <button class="ib" id="setBtn" aria-label="Settings" title="Settings"></button>
+    </div>
+  </div>
+  <div class="mini" id="mini" hidden><div class="sb small"><span class="eng"></span><span class="ph">Search with Google or type an address</span></div></div>
+  <section class="hero" id="hero">
+    <div class="wel"><b id="hello">Hello</b><span id="line"></span></div>
+    <div class="fx" id="fx">
+      <div class="fxin">
+        <div class="sb" id="sb">
+          <button class="eng" id="eng" aria-label="Search engine"></button>
+          <input id="q" placeholder="Search with Google or type an address" spellcheck="false" autocomplete="off">
+          <button class="go0" id="go" aria-label="Search"></button>
+        </div>
+        <div id="res" hidden><div class="fxline"></div><div class="scr" id="scr"></div><div class="once" id="once"></div></div>
+      </div>
+    </div>
+    <div class="bar" id="bar"></div>
+    <button class="cue" id="cue">Shelves<i></i></button>
+  </section>
+  <section class="shelves" id="shelves">
+    <div class="hd"><b>Shelves</b><small id="nShelves"></small><button class="add" id="newShelf">+ New shelf</button><button class="add more" id="openSaved">Open in Saved sites</button></div>
+    <div class="coll" id="coll"></div>
+  </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+</body></html>

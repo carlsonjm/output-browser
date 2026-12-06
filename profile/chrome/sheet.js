@@ -443,7 +443,8 @@
   } catch (e) { log("settings: " + e); }
   // The address bar names our pages (History, Downloads) instead of showing
   // their internal address; tapping into the bar shows the address as usual.
-  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads", [PAGES.settings]: "Settings" };
+  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads", [PAGES.settings]: "Settings",
+    [(window.obStartURL || "").replace(/start\.html$/, "saved.html")]: "Saved sites" };
   const pageName = () => PAGE_NAMES[(gBrowser.selectedBrowser?.currentURI?.spec || "").split(/[?#]/)[0]];
   function nameBar() {
     const name = pageName();
@@ -522,6 +523,8 @@
       const w = Array.isArray(what) ? what[0] : what;
       if (w === "History") return openPage("history");
       if (w === "Downloads") return openPage("downloads");
+      // Manage bookmarks, and anything else asking for the bookmarks: Saved sites.
+      if (window.obOpenOrganiser) return window.obOpenOrganiser();
       return showOrg(what);
     };
     DownloadsPanel.showDownloadsHistory = () => openPage("downloads");

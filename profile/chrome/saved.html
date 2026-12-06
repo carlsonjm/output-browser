@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved sites</title>
+<style>
+/* Saved sites: every saved site of the Space in full. The title row holds
+   New shelf, Import and the search; the Space's favorites sit under it, then
+   its shelves in one collection view. Searching shows one list of matches.
+   Itasca: Piano and Ghost, no shadows. */
+:root{
+  --piano:#141414; --card:#1c1c1c; --chip:#1f1f1f; --hover:#242424; --on:#2c2c2c;
+  --pop:#262626; --popedge:#383838; --line:#2c2c2c;
+  --ghost:#f8f8ff; --sec:#b4b4bc; --hint:#8e8e96; --count:#6a6a72;
+  --ui:"Manrope","Inter",system-ui,sans-serif; color-scheme:dark;
+}
+html,body{margin:0;min-height:100%;background:var(--piano);color:var(--ghost);font-family:var(--ui)}
+button,input{font-family:inherit}
+.wrap{padding:28px 32px 60px;max-width:2200px;margin:0 auto;box-sizing:border-box}
+.hd{display:flex;align-items:center;gap:8px;height:24px;padding:0 2px}
+.hd b{font-size:12px;font-weight:600;color:var(--sec);letter-spacing:.02em}
+.hd small{font-size:12px;color:var(--count)}
+.tg{margin-left:auto;height:24px;display:flex;align-items:center;gap:6px;padding:0 8px 0 10px;border-radius:12px;border:0;background:none;color:var(--sec);font-size:12px;cursor:pointer}
+.tg:hover{background:var(--hover)}
+.tg svg{width:10px;height:10px;transition:transform 220ms cubic-bezier(.2,0,0,1)}
+.tg.on svg{transform:rotate(180deg)}
+.tg[hidden]{display:none}
+
+/* The bar: one slim row at rest that fades at its end; Show all opens it. */
+.barw{position:relative;margin-top:6px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;max-height:28px;overflow:hidden;transition:max-height 260ms cubic-bezier(.2,0,0,1);border-radius:14px;min-height:28px}
+.bar.fade{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.bar.open{max-height:var(--full,600px)}
+.chip{height:28px;display:flex;align-items:center;gap:7px;padding:0 10px 0 6px;border-radius:14px;background:var(--chip);font-size:12.5px;white-space:nowrap;cursor:pointer;flex:none;color:var(--ghost);text-decoration:none;max-width:220px;box-sizing:border-box;position:relative}
+.chip>span{overflow:hidden;text-overflow:ellipsis}
+.chip:hover{background:#262626}
+.chip.on{background:var(--on)}
+.chip .fi{width:18px;height:18px;border-radius:5px;font-size:10px}
+.chip .fi img{width:14px;height:14px}
+.chip .fi svg{width:13px;height:13px}
+.chip .dn{width:8px;height:8px;color:var(--hint);margin-left:-1px;flex:none}
+.bar .empty{font-size:12.5px;color:var(--hint);height:28px;display:flex;align-items:center;padding:0 4px}
+
+.pop{position:absolute;z-index:5;width:260px;max-height:360px;overflow:auto;border-radius:14px;background:var(--pop);border:1px solid var(--popedge);padding:6px;scrollbar-width:thin;box-sizing:border-box}
+.pop .it{height:30px}
+.pop .sep{height:1px;background:var(--line);margin:4px 6px}
+.pop .cmd{display:flex;align-items:center;height:30px;padding:0 10px;border-radius:10px;font-size:13px;color:var(--sec);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .cmd:hover{background:#2e2e2e;color:var(--ghost)}
+.pop .cmd.off{color:var(--count);cursor:default}
+.pop .cmd.off:hover{background:none}
+.pop .lbl{font-size:11.5px;color:var(--count);padding:6px 10px 2px}
+.dots{display:flex;gap:8px;padding:6px 10px 8px;flex-wrap:wrap}
+.dots button{width:20px;height:20px;border-radius:50%;border:0;background:var(--c);cursor:pointer;padding:0;outline-offset:2px}
+.dots button.on{outline:2px solid var(--ghost)}
+
+.sect{margin-top:24px}
+.tools{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.sp{height:32px;display:flex;align-items:center;gap:7px;padding:0 12px;border-radius:16px;font-size:13px;color:var(--sec);cursor:pointer;border:0;background:none;white-space:nowrap}
+.sp i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sp:hover{background:var(--hover);color:var(--ghost)}
+.sp.add{color:var(--hint)}
+.find{margin-left:auto;height:32px;width:220px;border-radius:16px;background:var(--pop);display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;box-sizing:border-box}
+.find svg{width:13px;height:13px;color:var(--hint);flex:none}
+.find input{border:0;outline:0;background:none;color:var(--ghost);font-size:13px;width:100%;min-width:0;padding:0}
+.find input::placeholder{color:var(--hint)}
+.find:focus-within{outline:1.5px solid #4a4a52}
+
+/* Shelves fill the row left to right, then start the next row below. */
+.coll{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.space{border-radius:16px;background:var(--card);padding:6px;min-width:0;display:block;width:100%;box-sizing:border-box;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color 600ms}
+.space.flash{outline-color:var(--c);transition:none}
+.space.drop{outline:1.5px dashed var(--count);outline-offset:2px}
+.sh{display:flex;align-items:center;gap:9px;height:32px;padding:0 4px 0 8px}
+.sh i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.sh b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh small{font-size:12px;color:var(--hint);flex:none}
+.sh input{flex:1;min-width:0;height:26px;border-radius:8px;border:0;outline:1.5px solid #4a4a52;background:var(--pop);color:var(--ghost);font-size:14px;font-weight:600;padding:0 8px}
+.more{margin-left:auto;width:28px;height:28px;border-radius:14px;border:0;background:none;color:var(--hint);font-size:16px;letter-spacing:1px;cursor:pointer;flex:none;display:grid;place-items:center;padding:0 0 6px;box-sizing:border-box}
+.more:hover,.more.on{background:var(--hover);color:var(--ghost)}
+
+.it{display:flex;align-items:center;gap:9px;height:32px;padding:0 8px;border-radius:10px;font-size:13px;cursor:pointer;min-width:0;color:var(--ghost);text-decoration:none;position:relative}
+.it:hover{background:var(--hover)}
+.fi{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--on);flex:none;color:var(--ghost)}
+.fi.img{background:none}
+.fi img{width:16px;height:16px}
+.fi svg{width:15px;height:15px;color:var(--sec)}
+.it>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it small{font-size:11.5px;color:var(--hint);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.cv{width:14px;height:14px;color:var(--hint);transition:transform 160ms;flex:none}
+.it.open>.cv{transform:rotate(90deg)}
+.gap{width:14px;flex:none}
+.kids{margin-left:18px;border-left:1px solid var(--line);padding-left:6px}
+.dragging{opacity:.4}
+.it.into{background:#2e2e2e;outline:1.5px dashed var(--count);outline-offset:-1.5px}
+.it.before::before,.chip.before::before{content:"";position:absolute;background:var(--ghost);border-radius:1px}
+.it.before::before{left:8px;right:8px;top:-1px;height:2px}
+.chip.before::before{top:4px;bottom:4px;left:-4px;width:2px}
+.chip.after::before{content:"";position:absolute;top:4px;bottom:4px;right:-4px;width:2px;background:var(--ghost);border-radius:1px}
+.moved{animation:moved 900ms ease-out}
+@keyframes moved{from{background:#3a3a3a}}
+.it.after::before{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--ghost);border-radius:1px}
+.addrow{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;font-size:12.5px;color:var(--hint);border-radius:10px;cursor:pointer}
+.addrow:hover{background:var(--hover);color:var(--sec)}
+.addrow input{flex:1;min-width:0;height:26px;border-radius:8px;border:0;outline:1.5px solid #4a4a52;background:var(--pop);color:var(--ghost);font-size:12.5px;padding:0 8px}
+.note{font-size:12px;color:var(--hint);padding:2px 8px 6px}
+.none{font-size:12.5px;color:var(--hint);padding:6px 8px 8px}
+.chip.icon{padding:0;width:28px;justify-content:center;gap:0}
+.chip.icon .fi{background:none}
+.chip.editing{background:#262626;outline:1.5px solid #5a5a62;outline-offset:-1.5px;padding-right:6px}
+input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;color:var(--ghost);font:inherit;padding:0 2px}
+.it input.inl{background:var(--pop);border-radius:7px;outline:1.5px solid #4a4a52;padding:0 8px;height:24px}
+.pop.ctx{width:240px}
+.pop .cmd small{margin-left:auto;padding-left:12px;color:var(--hint);font-size:11.5px}
+.pop .cmd.del{color:#e8a0a0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;pointer-events:none;transition:opacity 180ms,transform 180ms;background:var(--pop);border:1px solid var(--popedge);border-radius:20px;height:40px;display:flex;align-items:center;gap:12px;padding:0 8px 0 18px;font-size:13px;color:var(--ghost);font-family:var(--ui)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{height:28px;border-radius:14px;border:0;background:#383838;color:var(--ghost);font-size:12.5px;padding:0 12px;cursor:pointer}
+#toast:not(:has(button)){padding-right:18px}
+.foot{display:flex;justify-content:center;margin:40px 0 8px}
+.pill{height:36px;display:flex;align-items:center;gap:9px;padding:0 12px 0 14px;border-radius:18px;border:0;background:var(--on);color:var(--ghost);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.pill svg{width:10px;height:10px;color:var(--hint)}
+.pill:hover,.pill.on{background:#333}
+.follows{font-size:12.5px;color:var(--hint)}
+.hd .find{height:30px;width:260px;margin-left:auto}
+.sect.shelves .hd{height:32px}
+.shelf>.sh{cursor:grab}
+.space.lift{opacity:.4}
+.space.shelf-to{outline-color:var(--ghost)}
+.barw{margin-top:12px}
+.barw .tg{position:absolute;right:0;top:2px;background:var(--piano)}
+.sect.shelves{margin-top:22px}
+.hd .add{border:0;background:none;color:var(--hint);font-size:12px;cursor:pointer;padding:0 6px;height:24px;border-radius:12px}
+.hd .add:hover{background:var(--hover);color:var(--sec)}
+.space.shelf{--c:transparent}
+.space.shelf .sh i{display:none}
+.lbl2{font-size:11.5px;font-weight:600;color:var(--hint);padding:8px 8px 4px}
+.stk{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 6px 4px 8px;margin:0 0 6px;border-radius:12px;background:#262626;cursor:pointer;position:relative}
+.stk:hover{background:#2c2c2c}
+.stk .ics{display:flex;flex:none}
+.stk .ics .fi{width:22px;height:22px;margin-right:-6px;border-radius:7px;outline:2px solid #262626}
+.stk .ics .fi.img{background:#262626}
+.stk .nm{flex:1;min-width:0;display:grid;line-height:1.25;padding-left:6px}
+.stk .nm b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stk .nm small{font-size:11.5px;color:var(--hint)}
+.stk .go{flex:none;height:28px;border-radius:14px;border:0;background:none;color:var(--sec);font-size:12px;font-weight:600;padding:0 10px;cursor:pointer}
+.stk .go:hover{background:#383838;color:var(--ghost)}
+.stk .go.live{display:flex;align-items:center;gap:7px;background:#333;color:var(--ghost)}
+.stk .go.live i{width:7px;height:7px;border-radius:50%;background:var(--ghost)}
+.pop .cmd .dot{width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:10px;flex:none}
+.pop .cmd.cur{background:#2e2e2e;color:var(--ghost)}
+.pill small{font-size:12.5px;font-weight:500;color:var(--hint);margin-left:2px}
+.pop.spaces{width:290px}
+.pop .cmd.go-with{color:var(--sec)}
+.pop .cmd.go-with b{margin-left:auto;padding-left:12px;font-weight:600;color:var(--ghost);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .cmd.go-with b.off{color:var(--hint);font-weight:500}
+.pop .cmd.go-with svg{width:10px;height:10px;flex:none;margin-left:6px;color:var(--hint)}
+.pop .wsl{margin:2px 4px 4px;border-radius:12px;background:#1f1f1f;padding:4px}
+.pop .wsl .wsfind{display:flex;align-items:center;gap:8px;height:30px;border-radius:10px;background:#2a2a2a;padding:0 10px;margin-bottom:4px}
+.pop .wsl .wsfind svg{width:13px;height:13px;color:var(--hint);flex:none}
+.pop .wsl input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ghost);font:inherit;font-size:12.5px}
+.pop .wsl .opts{max-height:200px;overflow:auto;scrollbar-width:thin}
+.pop .wsl .cmd svg{width:12px;height:12px;margin-left:8px;flex:none}
+.top{display:flex;align-items:center;gap:6px;margin:8px 0 18px}
+.top h1{font-size:28px;font-weight:600;margin:0 10px 0 2px;letter-spacing:-.01em}
+.top .add{height:32px;border-radius:16px;border:0;background:var(--chip);color:var(--sec);font-size:13px;font-weight:500;padding:0 14px;cursor:pointer}
+.top .add:hover{background:var(--hover);color:var(--ghost)}
+.top .find{height:36px;width:280px;border-radius:18px}
+.flbl{font-size:12px;font-weight:600;color:var(--sec);letter-spacing:.02em;padding:0 2px}
+.hits{max-width:760px;margin:6px auto 0}
+.hits .cnt{font-size:12.5px;color:var(--hint);padding:0 8px 8px}
+.hits .list{border-radius:16px;background:var(--card);padding:6px}
+.hits .it{height:44px}
+.hits .tag{flex:none;font-size:11.5px;color:var(--sec);background:#262626;border-radius:10px;padding:2px 9px;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg{margin-top:40px;color:var(--hint);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap" id="np" hidden></div>
+<div class="msg" id="msg" hidden></div>
+<script>
+"use strict";
+// ---- talking to the browser (organiser.js). Nothing of the browser's runs
+// in this page. A request goes into this page's own address for a moment,
+// where the browser reads it; the browser writes what this page shows, with
+// its answers, to ob-data.js beside this file, and the page reads it again.
+let file=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function readFile(){
+  return new Promise(res=>{
+    const s=document.createElement("script");
+    window.obData=o=>{if(o&&(!file||o.v>=file.v))file=o};
+    s.src="ob-data.js?"+Date.now()+"-"+Math.random().toString(36).slice(2);
+    s.onload=s.onerror=()=>{s.remove();res(file)};
+    document.head.appendChild(s);
+  });
+}
+async function ask(c,o){
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8), sent=Date.now();
+  const clean=location.pathname+location.search;
+  history.replaceState(history.state,"","#ob="+encodeURIComponent(JSON.stringify(Object.assign({c,id},o||{}))));
+  setTimeout(()=>history.replaceState(history.state,"",clean),40);
+  for(let waited=0;waited<8000;waited+=120){
+    await sleep(waited<600?60:120);
+    const f=await readFile();
+    const a=f&&(f.answers||[]).find(x=>x.id===id);
+    if(a){if(!a.ok) throw new Error(a.r);return a.r}
+    // Another window may have written over the answer: anything written
+    // well after the request already holds its result.
+    if(f&&waited>2500&&f.v>sent+1500) return null;
+  }
+  throw new Error("the browser didn't answer");
+}
+
+// ---- state
+const $=id=>document.getElementById(id);
+const np=$("np");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const UNSORTED={g:"unsorted",t:"Not sorted yet",c:"#9a9a9a"};
+let data=null, nodes=new Map(), parentOf=new Map();
+let openSet=new Set(), fullSet=new Set(), find="", barOpen=false, pop=null, renaming=null, adding=null, editing=null;
+const isStack=n=>isF(n)&&(data.stacks||[]).includes(n.g);
+const icons=new Map();
+try{barOpen=localStorage.getItem("ob-bar-open")==="1"}catch(e){}
+
+const FOLDER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>';
+const CV='<svg class="cv" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 4 4-4 4"/></svg>';
+const DN='<svg class="dn" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg>';
+const isF=n=>Array.isArray(n.k);
+const host=u=>{try{return new URL(u).host.replace(/^www\./,"")}catch(e){return u}};
+const name=n=>n.t||(n.u?host(n.u):"Untitled");
+
+function index(){
+  nodes=new Map(); parentOf=new Map();
+  const walk=(list,p)=>list.forEach((n,i)=>{nodes.set(n.g,n);parentOf.set(n.g,{p,i});if(isF(n))walk(n.k,n.g)});
+  walk(data.bar,"bar"); walk(data.unsorted,"unsorted");
+  data.spaces.forEach(s=>{nodes.set(s.g,s);walk(s.k,s.g)});
+}
+const spaceList=()=>[...data.spaces,Object.assign({},UNSORTED,{k:data.unsorted})];
+const spaceById=g=>spaceList().find(s=>s.g===g);
+
+// ---- drawing
+function fi(n){
+  if(isF(n)) return `<div class="fi">${FOLDER}</div>`;
+  const ic=icons.get(n.u);
+  if(ic) return `<div class="fi img"><img src="${esc(ic)}" alt=""></div>`;
+  const t=name(n).trim();
+  const first=/^\p{Extended_Pictographic}/u.test(t)?[...t][0]:t.charAt(0).toUpperCase();
+  return `<div class="fi">${esc(first)}</div>`;
+}
+const countSites=n=>isF(n)?n.k.reduce((a,k)=>a+countSites(k),0):1;
+function sub(n){
+  if(!isF(n)) return esc(host(n.u));
+  if(!n.k.length) return "Empty";
+  return n.k.every(k=>!isF(k))?n.k.length+(n.k.length===1?" site":" sites"):n.k.length+" inside";
+}
+const q=()=>find.toLowerCase();
+const matches=n=>!find||name(n).toLowerCase().includes(q())||(n.u||"").toLowerCase().includes(q())||(isF(n)&&n.k.some(matches));
+const addRow=()=>`<div class="addrow"><input id="addin" placeholder="An address, or a name for a new folder" spellcheck="false" autocomplete="off"></div>`;
+function item(n){
+  if(!matches(n)) return "";
+  const folder=isF(n), addHere=adding===n.g, can=folder&&(n.k.length||addHere), open=can&&(openSet.has(n.g)||addHere||(find&&n.k.some(matches)));
+  const edit=renaming===n.g||editing===n.g;
+  const tag=folder||edit?"div":"a", href=tag==="a"?` href="${esc(n.u)}"`:"";
+  const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" spellcheck="false">`:`<span>${esc(name(n))}</span><small>${sub(n)}</small>`;
+  let h=`<${tag} class="it${open?" open":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${href} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${can?CV:'<i class="gap"></i>'}${fi(n)}${label}</${tag}>`;
+  if(open) h+=`<div class="kids">${n.k.map(item).join("")}${addHere?addRow():""}</div>`;
+  return h;
+}
+// A group: the sites that open together, shown by their icons.
+function stackRow(n){
+  if(!matches(n)) return "";
+  const sites=[];const walk=k=>k.forEach(x=>isF(x)?walk(x.k):sites.push(x));walk(n.k);
+  const head=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name">`:`<b>${esc(name(n))}</b>`;
+  return `<div class="stk" draggable="${renaming===n.g?"false":"true"}" data-g="${esc(n.g)}" data-stack="${esc(n.g)}" title="${esc(name(n))}"><div class="ics">${sites.slice(0,3).map(fi).join("")}</div><div class="nm">${head}<small>${sites.length} tab${sites.length===1?"":"s"}, open together</small></div>${(data.open||[]).includes(n.g)?`<button class="go live" data-openstack="${esc(n.g)}" title="Open now as a group of tabs. Tabs you open in it join this group too; closing them leaves the group as saved."><i></i>Open</button>`:sites.length?`<button class="go" data-openstack="${esc(n.g)}">Open all</button>`:""}</div>`;
+}
+// A card shows its first few entries, so a row of shelves stays one height
+// and the next row starts right under it; "Show all" opens that one card.
+const CAP=8;
+function shelfBody(s,lim){
+  const v=s.k.filter(matches), all=v.filter(isStack), st=all.slice(0,lim), rest=v.filter(n=>!isStack(n)).slice(0,Math.max(0,lim-st.length));
+  if(!st.length) return rest.map(item).join("");
+  return `<div class="lbl2">Groups</div>${st.map(stackRow).join("")}${rest.length?`<div class="lbl2">Folders</div>${rest.map(item).join("")}`:""}`;
+}
+function render(){
+  if(!data) return;
+  const spaces=spaceList();
+  const keepFind=document.activeElement&&document.activeElement.id==="find", pos=keepFind?document.activeElement.selectionStart:0;
+  const was=$("pop"); popScroll=was&&pop&&was.dataset.for===pop.kind+pop.g?was.scrollTop:0;
+  const sp=data.space||{t:"Everyday",c:"#6fa8c9"};
+  const sy=scrollY;
+  const top=`<div class="top"><h1>Saved sites</h1><button class="add" id="newshelf">+ New shelf</button><button class="add" id="import">Import</button><label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Search saved sites" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>`;
+  if(find){np.innerHTML=top+hitList();if(keepFind){const f=$("find");f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}if(pop)drawPop();return}
+  np.innerHTML=top+`<div class="flbl">Favorites</div>
+  <div class="barw" id="barw"><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
+    const folder=isF(n), edit=renaming===n.g||editing===n.g, iconOnly=!edit&&(data.iconOnly||[]).includes(n.g);
+    const tag=folder||edit?"div":"a";
+    const label=renaming===n.g?`<input id="rename" class="inl" value="${esc(name(n))}" aria-label="Name" size="${Math.max(6,name(n).length)}">`:editing===n.g?`<input id="editurl" class="inl" value="${esc(n.u)}" aria-label="Address" size="28" spellcheck="false">`:iconOnly?"":`<span>${esc(name(n))}</span>${folder?DN:""}`;
+    return `<${tag} class="chip${iconOnly?" icon":""}${edit?" editing":""}${pop&&(pop.kind==="folder"||pop.kind==="ctx")&&pop.g===n.g?" on":""}" draggable="${edit?"false":"true"}" data-g="${esc(n.g)}"${tag==="a"?` href="${esc(n.u)}"`:""} title="${esc(folder?name(n):name(n)+"\n"+n.u)}">${fi(n)}${label}</${tag}>`}).join(""):'<div class="empty">Drag a site here to keep it in this Space\'s favorites</div>'}</div></div>
+  <div class="sect shelves"><div class="hd"><b>Shelves</b><small>${data.spaces.length}</small></div></div>
+  <div class="coll" id="coll">${[spaces[spaces.length-1],...spaces.slice(0,-1)].map(s=>{
+    const v=s.k.filter(matches), un=s.g==="unsorted";
+    if(un&&!s.k.length&&!find) return "";
+    const head=renaming===s.g?`<input id="rename" value="${esc(s.t)}" aria-label="Shelf name">`:`<b>${esc(s.t)}</b>${un?"":`<small>${s.k.length}</small>`}`;
+    const lim=find||fullSet.has(s.g)?Infinity:CAP;
+    const fold=v.length>CAP&&!find?`<div class="addrow full" data-full="${esc(s.g)}">${fullSet.has(s.g)?"Show fewer":"Show all "+v.length}</div>`:"";
+    const body=((un?v.slice(0,lim).map(item).join(""):shelfBody(s,lim))+fold)||(find?'<div class="none">Nothing here matches</div>':'<div class="none">Drag sites, folders or groups here</div>');
+    const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
+    return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"${un||renaming===s.g?"":' draggable="true" title="Drag to move this shelf"'}><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
+  }).join("")}</div>
+  <div class="foot"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}${(data.spaceWorkspace||{})[sp.id]?`<small>${esc(data.spaceWorkspace[sp.id].t)}</small>`:""}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>`;
+  pack();
+  if(scrollY!==sy) scrollTo(0,sy);
+  if(pop) drawPop();
+  fitBar();
+  if(keepFind){const f=$("find");f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}
+  if(renaming){const r=$("rename");if(r&&document.activeElement!==r){r.focus();r.select()}}
+  if(editing){const r=$("editurl");if(r&&document.activeElement!==r){r.focus();r.select()}}
+  if(adding){const a=$("addin");if(a&&document.activeElement!==a)a.focus()}
+  if(moved){const m=np.querySelector(`[data-g="${CSS.escape(moved)}"]`);if(m){m.classList.add("moved");setTimeout(()=>m.classList.remove("moved"),900)}if(nodes.has(moved))moved=null}
+}
+// Searching: one centred list of the sites that match, each with its shelf.
+function hitList(){
+  const hits=[], shelves=new Set(), t=q();
+  const walk=(list,where)=>list.forEach(n=>{if(isF(n))walk(n.k,where);else if(name(n).toLowerCase().includes(t)||(n.u||"").toLowerCase().includes(t)){hits.push([n,where]);shelves.add(where)}});
+  walk(data.bar,"Favorites"); data.spaces.forEach(s=>walk(s.k,s.t)); walk(data.unsorted,UNSORTED.t);
+  const rows=hits.map(([n,where])=>`<a class="it" draggable="true" data-g="${esc(n.g)}" href="${esc(n.u)}" title="${esc(name(n)+"\n"+n.u)}">${fi(n)}<span>${esc(name(n))}</span><small>${esc(host(n.u))}</small><i class="tag">${esc(where)}</i></a>`).join("");
+  const cnt=hits.length?`${hits.length} saved site${hits.length===1?"":"s"} match${hits.length===1?"es":""}, in ${shelves.size} shel${shelves.size===1?"f":"ves"}`:"No saved site matches";
+  return `<div class="hits"><div class="cnt">${cnt}</div>${hits.length?`<div class="list">${rows}</div>`:""}</div>`;
+}
+// Show all appears only when the bar holds more than one row.
+function fitBar(){
+  const bar=$("bar"), tg=$("tg"); if(!bar) return;
+  const full=bar.scrollHeight;
+  bar.style.setProperty("--full",full+"px");
+  const more=full>32;
+  tg.hidden=!more;
+  bar.classList.toggle("fade",more&&!barOpen);
+}
+// Up to four columns of the same width, fewer when the window is narrow. Cards
+// are read in rows, left to right: each next card takes the next column along,
+// unless that column already reaches well below the others because of a long
+// card, and then it moves on to the next column that has room. A lone shelf
+// keeps one column's width.
+function cols(c){return Math.max(1,Math.min(4,Math.floor((c.clientWidth+10)/260)))}
+function pack(){
+  const c=$("coll"); if(!c) return;
+  const cards=[...c.children];
+  const n=cols(c);
+  c.textContent="";
+  const lanes=Array.from({length:n},()=>{const d=document.createElement("div");d.className="col";c.appendChild(d);return d});
+  const SLACK=120;
+  let last=-1;
+  cards.forEach(el=>{
+    const h=lanes.map(l=>l.offsetHeight), low=Math.min(...h);
+    let k=0, at=(last+1)%n;
+    while(k<n&&h[at]>low+SLACK){at=(at+1)%n;k++}
+    lanes[at].appendChild(el); last=at;
+  });
+  packN=n;
+}
+let packN=0;
+addEventListener("resize",()=>{fitBar();const c=$("coll");if(c){const n=cols(c);if(n!==packN){packN=n;render()}}if(pop)drawPop()});
+
+// ---- pop-ups: a bar folder's contents, and a Space's ⋯ menu
+let popScroll=0;
+function drawPop(){
+  // Redrawn in place: it keeps where it was scrolled to.
+  let el=$("pop"); if(el) popScroll=el.dataset.for===pop.kind+pop.g?el.scrollTop:0; if(el) el.remove();
+  const anchor=pop.kind==="ctx"?null:pop.kind==="spaces"?$("pill"):pop.kind==="folder"?np.querySelector(`.chip[data-g="${CSS.escape(pop.g)}"]`):np.querySelector(`[data-more="${CSS.escape(pop.g)}"]`);
+  if(!anchor&&pop.kind!=="ctx"){pop=null;return}
+  el=document.createElement("div"); el.className="pop"; el.id="pop";
+  if(pop.kind==="folder"){
+    const f=nodes.get(pop.g);
+    el.innerHTML=(f.k.length||adding===f.g?f.k.map(item).join("")+(adding===f.g?addRow():""):'<div class="none">This folder is empty</div>')+
+      (countSites(f)?`<div class="sep"></div><div class="cmd" data-cmd="openAll">Open all in a tab group</div>`:"");
+  }else if(pop.kind==="ctx"){el.classList.add("ctx");el.innerHTML=ctxFor(pop.g)}
+  else if(pop.kind==="spaces"){el.classList.add("spaces");el.innerHTML=spacesMenu()}
+  else el.innerHTML=menuFor(pop.g);
+  el.dataset.for=pop.kind+pop.g;
+  np.appendChild(el);
+  el.scrollTop=popScroll;
+  // Redrawn while you type a Workspace's name: the box keeps the caret.
+  if(pop.kind==="spaces"&&wsOpen){const f=$("wsfind");if(f&&(document.activeElement===document.body||!document.activeElement)){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
+  if(pop.kind==="ctx"){
+    const w=np.getBoundingClientRect();
+    const x=Math.min(pop.x,innerWidth-el.offsetWidth-8), y=pop.y+el.offsetHeight>innerHeight-8?pop.y-el.offsetHeight:pop.y;
+    el.style.left=(x-w.left)+"px"; el.style.top=(y-w.top)+"px";
+    return;
+  }
+  const r=anchor.getBoundingClientRect(), w=np.getBoundingClientRect();
+  const left=pop.kind==="folder"||pop.kind==="spaces"?r.left-w.left:r.right-w.left-el.offsetWidth;
+  el.style.left=Math.max(0,Math.min(left,np.clientWidth-el.offsetWidth))+"px";
+  const below=r.bottom+6+el.offsetHeight<=innerHeight-8;
+  el.style.top=(below||pop.kind!=="spaces"?r.bottom-w.top+6:r.top-w.top-6-el.offsetHeight)+"px";
+}
+function menuFor(g){
+  const s=spaceById(g), un=g==="unsorted";
+  const folders=s.k.filter(f=>isF(f)&&!isStack(f));
+  let h="";
+  if(!un) h+=`<div class="cmd" data-cmd="rename">Rename</div><div class="sep"></div>`;
+  h+=`<div class="lbl">Make a shelf from a folder</div>`;
+  h+=folders.length?folders.map(f=>`<div class="cmd" data-make="${esc(f.g)}">${esc(name(f))}</div>`).join(""):`<div class="cmd off">No folders here</div>`;
+  if(!un) h+=`<div class="sep"></div><div class="cmd" data-cmd="unmake">Stop using as a shelf</div><div class="cmd del" data-cmd="delshelf">Delete shelf</div>`;
+  return h;
+}
+// The Space pill: every Space, which one shows, and a new one.
+// With the desktop's Workspaces known, each Space names the Workspace it goes
+// with, and the one showing can be given one: a row naming it, which opens a
+// list of the Workspaces with a box to find one by name.
+let wsOpen=false, wsFind="";
+const CHEV='<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg>';
+const TICK='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.2 2.4 2.4 4.6-5"/></svg>';
+function wsOptions(){
+  const cur=(data.space||{}).id, mine=(data.spaceWorkspace||{})[cur], q=wsFind.toLowerCase();
+  const byId=new Map((data.spaceList||[]).map(x=>[x.id,x]));
+  const rows=[{id:"",t:"Off"}].concat(data.workspaces||[]).filter(w=>!q||w.t.toLowerCase().includes(q));
+  return rows.map(w=>{
+    const on=w.id?mine&&mine.id===w.id:!mine;
+    const other=w.id&&w.space&&w.space!==cur&&byId.get(w.space);
+    return `<div class="cmd${on?" cur":""}" data-ws="${esc(w.id)}">${esc(w.t)}${other?`<small>has ${esc(other.t)}</small>`:""}${on?TICK:""}</div>`;
+  }).join("")||'<div class="cmd off">No Workspace by that name</div>';
+}
+function spacesMenu(){
+  const cur=(data.space||{}).id, of=data.spaceWorkspace||{}, known=(data.workspaces||[]).length>0;
+  const mine=of[cur];
+  return (data.spaceList||[]).map(x=>`<div class="cmd${x.id===cur?" cur":""}" data-space="${esc(x.id)}"><i class="dot" style="--c:${esc(x.c)}"></i>${esc(x.t)}${known&&of[x.id]?`<small>${esc(of[x.id].t)}</small>`:""}</div>`).join("")+
+    (known?`<div class="sep"></div><div class="cmd go-with" data-cmd="wsOpen">This Space goes with<b class="${mine?"":"off"}">${esc(mine?mine.t:"Off")}</b>${CHEV}</div>`+
+      (wsOpen?`<div class="wsl"><label class="wsfind"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="wsfind" placeholder="Find a Workspace" value="${esc(wsFind)}" spellcheck="false" autocomplete="off"></label><div class="opts" id="wsopts">${wsOptions()}</div></div>`:""):"")+
+    `<div class="sep"></div><div class="cmd" data-cmd="renameSpace">Rename this Space</div><div class="cmd" data-cmd="newSpace">+ New space</div>${(data.spaceList||[])[0]&&(data.spaceList[0].id!==cur)?`<div class="sep"></div><div class="cmd" data-cmd="removeSpace">Stop using this Space</div>`:""}`;
+}
+// Right-click on a bookmark or folder, anywhere on the page.
+function ctxFor(g){
+  const n=nodes.get(g); if(!n) return "";
+  const onBar=parentOf.get(g)?.p==="bar", io=(data.iconOnly||[]).includes(g);
+  const C=(c,t,x)=>`<div class="cmd${x||""}" data-ctx="${c}">${t}</div>`, S='<div class="sep"></div>';
+  if(isF(n)){
+    const sites=countSites(n);
+    const st=isStack(n);
+    // The same rows every time, so the menu never shifts under the pointer.
+    return (sites?C("openAll",st?"Open the group":"Open all as a group"):`<div class="cmd off">${st?"Open the group":"Open all as a group"}</div>`)+S+
+      C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+
+      C("stack",st?"Turn into a folder":"Turn into a group")+(onBar?"":C("fav","Add to favorites"))+
+      (st?"":C("make","Make a shelf from this folder"))+S+
+      C("newFolder","New folder in here")+C("addSite","Add a site in here")+S+
+      `<div class="cmd del" data-ctx="delete">Delete folder${sites?`<small>${sites} site${sites===1?"":"s"}</small>`:""}</div>`;
+  }
+  return C("open","Open")+C("tab","Open in a new tab")+C("private","Open in a private window")+S+
+    (onBar?"":C("fav","Add to favorites")+S)+
+    C("rename","Rename")+(onBar?C("icon",io?"Show name":"Show icon only"):"")+C("url","Edit address")+C("copy","Copy link")+S+
+    `<div class="cmd del" data-ctx="delete">Delete</div>`;
+}
+function doCtx(c,g){
+  const n=nodes.get(g); if(!n) return;
+  closePop();
+  switch(c){
+    case "openAll": ask("openAll",{g});break;
+    case "open": location.href=n.u;break;
+    case "tab": ask("open",{url:n.u,where:"tab",background:false});break;
+    case "private": ask("openPrivate",{url:n.u});break;
+    case "rename": renaming=g;editing=null;adding=null;reveal(g);render();break;
+    case "url": editing=g;renaming=null;adding=null;reveal(g);render();break;
+    case "icon": {const on=!(data.iconOnly||[]).includes(g);data.iconOnly=(data.iconOnly||[]).filter(x=>x!==g);if(on)data.iconOnly.push(g);render();ask("iconOnly",{g,on});break}
+    case "copy": ask("copy",{url:n.u}).then(()=>toast("Link copied"));break;
+    case "fav": toast("Added to "+((data.space||{}).t||"this Space")+"'s favorites");ask("move",{g,to:"bar",index:-1}).then(()=>{shown=0;return reload()}).catch(()=>toast("Couldn't add it to the favorites"));break;
+    case "make": ask("makeShelf",{g}).then(()=>{show();jump(g)});break;
+    case "stack": {const on=!isStack(n);data.stacks=(data.stacks||[]).filter(x=>x!==g);if(on)data.stacks.push(g);render();ask("stack",{g,on}).then(show);break}
+    case "newFolder": ask("add",{to:g,t:"New folder"}).then(ng=>{openSet.add(g);renaming=ng;shown=0;show()});break;
+    case "addSite": adding=g;renaming=null;editing=null;reveal(g);openSet.add(g);if(parentOf.get(g)?.p==="bar"){pop={kind:"folder",g}}render();break;
+    case "delete": ask("remove",{g}).then(u=>{show();if(u)toast("Deleted "+name(n),()=>ask("restore",{u}).then(show))});break;
+  }
+}
+// Something being edited inside a closed bar folder: open its drop-down.
+function reveal(g){
+  for(let p=parentOf.get(g)?.p;p&&p!=="bar"&&nodes.has(p);p=parentOf.get(p)?.p){
+    openSet.add(p);
+    if(parentOf.get(p)?.p==="bar"){pop={kind:"folder",g:p};return}
+  }
+}
+let toastTimer=null;
+function toast(t,undo){
+  let el=$("toast"); if(!el){el=document.createElement("div");el.id="toast";document.body.appendChild(el)}
+  el.innerHTML=esc(t)+(undo?' <button id="undo">Undo</button>':"");
+  el.classList.add("on");
+  if(undo) $("undo").onclick=()=>{el.classList.remove("on");undo()};
+  // An Undo stays 12 s, and for as long as the pointer rests on it.
+  const hide=()=>{toastTimer=setTimeout(()=>el.classList.remove("on"),undo?12000:3000)};
+  clearTimeout(toastTimer); hide();
+  el.onmouseenter=()=>clearTimeout(toastTimer); el.onmouseleave=()=>{clearTimeout(toastTimer);hide()};
+}
+np.addEventListener("contextmenu",e=>{
+  const el=e.target.closest(".it,.chip,.stk"); if(!el||e.target.tagName==="INPUT") return;
+  e.preventDefault();
+  closePop(); pop={kind:"ctx",g:el.dataset.g,x:e.clientX,y:e.clientY};
+  if(el.classList.contains("chip")) el.classList.add("on");
+  drawPop();
+});
+function closePop(){wsOpen=false;wsFind="";if(pop){pop=null;const el=$("pop");if(el)el.remove();np.querySelectorAll(".chip.on,.more.on,.pill.on").forEach(x=>x.classList.remove("on"))}}
+
+// ---- clicks
+function openUrl(u,e){
+  if(e.button===1||e.ctrlKey||e.metaKey) ask("open",{url:u,where:"tab",background:!e.shiftKey});
+  else location.href=u;
+}
+np.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.tagName==="INPUT") return;
+  const cx=t.closest("[data-ctx]"); if(cx&&pop&&pop.kind==="ctx"){e.preventDefault();doCtx(cx.dataset.ctx,pop.g);return}
+  if(t.closest("#tg")){barOpen=!barOpen;try{localStorage.setItem("ob-bar-open",barOpen?"1":"0")}catch(x){}closePop();render();return}
+  if(t.closest("#pop")){
+    const c=t.closest("[data-cmd]"), col=t.closest("[data-colour]"), mk=t.closest("[data-make]");
+    if(c&&c.dataset.cmd==="openAll"){const g=pop.g;closePop();ask("openAll",{g});e.preventDefault();return}
+    if(c&&c.dataset.cmd==="rename"){renaming=pop.g;closePop();render();return}
+    if(c&&c.dataset.cmd==="delshelf"){const g=pop.g,sh=spaceById(g);closePop();ask("remove",{g}).then(u=>{shown=0;show();reload();if(u)toast("Deleted "+(sh?sh.t:"shelf"),()=>ask("restore",{u}).then(()=>{shown=0;return reload()}))});return}
+    if(c&&c.dataset.cmd==="unmake"){const g=pop.g;closePop();ask("unmakeShelf",{g}).then(show);return}
+    if(col){const g=pop.g;const s=spaceById(g);s.c=col.dataset.colour;closePop();render();ask("colour",{g,colour:col.dataset.colour});return}
+    if(mk){const g=mk.dataset.make;closePop();ask("makeShelf",{g}).then(()=>{show();jump(g)});return}
+    if(c&&c.dataset.cmd==="wsOpen"){wsOpen=!wsOpen;wsFind="";drawPop();if(wsOpen){const f=$("wsfind");if(f)f.focus()}return}
+    const wx=t.closest("[data-ws]");
+    if(wx){const sid=(data.space||{}).id, wid=wx.dataset.ws;wsOpen=false;closePop();ask("linkSpace",{sid,wid}).then(()=>{shown=0;return reload()});return}
+    const spx=t.closest("[data-space]");
+    if(spx){const id=spx.dataset.space;closePop();if(id!==(data.space||{}).id){find="";openSet.clear();ask("switchSpace",{sid:id}).then(()=>{shown=0;return reload()})}return}
+    if(c&&c.dataset.cmd==="newSpace"){closePop();ask("newSpace",{t:"New space"}).then(id=>{shown=0;return reload().then(()=>{renaming="space:"+id;render()})});return}
+    if(c&&c.dataset.cmd==="removeSpace"){const id=(data.space||{}).id;closePop();ask("removeSpace",{sid:id}).then(()=>{shown=0;return reload()}).then(()=>toast("The Space's favorites and shelves are in Not sorted yet"));return}
+    if(c&&c.dataset.cmd==="renameSpace"){closePop();renaming="space:"+(data.space||{}).id;render();return}
+  }
+  const chip=t.closest(".chip");
+  if(chip&&!t.closest("#pop")){
+    const n=nodes.get(chip.dataset.g); if(!n) return;
+    if(isF(n)){e.preventDefault();const same=pop&&pop.kind==="folder"&&pop.g===n.g;closePop();if(!same){pop={kind:"folder",g:n.g};chip.classList.add("on");drawPop()}return}
+    e.preventDefault();openUrl(n.u,e);return;
+  }
+  if(t.closest("#pill")&&!t.closest("#rename")){const same=pop&&pop.kind==="spaces";closePop();if(!same){pop={kind:"spaces",g:"spaces"};$("pill").classList.add("on");drawPop()}return}
+  const os=t.closest("[data-openstack]");
+  if(os){e.preventDefault();ask("openAll",{g:os.dataset.openstack});return}
+  const stk=t.closest(".stk");
+  if(stk&&!t.closest("#rename")){ask("openAll",{g:stk.dataset.stack});return}
+  const more=t.closest("[data-more]");
+  if(more){const same=pop&&pop.kind==="space"&&pop.g===more.dataset.more;closePop();if(!same){pop={kind:"space",g:more.dataset.more};more.classList.add("on");drawPop()}return}
+  if(pop&&!t.closest("#pop")) closePop();
+  const j=t.closest("[data-jump]"); if(j){jump(j.dataset.jump);return}
+  const full=t.closest("[data-full]");
+  if(full){const g=full.dataset.full;fullSet.has(g)?fullSet.delete(g):fullSet.add(g);render();return}
+  if(t.closest("#import")){ask("import");return}
+  if(t.closest("#newshelf")){ask("newShelf",{t:"New shelf"}).then(g=>{renaming=g;shown=0;show()}).then(()=>jump(renaming));return}
+  const ad=t.closest("[data-add]"); if(ad){adding=ad.dataset.add;renaming=null;render();return}
+  const it=t.closest(".it");
+  if(it){
+    const n=nodes.get(it.dataset.g); if(!n) return;
+    if(isF(n)){if(n.k.length){openSet.has(n.g)?openSet.delete(n.g):openSet.add(n.g);render()}return}
+    e.preventDefault();openUrl(n.u,e);
+  }
+});
+np.addEventListener("auxclick",e=>{
+  if(e.button!==1) return;
+  const a=e.target.closest("a.it,a.chip"); if(!a) return;
+  const n=nodes.get(a.dataset.g); if(n&&n.u){e.preventDefault();openUrl(n.u,e)}
+});
+function jump(g){
+  const el=document.getElementById("sp-"+g); if(!el) return;
+  scrollTo({top:el.getBoundingClientRect().top+scrollY-20,behavior:"smooth"});
+  el.classList.add("flash"); requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove("flash")));
+}
+np.addEventListener("input",e=>{if(e.target.id==="find"){find=e.target.value.trim();render()}else if(e.target.id==="wsfind"){wsFind=e.target.value.trim();const o=$("wsopts");if(o)o.innerHTML=wsOptions()}});
+np.addEventListener("keydown",e=>{
+  if(e.target.id==="wsfind"){
+    if(e.key==="Escape"){wsOpen=false;wsFind="";drawPop();return}
+    if(e.key==="Enter"){const first=document.querySelector("#wsopts [data-ws]");if(first)first.click();return}
+  }
+  if(e.target.id==="rename"){
+    if(e.key==="Enter"){commitRename(e.target.value);render()}
+    if(e.key==="Escape"){renaming=null;render()}
+  }
+  if(e.target.id==="editurl"){
+    if(e.key==="Escape"){editing=null;render()}
+    if(e.key==="Enter"){const g=editing,u=toUrl(e.target.value.trim());editing=null;
+      if(u&&u!==nodes.get(g).u){nodes.get(g).u=u;ask("setUrl",{g,url:u}).then(show)} render()}
+  }
+  if(e.target.id==="addin"){
+    if(e.key==="Escape"){adding=null;render();return}
+    if(e.key!=="Enter") return;
+    const v=e.target.value.trim(), to=adding; if(!v){adding=null;render();return}
+    const u=toUrl(v); adding=null;
+    ask("add",u?{to,url:u}:{to,t:v}).then(show);
+  }
+  if(e.target.id==="find"&&e.key==="Escape"){find="";render()}
+});
+// A new name for a Space, a folder or a bookmark. An empty name leaves it as it was.
+function commitRename(v){
+  const g=renaming,t=v.trim(); renaming=null;
+  if(String(g).startsWith("space:")){const sp=data.space;if(sp&&t&&t!==sp.t){sp.t=t;const x=(data.spaceList||[]).find(y=>y.id===sp.id);if(x)x.t=t;ask("renameSpace",{sid:sp.id,t})}return}
+  const n=spaceById(g)||nodes.get(g);
+  if(n&&t&&t!==n.t){n.t=t;ask("rename",{g,t})}
+}
+np.addEventListener("focusout",e=>{
+  if(e.target.id==="rename"&&renaming){commitRename(e.target.value);setTimeout(render)}
+  if(e.target.id==="editurl"&&editing){editing=null;setTimeout(render)}
+  if(e.target.id==="addin"&&adding&&!e.target.value.trim()){adding=null;setTimeout(render)}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&pop){closePop();return}
+  if(e.key==="/"&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();$("find")?.focus()}
+});
+function toUrl(t){
+  if(/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+  if(!/\s/.test(t)&&(/^[^\s\/:]+\.[a-z]{2,}(:\d+)?([\/?#].*)?$/i.test(t)||/^localhost(:\d+)?([\/?#].*)?$/i.test(t))) return "https://"+t;
+  return null;
+}
+
+// ---- drag and drop: between Spaces, into folders, onto and along the bar
+let drag=null, mark=null, moved=null;
+function clearMarks(){np.querySelectorAll(".drop,.into,.before,.after").forEach(x=>x.classList.remove("drop","into","before","after"));mark=null}
+// ---- moving a shelf: drag it by its name row and drop it on another shelf;
+// it takes that shelf's place.
+let shelfDrag=null;
+const shelfOrder=()=>data.spaces.map(s=>s.g);
+np.addEventListener("dragstart",e=>{
+  const sh=e.target.closest&&e.target.closest(".shelf>.sh[draggable]"); if(!sh) return;
+  const card=sh.parentElement; shelfDrag={g:card.dataset.to,card}; closePop();
+  card.classList.add("lift");
+  e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",(spaceById(shelfDrag.g)||{}).t||"Shelf");
+  e.dataTransfer.setDragImage(card,20,16);
+  e.stopImmediatePropagation();
+},true);
+const shelfUnder=e=>{const c=e.target.closest&&e.target.closest(".shelf");return c&&c!==shelfDrag.card?c:null};
+document.addEventListener("dragover",e=>{
+  if(!shelfDrag) return;
+  const c=shelfUnder(e); np.querySelectorAll(".shelf-to").forEach(x=>{if(x!==c)x.classList.remove("shelf-to")});
+  if(!c) return; e.preventDefault(); e.dataTransfer.dropEffect="move"; c.classList.add("shelf-to");
+});
+document.addEventListener("drop",e=>{
+  if(!shelfDrag) return;
+  const c=shelfUnder(e); if(!c) return; e.preventDefault();
+  const o=shelfOrder(), from=o.indexOf(shelfDrag.g), to=o.indexOf(c.dataset.to);
+  const before=to>from?(o[to+1]||null):o[to];
+  const g=shelfDrag.g;
+  ask("moveShelf",{g,before}).then(()=>{shown=0;return reload()}).catch(()=>toast("Couldn't move the shelf"));
+});
+np.addEventListener("dragend",()=>{if(!shelfDrag) return;shelfDrag.card.classList.remove("lift");np.querySelectorAll(".shelf-to").forEach(x=>x.classList.remove("shelf-to"));shelfDrag=null},true);
+np.addEventListener("dragstart",e=>{
+  const el=e.target.closest&&e.target.closest(".it,.chip,.stk"); if(!el||renaming) return;
+  const n=nodes.get(el.dataset.g); if(!n) return;
+  drag={g:n.g,el}; closePop();
+  el.classList.add("dragging");
+  e.dataTransfer.effectAllowed="copyMove";
+  if(n.u){e.dataTransfer.setData("text/uri-list",n.u);e.dataTransfer.setData("text/plain",n.u)}
+  else e.dataTransfer.setData("text/plain",name(n));
+});
+np.addEventListener("dragend",()=>{drag=null;np.querySelectorAll(".dragging").forEach(x=>x.classList.remove("dragging"));clearMarks()});
+// The folder an item really sits in (Not sorted yet gathers several).
+function realParent(g){const p=parentOf.get(g)?.p;return p==="unsorted"?nodes.get(g).rp:p}
+const inside=(g,anc)=>{for(let p=g;p&&nodes.has(p);p=parentOf.get(p)?.p) if(p===anc) return true;return false};
+// Where the pointer would drop: {to, index, el, how, box}. Worked out from
+// where things are on screen, not from what is under the pointer, so the
+// marker holds steady in the gaps and a little above or below the bar.
+const SLACK=28;
+function barTarget(e){
+  const bar=$("bar"), r=bar.getBoundingClientRect();
+  if(e.clientX<r.left-SLACK||e.clientX>r.right+SLACK||e.clientY<r.top-SLACK||e.clientY>r.bottom+SLACK) return null;
+  const chips=[...bar.querySelectorAll(".chip")].filter(c=>c.dataset.g!==drag.g&&c.getBoundingClientRect().bottom<=r.bottom+1);
+  if(!chips.length) return {to:"bar",index:-1,el:null,how:null,box:bar};
+  // the row of chips nearest the pointer, then the nearest gap along it
+  const rows=new Map();
+  for(const c of chips){const t=Math.round(c.getBoundingClientRect().top);(rows.get(t)||rows.set(t,[]).get(t)).push(c)}
+  let best=null,bd=1e9;
+  for(const [t,list] of rows){const d=Math.abs(e.clientY-(t+14));if(d<bd){bd=d;best=list}}
+  for(const c of best){const cr=c.getBoundingClientRect();
+    if(e.clientX<cr.left+cr.width/2) return {to:"bar",index:nodes.get(c.dataset.g).i,el:c,how:"before",box:bar}}
+  const last=best[best.length-1];
+  return {to:"bar",index:nodes.get(last.dataset.g).i+1,el:last,how:"after",box:bar};
+}
+function spaceTarget(e){
+  const box=e.target.closest&&e.target.closest(".space"); if(!box) return null;
+  const rows=[...box.querySelectorAll(".it,.stk")].filter(x=>x.dataset.g!==drag.g&&!x.closest(".dragging+.kids"));
+  if(!rows.length) return {to:box.dataset.to,index:box.dataset.to==="unsorted"?-1:0,el:null,how:null,box};
+  let row=rows.find(x=>{const r=x.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<r.bottom});
+  if(!row){let bd=1e9;for(const x of rows){const r=x.getBoundingClientRect(),d=Math.abs(e.clientY-(r.top+r.height/2));if(d<bd){bd=d;row=x}}}
+  const n=nodes.get(row.dataset.g), r=row.getBoundingClientRect(), y=(e.clientY-r.top)/r.height;
+  if(isF(n)&&!isStack(n)&&y>.25&&y<.75&&!inside(n.g,drag.g)) return {to:n.g,index:-1,el:row,how:"into",box};
+  const after=y>=.5;
+  return {to:realParent(n.g),index:n.i+(after?1:0),el:row,how:after?"after":"before",box};
+}
+function target(e){return barTarget(e)||spaceTarget(e)}
+document.addEventListener("dragover",e=>{
+  if(!drag) return;
+  const t=target(e); if(!t) return;
+  if(inside(t.to,drag.g)) return;
+  e.preventDefault();
+  const fromBar=realParent(drag.g)==="bar";
+  e.dataTransfer.dropEffect=(t.to==="bar"&&!fromBar)?"copy":"move";
+  const key=t.to+"|"+t.index+"|"+t.how;
+  if(mark===key) return;
+  clearMarks(); mark=key;
+  t.box.classList.add("drop");
+  if(t.el&&t.how) t.el.classList.add(t.how);
+});
+np.addEventListener("dragleave",e=>{if(!e.relatedTarget||!np.contains(e.relatedTarget))clearMarks()});
+document.addEventListener("drop",e=>{
+  if(!drag) return;
+  const t=target(e); if(!t||inside(t.to,drag.g)) return;
+  e.preventDefault();
+  const g=drag.g, fromP=realParent(g), fromI=nodes.get(g).i;
+  let index=t.index;
+  // Firefox counts the new place after the item has left its old one.
+  if(fromP===t.to&&index>fromI) index--;
+  if(fromP===t.to&&index===fromI) {clearMarks();return}
+  if(t.how==="into") openSet.add(t.to);
+  clearMarks();
+  moved=t.to==="bar"&&fromP!=="bar"?null:g;
+  ask("move",{g,to:t.to,index}).then(show);
+});
+
+// ---- loading
+let shown=0;
+function show(){
+  if(!file||!file.data) return;
+  if(file.v===shown) return;
+  shown=file.v;
+  data=file.data;
+  for(const u in file.icons||{}){const d=file.icons[u];if(typeof d==="string"&&/^data:image\//.test(d))icons.set(u,d)}
+  index();
+  if(pop&&!nodes.has(pop.g)&&!spaceById(pop.g)) pop=null;
+  $("msg").hidden=true; np.hidden=false;
+  render();
+}
+const reload=()=>ask("load").then(show);
+function showMsg(t){$("msg").textContent=t;$("msg").hidden=false}
+// What the browser wrote last shows at once; then it is brought up to date.
+readFile().then(show);
+reload().catch(e=>{if(!data)showMsg("Your saved sites couldn't be reached ("+e.message+"). They open in Output Browser.")});
+// Changes made elsewhere (another window, the Library, sync) show here too.
+setInterval(()=>{if(!document.hidden&&!drag&&!renaming&&!adding)readFile().then(show)},3000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)readFile().then(show)});
+</script>
+</body>
+</html>

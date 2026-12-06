@@ -13,13 +13,14 @@ tail -n +2 autoconfig/config.js > /tmp/ob-config-check.js && node --check /tmp/o
 # The start page's inline scripts.
 python3 - <<'PY' || fail=1
 import re, subprocess, sys, tempfile
-html = open("profile/chrome/start.html", encoding="utf-8").read()
 bad = 0
-for i, js in enumerate(re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S)):
+for page in ("start.html", "saved.html"):
+  html = open("profile/chrome/" + page, encoding="utf-8").read()
+  for i, js in enumerate(re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S)):
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as t:
         t.write(js)
     if subprocess.run(["node", "--check", t.name]).returncode:
-        print("FAIL: start.html script", i); bad = 1
+        print("FAIL:", page, "script", i); bad = 1
 sys.exit(bad)
 PY
 for f in install.sh uninstall.sh verify.sh gecko/install.sh; do bash -n "$f" || { echo "FAIL: $f"; fail=1; }; done

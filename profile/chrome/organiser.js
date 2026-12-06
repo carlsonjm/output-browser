@@ -31,6 +31,8 @@
   if (window.__obOrganiser) return;
   window.__obOrganiser = true;
   const START = window.obStartURL;
+  // Saved sites: every saved site in full (saved.html, next to start.html).
+  const SAVED = START.replace(/start\.html$/, "saved.html");
   const log = m => console.log("[output-browser] organiser: " + m);
   const PU = window.PlacesUtils;
   const B = () => PU.bookmarks;
@@ -662,7 +664,7 @@
         if (n.k) out.push({ t: n.t || "", k: await plain(n.k) });
         else if (n.u) { const o = { t: await siteName(n), u: n.u }; const ic = await iconFor(n.u, icons[n.u]); if (ic) { o.i = ic.i; o.s = ic.s; } if (shown.includes(n.g)) o.o = true; out.push(o); }
       } return out; };
-    const body = { v: 1, space: data.space.t, all: START, favorites: await plain(data.bar),
+    const body = { v: 1, space: data.space.t, all: SAVED, favorites: await plain(data.bar),
                    shelves: await Promise.all(data.spaces.map(async s => ({ t: s.t, k: await plain(s.k) }))) };
     await IOUtils.writeUTF8(savedFile, JSON.stringify(body), { tmpPath: savedFile + ".tmp" });
   }
@@ -889,6 +891,11 @@
         Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(u);
         return true;
       }
+      case "import": {
+        const MU = window.MigrationUtils || ChromeUtils.importESModule("resource:///modules/MigrationUtils.sys.mjs").MigrationUtils;
+        MU.showMigrationWizard(window, { entrypoint: "bookmarks" });
+        return true;
+      }
       case "openPrivate": {
         const u = goodUrl(d.url);
         if (!u) return false;
@@ -956,7 +963,7 @@
       if (!webProgress?.isTopLevel || !location) return;
       let spec;
       try { spec = location.spec; } catch (e) { return; }
-      if (!spec.startsWith(START + "#ob=")) return;
+      if (!spec.startsWith(START + "#ob=") && !spec.startsWith(SAVED + "#ob=")) return;
       let d;
       try { d = JSON.parse(decodeURIComponent(location.ref.slice(3))); } catch (e) { log("unreadable request"); return; }
       if (d.c === "openStack") d._browser = browser;
@@ -996,7 +1003,7 @@
     log("took a favorite out from a menu");
     return true;
   }
-  window.obBookmarks = { snapshot, iconOnly, saveStack, openMap, favoriteOf, addFavorite, removeFavorite,
+  window.obBookmarks = { act: async d => { const r = await act(d); write(d.c); return r; }, snapshot, iconOnly, saveStack, openMap, favoriteOf, addFavorite, removeFavorite,
     spaceName: async () => (await current()).t, newShelf: async t => {
     const sg = await shelvesGuid(await current(), true);
     return (await B().insert({ parentGuid: sg, type: B().TYPE_FOLDER, title: String(t || "New shelf").slice(0, 80) })).guid;

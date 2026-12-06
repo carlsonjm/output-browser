@@ -17,6 +17,23 @@
   const startFile = chromeDir.clone();
   startFile.append("start.html");
   const START = Services.io.newFileURI(startFile).spec;
+  // Saved sites (saved.html) and the new tab page, Output's own privileged
+  // page (newtab.html), which reads saved sites, history and search engines
+  // directly. start.html stays the address requests from outside arrive at;
+  // opened plainly (the home page), it shows the new tab page.
+  const SAVED = START.replace(/start\.html$/, "saved.html");
+  const NEWTAB = "chrome://outputbrowser/content/newtab.html";
+  window.obStartURL = START;
+  try {
+    if (!Services.obOutputPagesHandle) {
+      const manifest = chromeDir.clone();
+      manifest.append("chrome.manifest");
+      Services.obOutputPagesHandle = Cc["@mozilla.org/addons/addon-manager-startup;1"]
+        .getService(Ci.amIAddonManagerStartup)
+        .registerChrome(Services.io.newFileURI(manifest), [["content", "outputbrowser", Services.io.newFileURI(chromeDir).spec]]);
+    }
+  } catch (e) { console.log("[output-browser] pages: " + e); }
+  const isStart = spec => spec === NEWTAB || spec.startsWith(NEWTAB + "#") || spec.startsWith(START);
 
   function onReady(fn) {
     if (window.gBrowserInit && gBrowserInit.delayedStartupFinished) { fn(); return; }
@@ -1679,8 +1696,8 @@
     try {
       const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
       const put = why => {
-        if (AboutNewTab.newTabURL === START) return;
-        AboutNewTab.newTabURL = START;
+        if (AboutNewTab.newTabURL === NEWTAB) return;
+        AboutNewTab.newTabURL = NEWTAB;
         log("new tab page: ours (" + why + "), now " + AboutNewTab.newTabURL);
       };
       put("window opened");
@@ -1688,13 +1705,30 @@
         AboutNewTab.__obHeld = true;
         let again = 0;
         Services.obs.addObserver((s, t, url) => {
-          if (url === START) return;
+          if (url === NEWTAB) return;
           if (++again > 20) { log("new tab page: Firefox keeps changing it (" + url + "); left"); return; }
           log("new tab page: Firefox set " + url);
           Services.tm.dispatchToMainThread(() => put("put back"));
         }, "newtab-url-changed");
       }
-      if (window.gInitialPages && !gInitialPages.includes(START)) gInitialPages.push(START);
+      if (window.gInitialPages) for (const u of [START, NEWTAB]) if (!gInitialPages.includes(u)) gInitialPages.push(u);
+      // start.html opened plainly (the home page, an old session) shows the
+      // new tab page in its place.
+      if (!window.__obStartToNewTab) {
+        window.__obStartToNewTab = true;
+        gBrowser.addTabsProgressListener({
+          onLocationChange(browser, wp, req, loc) {
+            if (!wp?.isTopLevel || loc?.spec !== START) return;
+            Services.tm.dispatchToMainThread(() => {
+              try {
+                browser.fixupAndLoadURIString(NEWTAB, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+                  loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY });
+                log("start page: shows the new tab page");
+              } catch (e) { log("start page: " + e); }
+            });
+          },
+        });
+      }
     } catch (e) { log("new tab page: " + e); }
   }
 
@@ -1710,7 +1744,7 @@
     const fresh = t => {
       const b = t.linkedBrowser, spec = b?.currentURI?.spec || "";
       const hist = b?.browsingContext?.sessionHistory?.count ?? b?.sessionHistory?.count ?? 1;
-      return spec.startsWith(START) && hist <= 1 && !t.pinned && !t.group;
+      return isStart(spec) && hist <= 1 && !t.pinned && !t.group;
     };
     const tidy = (w, t, why) => {
       const gb = w.gBrowser;
@@ -1775,7 +1809,7 @@
         log("start tabs (" + why + "): " + [...gb.tabs].map((t, i) => {
           const b = t.linkedBrowser, spec = b?.currentURI?.spec || "";
           const hist = b?.browsingContext?.sessionHistory?.count ?? b?.sessionHistory?.count ?? "?";
-          return i + (t === gb.selectedTab ? "*" : "") + ":" + (spec.startsWith(START) ? "start" : spec.slice(0, 24)) + "/h" + hist +
+          return i + (t === gb.selectedTab ? "*" : "") + ":" + (isStart(spec) ? "start" : spec.slice(0, 24)) + "/h" + hist +
             (t.pinned ? "/pin" : "") + (t.group ? "/grp" : "") + (t.hasAttribute("pending") ? "/lazy" : "");
         }).join(" "));
       }
@@ -1834,9 +1868,9 @@
     catch (e) { log("surface: " + e); }
   }
   window.obOpenOrganiser = () => {
-    const tab = gBrowser.tabs.find(t => t.linkedBrowser?.currentURI?.spec?.startsWith(START));
+    const tab = gBrowser.tabs.find(t => t.linkedBrowser?.currentURI?.spec?.startsWith(SAVED));
     if (tab) gBrowser.selectedTab = tab;
-    else gBrowser.selectedTab = gBrowser.addTrustedTab(START);
+    else gBrowser.selectedTab = gBrowser.addTrustedTab(SAVED);
     log("menu: All saved sites opened");
   };
 
@@ -1846,7 +1880,7 @@
     try { dropStartTabAfterRestore(); } catch (e) { log("start: " + e); }
     loadOrganiser();
     // Our start page shows an empty address, as a new tab should.
-    if (window.gInitialPages && !gInitialPages.includes(START)) gInitialPages.push(START);
+    if (window.gInitialPages) for (const u of [START, NEWTAB]) if (!gInitialPages.includes(u)) gInitialPages.push(u);
     try {
       let search = Services.search;
       for (const url of ["moz-src:///toolkit/components/search/SearchService.sys.mjs",
