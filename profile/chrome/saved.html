@@ -167,7 +167,18 @@ input.inl{flex:1;min-width:0;height:24px;border:0;outline:0;background:none;colo
 .top h1{font-size:28px;font-weight:600;margin:0 10px 0 2px;letter-spacing:-.01em}
 .top .add{height:32px;border-radius:16px;border:0;background:var(--chip);color:var(--sec);font-size:13px;font-weight:500;padding:0 14px;cursor:pointer}
 .top .add:hover{background:var(--hover);color:var(--ghost)}
-.top .find{height:36px;width:280px;border-radius:18px}
+.top .gap{flex:1}
+.top .find{height:32px;width:108px;border-radius:16px;background:var(--chip);transition:width 200ms cubic-bezier(.2,0,0,1);cursor:text}
+.top .find input::placeholder{color:var(--sec)}
+.top .find:focus-within,.top .find.open{width:280px;background:var(--pop)}
+.top .find:not(:focus-within):not(.open) input::placeholder{color:transparent}
+.top .find:not(:focus-within):not(.open)::after{content:"Search";position:absolute;margin-left:21px;font-size:13px;font-weight:500;color:var(--sec);pointer-events:none}
+.top .find{position:relative}
+.top .find:not(:focus-within):not(.open):hover{background:var(--hover)}
+/* The Space pill beside the title: quiet, grey words, a grey pill on hover or open. */
+.top .pill{background:none;color:var(--sec);font-size:13px;font-weight:500;height:32px;padding:0 10px 0 12px;gap:8px}
+.top .pill i{width:7px;height:7px}
+.top .pill:hover,.top .pill.on{background:var(--on);color:var(--ghost)}
 .flbl{font-size:12px;font-weight:600;color:var(--sec);letter-spacing:.02em;padding:0 2px}
 .hits{max-width:760px;margin:6px auto 0}
 .hits .cnt{font-size:12.5px;color:var(--hint);padding:0 8px 8px}
@@ -291,7 +302,7 @@ function render(){
   const was=$("pop"); popScroll=was&&pop&&was.dataset.for===pop.kind+pop.g?was.scrollTop:0;
   const sp=data.space||{t:"Everyday",c:"#6fa8c9"};
   const sy=scrollY;
-  const top=`<div class="top"><h1>Saved sites</h1><button class="add" id="newshelf">+ New shelf</button><button class="add" id="import">Import</button><label class="find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Search saved sites" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>`;
+  const top=`<div class="top"><h1>Saved sites</h1><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button><span class="gap"></span><button class="add" id="newshelf">+ New shelf</button><button class="add" id="import">Import</button><label class="find${find?" open":""}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></svg><input id="find" placeholder="Search saved sites" value="${esc(find)}" spellcheck="false" autocomplete="off"></label></div>`;
   if(find){np.innerHTML=top+hitList();if(keepFind){const f=$("find");f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}if(pop)drawPop();return}
   np.innerHTML=top+`<div class="flbl">Favorites</div>
   <div class="barw" id="barw"><button class="tg${barOpen?" on":""}" id="tg" hidden>${barOpen?"Show less":"Show all"} <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button><div class="bar${barOpen?" open":""}" id="bar" data-to="bar">${data.bar.length?data.bar.map(n=>{
@@ -310,7 +321,7 @@ function render(){
     const add=un?"":adding===s.g?addRow():`<div class="addrow" data-add="${esc(s.g)}">+ Add a site or folder</div>`;
     return `<div class="space${un?"":" shelf"}" id="sp-${esc(s.g)}" data-to="${esc(s.g)}" style="--c:${esc(s.c)}"><div class="sh"${un||renaming===s.g?"":' draggable="true" title="Drag to move this shelf"'}><i></i>${head}<button class="more${pop&&pop.kind==="space"&&pop.g===s.g?" on":""}" data-more="${esc(s.g)}" aria-label="More for ${esc(s.t)}">⋯</button></div>${un&&!find?'<div class="note">Everything imported lands here. Drag things onto a shelf, or make a shelf from a folder with ⋯.</div>':""}${body}${add}</div>`;
   }).join("")}</div>
-  <div class="foot"><button class="pill${pop&&pop.kind==="spaces"?" on":""}" id="pill" style="--c:${esc(sp.c)}"><i></i>${renaming==="space:"+sp.id?`<input id="rename" class="inl" value="${esc(sp.t)}" aria-label="Space name" size="${Math.max(6,sp.t.length)}">`:esc(sp.t)}${(data.spaceWorkspace||{})[sp.id]?`<small>${esc(data.spaceWorkspace[sp.id].t)}</small>`:""}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.5 3 3 3-3"/></svg></button></div>`;
+`;
   pack();
   if(scrollY!==sy) scrollTo(0,sy);
   if(pop) drawPop();
