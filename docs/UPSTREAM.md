@@ -8,7 +8,8 @@ rename or move a window part the frame restyles, and `output.uc.js` logs when
 it can't find one.
 
 Parts of Firefox the frame relies on: the tab strip and `tab-group` element,
-the tab group editor, the address bar's breakout, the session store
+the tab group editor, the address bar's open-results overhang
+(`--urlbar-background-overhang-open`), the session store
 (`window.SessionStore`), the bookmarks service, and the settings-file
 mechanism (`general.config.filename`).
 

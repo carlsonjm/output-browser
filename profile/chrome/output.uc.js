@@ -1805,10 +1805,10 @@
                     doc.querySelector(".urlbarView-row > .urlbarView-row-inner");
         if (!row) return;
         done = true;
-        log("address results edges (x from-to): pill " + r("#urlbar-container") + ", field " + r("#urlbar-background") + ", urlbar " + r(ub) + ", panel " + r(".urlbarView") +
+        log("address results edges (x from-to): pill " + r("#urlbar-container") + ", field " + r(ub.querySelector(".urlbar-background, #urlbar-background")) + ", box " + r(ub.querySelector(".urlbar-input-container, #urlbar-input-container")) + ", urlbar " + r(ub) + ", panel " + r(".urlbarView") +
             ", body " + r(".urlbarView-body-inner") + ", results " + r(".urlbarView-results") + ", row " + r(row.parentNode) + ", highlight " + r(row));
       }, 150);
-    }).observe(ub, { attributes: true, attributeFilter: ["open", "breakout-extend"] });
+    }).observe(ub, { attributes: true, attributeFilter: ["open", "popover-open"] });
   }
   // A window restored at a size made for a larger screen (the BenQ) onto a
   // smaller one (the Tablet's own) shrinks to fit the screen it opened on.
