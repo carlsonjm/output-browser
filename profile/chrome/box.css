@@ -35,7 +35,11 @@ h3 { font-size: 20px; font-weight: 600; }
 .mid { flex: 1; display: flex; gap: 16px; min-height: 0; }
 nav { width: 200px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: none; }
 .pl { height: 40px; border-radius: 20px; display: flex; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 14px; color: var(--soft); flex: none; white-space: nowrap; overflow: hidden; }
-.pl span { overflow: hidden; text-overflow: ellipsis; }
+.pl span { overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.pl.drive { height: 52px; border-radius: 26px; }
+.pl small { display: block; font-size: 12px; color: var(--sec); font-weight: 400; margin-top: 1px; }
+.pl[on] small { color: inherit; opacity: .75; }
+nav hr { border: none; height: 1px; background: var(--k-3a3a3c); margin: 6px 14px; flex: none; }
 .pl:hover { background: var(--fill); }
 .pl[on] { background: var(--ob-accent); color: var(--ob-on-accent); font-weight: 600; }
 .well { flex: 1; background: var(--well); border-radius: 18px; padding: 8px; display: flex; flex-direction: column; min-width: 0; }

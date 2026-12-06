@@ -18,7 +18,8 @@
     video: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
     home: "M3 11l9-7 9 7v9H3z",
     recent: ring(12, 12, 9) + "M12 7v5l3 2",
-    drive: "M4 7h16v12H4zM8 7V5h8v2",
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+    drive: "M3 14l2.5-8h13l2.5 8v4H3zM3 14h18M17 16h.01",
     root: "M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",
     folder: "M3 6h7l2 2h9v11H3z",
     file: "M6 3h9l4 4v14H6zM14 3v5h5",
@@ -68,10 +69,12 @@
   };
   const bytes = n => n < 1024 ? n + " B" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB" : (n / 1073741824).toFixed(1) + " GB";
 
-  // Drives: one entry per disk mounted under /run/media, /media or /mnt,
-  // named by its label. Folders bound in from elsewhere (Steam's, for one),
+  // Drives: the system disk and one entry per disk mounted under /run/media,
+  // /media or /mnt, named by its label. Folders bound in from elsewhere (Steam's, for one),
   // mounts inside another drive or inside home, and a disk mounted twice are
   // left out, as is a folder there that holds no disk.
+  // Free space as KDE writes it: 640.91 GiB.
+  const gib = n => { const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(2) : n) + " " + u[i]; };
   async function drives(user, home) {
     const unesc = t => t.replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8)));
     // /proc and /run/udev files report no size, so each read sets its own limit.
@@ -106,16 +109,21 @@
       const dash = f.indexOf("-");
       if (f.length < 7 || dash < 6) continue;
       const devNum = f[2], root = unesc(f[3]), at = unesc(f[4]), source = f[dash + 2] || "";
-      if (root !== "/" || !source.startsWith("/dev/")) continue;
-      if (!/^\/(run\/media|media|mnt)\//.test(at)) continue;
-      if (at === home || at.startsWith(home + "/")) continue;
+      if (!source.startsWith("/dev/")) continue;
+      // The system disk, and disks mounted for the person; a btrfs volume
+      // may be mounted by its subvolume, but a folder bound in is not a disk.
+      if (at !== "/" && !/^\/(run\/media|media|mnt)\//.test(at)) continue;
+      if (at !== "/" && root !== "/" && !/^\/@[^/]*$/.test(root)) continue;
+      if (at !== "/" && (at === home || at.startsWith(home + "/"))) continue;
       found.push({ devNum, at, source });
     }
     const out = [], seen = new Set();
     for (const m of found.sort((a, b) => a.at.length - b.at.length)) {
-      if (seen.has(m.devNum) || out.some(o => m.at.startsWith(o.path + "/"))) continue;
+      if (seen.has(m.devNum) || out.some(o => o.path !== "/" && m.at.startsWith(o.path + "/"))) continue;
       seen.add(m.devNum);
-      out.push({ path: m.at, label: (await label(m.devNum, m.source)) || baseName(m.at) });
+      let free = "";
+      try { const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); f.initWithPath(m.at); free = gib(f.diskSpaceAvailable) + " free"; } catch (e) {}
+      out.push({ path: m.at, label: (await label(m.devNum, m.source)) || (m.at === "/" ? "System disk" : baseName(m.at)), free });
     }
     if (!text) {
       // Without the mount list, a folder with something in it stands in.
@@ -172,26 +180,49 @@
     const acts = el("div", "acts");
     sheet.append(top, mid, acts);
 
-    // Places: the system's own folders, then drives and Recent.
-    const places = [];
-    const add = (label, path, icon) => { if (path && !places.some(p => p.path === path)) places.push({ label, path, icon }); };
-    add("Downloads", special("DfltDwnld") || special("XDGDwnld"), I.down);
-    add("Documents", special("XDGDocs") || special("Docs"), I.docs);
-    add("Desktop", special("XDGDesk") || special("Desk"), I.desk);
-    add("Pictures", special("XDGPict") || special("Pict"), I.pict);
-    add("Music", special("XDGMusic"), I.music);
-    add("Videos", special("XDGVids"), I.video);
-    add("Home", home, I.home);
-    const kept = [];
-    for (const p of places) if (p.path === home || (p.path !== home && await isDir(p.path))) kept.push(p);
-    places.length = 0; places.push(...kept);
-    const user = baseName(home);
-    for (const d of await drives(user, home)) add(d.label + " (drive)", d.path, I.drive);
+    // Places as the desktop lists them in Files and Dolphin: Recent, the
+    // folders in KDE's places file in its order (hidden ones left out), then
+    // a line and the drives with their free space. Without that file, KDE's
+    // standard folders stand in.
     const RECENT = "recent";
-    if (!save && !folderMode) places.push({ label: "Recent", path: RECENT, icon: I.recent });
+    const places = [];
+    const add = (label, path, icon, more) => { if (path && !places.some(p => p.path === path)) places.push(Object.assign({ label, path, icon }, more)); };
+    if (!save && !folderMode) add("Recent", RECENT, I.recent);
+    const trash = pathJoin(home, ".local", "share", "Trash", "files");
+    const ICON = { "user-home": I.home, "user-desktop": I.desk, "folder-documents": I.docs, "folder-download": I.down, "folder-downloads": I.down,
+      "folder-pictures": I.pict, "folder-image": I.pict, "folder-music": I.music, "folder-videos": I.video, "user-trash": I.trash };
+    const named = path => path === home ? "Home" : [["XDGDesk", "Desktop"], ["XDGDocs", "Documents"], ["DfltDwnld", "Downloads"], ["XDGDwnld", "Downloads"],
+      ["XDGMusic", "Music"], ["XDGPict", "Pictures"], ["XDGVids", "Videos"]].find(([k]) => special(k) === path)?.[1] || "";
+    const fromKde = [];
+    try {
+      const xml = new DOMParser().parseFromString(await IOUtils.readUTF8(pathJoin(home, ".local", "share", "user-places.xbel")), "application/xml");
+      for (const b of xml.documentElement.children) {
+        if (b.localName !== "bookmark") continue;
+        const meta = n => b.getElementsByTagName(n)[0]?.textContent || "";
+        if (meta("IsHidden") === "true" || meta("OnlyInApp") || meta("UDI")) continue;
+        const href = b.getAttribute("href") || "";
+        let path = "";
+        if (href.startsWith("trash:")) path = trash;
+        else if (href.startsWith("file://")) { try { path = Services.io.newURI(href).QueryInterface(Ci.nsIFileURL).file.path; } catch (e) {} }
+        if (!path) continue;
+        const title = b.getElementsByTagName("title")[0]?.textContent || baseName(path);
+        const iconName = b.getElementsByTagName("bookmark:icon")[0]?.getAttribute("name") || [...b.getElementsByTagName("*")].find(e => e.localName === "icon")?.getAttribute("name") || "";
+        fromKde.push({ path, label: path === trash ? "Trash" : meta("isSystemItem") === "true" ? (named(path) || title) : title, icon: ICON[iconName] || (path === trash ? I.trash : path === home ? I.home : I.folder) });
+      }
+    } catch (e) {}
+    const list = fromKde.length ? fromKde : [[home, I.home], [special("XDGDocs"), I.docs], [special("DfltDwnld") || special("XDGDwnld"), I.down], [special("XDGPict"), I.pict], [trash, I.trash]]
+      .map(([path, icon]) => ({ path, icon, label: path === trash ? "Trash" : named(path) || baseName(path || "") }));
+    for (const p of list) {
+      // Trash holds files to open again, not a place to save into.
+      if (!p.path || (p.path === trash && (save || folderMode))) continue;
+      if (p.path === home || await isDir(p.path)) add(p.label, p.path, p.icon);
+    }
+    const user = baseName(home);
+    let firstDrive = true;
+    for (const d of await drives(user, home)) { add(d.label, d.path, I.drive, { free: d.free, line: firstDrive }); firstDrive = false; }
 
     let dir = "", items = [], chosen = new Set(), newRow = null, asking = null;
-    const startAt = A.dir || (() => { try { return P().getStringPref(LAST, ""); } catch (e) { return ""; } })() || places[0]?.path || home;
+    const startAt = A.dir || (() => { try { return P().getStringPref(LAST, ""); } catch (e) { return ""; } })() || special("DfltDwnld") || special("XDGDwnld") || home;
     const nameField = save ? el("input") : null;
     const chosenText = el("span", "grow");
     const go = el("button", "btn go", okLabel);
@@ -203,7 +234,10 @@
         : places.filter(p => p.path !== RECENT && (dir === p.path || dir.startsWith(p.path.replace(/\/$/, "") + "/"))).sort((a, b) => b.path.length - a.path.length)[0];
       for (const p of places) {
         const b = button("pl", null, () => openDir(p.path));
-        b.append(svg(p.icon), el("span", null, p.label));
+        if (p.line) nav.append(el("hr"));
+        const tx = el("span", null, p.label);
+        if (p.free) { b.classList.add("drive"); tx.append(el("small", null, p.free)); }
+        b.append(svg(p.icon), tx);
         b.title = p.path === RECENT ? "Files you opened lately" : p.path;
         b.toggleAttribute("on", p === here);
         nav.append(b);
@@ -215,14 +249,16 @@
       const path = el("div", "path");
       if (dir === RECENT) path.append(el("b", "here", "Recent"));
       else {
-        const underHome = dir === home || dir.startsWith(home + "/");
+        // The path starts from Trash, Home or the whole computer.
+        const inTrash = dir === trash || dir.startsWith(trash + "/");
+        const base = inTrash ? trash : dir === home || dir.startsWith(home + "/") ? home : "/";
         const parts = [];
         let cur = dir;
-        while (cur && cur !== "/" && (!underHome || cur !== home)) { parts.unshift(cur); cur = parentOf(cur); }
-        parts.unshift(underHome ? home : "/");
+        while (cur && cur !== "/" && cur !== base) { parts.unshift(cur); cur = parentOf(cur); }
+        parts.unshift(base);
         parts.forEach((p, i) => {
           if (i) path.append(svg(I.chev));
-          const label = i === 0 ? (underHome ? "Home" : "Computer") : baseName(p);
+          const label = i === 0 ? (inTrash ? "Trash" : base === home ? "Home" : "Computer") : baseName(p);
           const b = button(i === parts.length - 1 ? "here" : "", label, () => openDir(p));
           path.append(b);
         });
@@ -302,7 +338,7 @@
         r.addEventListener("dblclick", () => { if (!it.dir && !save) { chosen = new Set([it.path]); accept(); } });
         rows.append(r);
       }
-      if (!list.length && !newRow) rows.append(el("p", "note", term ? "Nothing here is called that." : dir === RECENT ? "Nothing opened lately." : "This folder is empty."));
+      if (!list.length && !newRow) rows.append(el("p", "note", term ? "Nothing here is called that." : dir === RECENT ? "Nothing opened lately." : folderMode && items.length ? "No folders here." : "This folder is empty."));
       note.textContent = "";
       if (folderMode) note.textContent = "Only folders are shown.";
       else if (save) note.textContent = items.some(it => !it.dir) ? "Files show dimmed: only a folder can be opened here." : "";
@@ -331,7 +367,7 @@
       dir = path; newRow = null; q.value = "";
       if (!many) chosen.clear();
       items = got.sort((a, b) => dir === RECENT ? b.time - a.time : (b.dir - a.dir) || (b.time - a.time));
-      q.placeholder = "Find in " + (dir === RECENT ? "Recent" : dir === home ? "Home" : baseName(dir));
+      q.placeholder = "Find in " + (dir === RECENT ? "Recent" : dir === home ? "Home" : dir === trash ? "Trash" : dir === "/" ? "Computer" : baseName(dir));
       drawPlaces(); drawCrumbs(); drawRows();
       rows.scrollTop = 0;
     }
