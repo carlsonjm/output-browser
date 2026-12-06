@@ -1234,7 +1234,7 @@
     if (Services.__obImportLook) return;
     Services.__obImportLook = true;
     const CSS = `
-      #browser-profile-selector, button#browser-profile-selector { background: #2c2c2e !important; color: #f8f8ff !important;
+      #browser-profile-selector, button#browser-profile-selector { appearance: none !important; background-image: none !important; background: #2c2c2e !important; color: #f8f8ff !important;
         border: 1px solid transparent !important; outline: none !important; box-shadow: none !important; border-radius: 16px !important; }
       #browser-profile-selector:hover, #browser-profile-selector[open], #browser-profile-selector:focus-visible { background: #3a3a3c !important; border-color: #4a4a52 !important; }
       :host, :root { --color-accent-primary: #f8f8ff; --color-accent-primary-hover: #ffffff; --color-accent-primary-active: #e8e8ef;
@@ -1242,6 +1242,25 @@
         --button-background-color-primary-hover: #ffffff; --button-background-color-primary-active: #e8e8ef;
         --checkbox-checked-bgcolor: #f8f8ff; --checkbox-checked-color: #141414; --color-accent-primary-selected: #3a3a3c; accent-color: #f8f8ff; }
       button:hover, button:focus-visible { outline-color: #6a6a72 !important; }`;
+    // What the picker really draws with, for the log: its own colours, and
+    // whatever sits on top of it at its middle.
+    const measure = (root, tries) => {
+      setTimeout(() => {
+        try {
+          const b = root.querySelector("#browser-profile-selector");
+          const win = root.ownerDocument.defaultView;
+          if (!b || !b.getBoundingClientRect().width) { if (tries < 20) measure(root, tries + 1); return; }
+          const cs = win.getComputedStyle(b), r = b.getBoundingClientRect();
+          const top = root.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).slice(0, 4)
+            .map(e => `${e.localName}${e.id ? "#" + e.id : ""}${e.className && typeof e.className === "string" ? "." + e.className.split(" ").join(".") : ""} bg ${win.getComputedStyle(e).backgroundColor}`);
+          const before = win.getComputedStyle(b, "::before"), after = win.getComputedStyle(b, "::after");
+          console.log("[output-browser] import dialog: picker bg " + cs.backgroundColor + ", image " + cs.backgroundImage.slice(0, 80) +
+            ", border " + cs.borderTopColor + ", outline " + cs.outlineStyle + " " + cs.outlineColor + ", appearance " + cs.appearance +
+            ", ::before " + before.backgroundColor + ", ::after " + after.backgroundColor + "; attrs [" + [...b.attributes].map(a => a.name + "=" + a.value).join(" ").slice(0, 160) +
+            "]; on top: " + top.join(" > ") + "; doc " + root.ownerDocument.documentURI);
+        } catch (e) { console.log("[output-browser] import dialog: measure: " + e); }
+      }, 400);
+    };
     const dress = doc => {
       const add = root => {
         if (!root || root.querySelector?.("style[data-ob]")) return false;
@@ -1255,7 +1274,7 @@
         add(doc);
         const w = doc.querySelector("migration-wizard");
         const done = w?.shadowRoot && add(w.shadowRoot);
-        if (done) { console.log("[output-browser] import dialog: Output's look"); return; }
+        if (done) { console.log("[output-browser] import dialog: Output's look"); measure(w.shadowRoot, 0); return; }
         if (++n < 60 && !w?.shadowRoot?.querySelector("style[data-ob]")) setTimeout(look, 100);
       };
       look();
