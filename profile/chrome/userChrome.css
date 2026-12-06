@@ -931,7 +931,6 @@
 #urlbar[open] { overflow: visible !important; }
 #urlbar[open]:not([ob-surface]) #urlbar-background { border-radius: 16px !important; }
 .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { padding-block-end: 0 !important; margin-block-end: 0 !important; }
-.urlbarView-row:last-child > .urlbarView-row-inner { border-end-start-radius: 16px !important; border-end-end-radius: 16px !important; }
 /* A result's highlight runs the full width of the panel, so its edges meet
    the address field's edges; the panel's rounded foot trims the last one.
    The row's words and icon stay where they were. */
@@ -945,6 +944,19 @@
 .urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 0 !important; }
 .urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 0 !important; }
 .urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator) { color: #8e8e96 !important; }
+/* The last result showing sits on the panel's rounded foot, so its
+   highlight, at rest, under the pointer or chosen, takes the foot's corners.
+   It is the last row with no showing row after it, as Firefox keeps hidden
+   rows in the list. The panel and the list trim to the same foot behind it. */
+.urlbarView { overflow-clip-margin: 0px !important; }
+.urlbarView-results { border-end-start-radius: 16px !important; border-end-end-radius: 16px !important; }
+.urlbarView-row:not([hidden]):not(:has(~ .urlbarView-row:not([hidden]))) { padding-block-end: 0 !important; }
+.urlbarView-row:not([hidden]):not(:has(~ .urlbarView-row:not([hidden]))),
+.urlbarView-row:not([hidden]):not(:has(~ .urlbarView-row:not([hidden]))) > .urlbarView-row-inner,
+.urlbarView-row:not([hidden]):not(:has(~ .urlbarView-row:not([hidden]))):is(:hover, [selected], [aria-selected="true"]) > .urlbarView-row-inner,
+.urlbarView-row:not([hidden]):not(:has(~ .urlbarView-row:not([hidden]))) > .urlbarView-row-inner[selected] {
+  border-radius: 0 0 16px 16px !important;
+}
 .urlbarView-row:is([selected], [aria-selected="true"]) :is(.urlbarView-url, .urlbarView-action, .urlbarView-title) { color: var(--ob-ghost) !important; }
 .urlbarView-row[type="switchtab"] .urlbarView-action {
   border: 0 !important; background: #3c3c3c !important; color: var(--ob-sec) !important;
