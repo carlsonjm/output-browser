@@ -1176,3 +1176,17 @@
 #TabsToolbar { transition: margin-top 180ms cubic-bezier(.2,0,0,1), opacity 140ms linear; }
 #navigator-toolbox[ob-scrolled-away] #TabsToolbar { margin-top: -50px !important; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #TabsToolbar { transition: none; } }
+
+/* ---- Firefox's import dialog (opened from Saved sites and Settings): the
+   browser picker takes Output's flat grey, never Firefox's purple. */
+@-moz-document url-prefix("chrome://browser/content/migration/") {
+  migration-wizard::part(profile-selector) {
+    background: #2c2c2e !important; color: #f8f8ff !important;
+    border: 1px solid transparent !important; outline: none !important;
+    border-radius: 16px !important; box-shadow: none !important;
+  }
+  migration-wizard::part(profile-selector):hover { background: #3a3a3c !important; }
+  migration-wizard::part(profile-selector):is(:active, [open], :focus-visible) { background: #3a3a3c !important; border-color: #4a4a52 !important; }
+  :root { --color-accent-primary: #f8f8ff !important; --color-accent-primary-hover: #ffffff !important;
+    --color-accent-primary-active: #e8e8ef !important; --focus-outline-color: #6a6a72 !important; }
+}
