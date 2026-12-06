@@ -63,6 +63,7 @@ chmod +x "$DEST/refresh-firefox.sh"
 "$DEST/refresh-firefox.sh"
 mkdir -p "$DEST/profile/chrome"
 cp "$HERE"/profile/chrome/* "$DEST/profile/chrome/"
+git -C "$HERE" rev-parse --short HEAD > "$DEST/profile/chrome/version.txt" 2>/dev/null || true
 # Firefox keeps compiled copies of the code it loads; drop them so the files
 # just copied are the ones it runs.
 rm -rf "$DEST/profile/startupCache"
