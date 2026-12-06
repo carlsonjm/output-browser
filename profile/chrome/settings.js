@@ -221,11 +221,13 @@
           set: v => set("outputbrowser.newtab.url", v === "own" ? null : v === "blank" ? "about:blank" : "https://") }),
         text("New tab address", "The page every new tab opens", "outputbrowser.newtab.url", "", {
           show: () => { const h = get("outputbrowser.newtab.url", ""); return !!h && h !== "about:blank"; }, placeholder: "https://…" }),
-        btn("Default browser", "Output opens your links", async () => {
+        // Sets the default only when tapped; drawing the row only reads it.
+        btn("Default browser", "Output opens your links", async () => { const s = await shell(); let d = false; try { d = s?.isDefaultBrowser(false, false); } catch (e) {} return d ? "Output is default" : "Make default"; }, async () => {
           const s = await shell(); if (!s) return;
+          try { if (s.isDefaultBrowser(false, false)) return; } catch (e) {}
           try { s.setDefaultBrowser(false); } catch (e) { log("default: " + e); }
           setTimeout(draw, 800);
-        }, { label: async () => { const s = await shell(); let d = false; try { d = s?.isDefaultBrowser(false, false); } catch (e) {} return d ? "Output is default" : "Make default"; } }),
+        }),
         btn("Import browser data", "Bookmarks, passwords and history from another browser", "Import…", () => {
           const w = win();
           try { (w.MigrationUtils || imp("resource:///modules/MigrationUtils.sys.mjs").MigrationUtils).showMigrationWizard(w, { tabModal: true, entrypoint: undefined }); }
