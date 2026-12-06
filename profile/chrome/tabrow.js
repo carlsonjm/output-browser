@@ -150,9 +150,10 @@
   });
   function place() {
     const c = (chev.hidden ? doc.getElementById("ob-tabs") : chev).getBoundingClientRect();
-    // The sheet's own padding sits outside the button's edge, so the search
-    // field lines up with the button and the sheet closes up to the frame.
-    sheet.style.left = Math.max(0, Math.round(c.left) - 8) + "px";
+    // The sheet's left edge meets the page's left edge exactly: no strip of
+    // frame between them, and nothing of the page's corner showing past it.
+    const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect();
+    sheet.style.left = Math.round(page?.width ? page.left : c.left) + "px";
     sheet.style.top = Math.round(c.bottom + 6) + "px";
     sheet.style.maxHeight = Math.max(200, Math.round(window.innerHeight - c.bottom - 22)) + "px";
   }
