@@ -1254,13 +1254,40 @@
       #browser-profile-selector:hover { background-color: #3a3a3c !important; }
       #browser-profile-selector:is(:active, [open], [aria-expanded="true"]) { background-color: #444448 !important; }
       #browser-profile-selector:focus-visible { outline-color: #6a6a72 !important; }
-      panel-item.selected { background-color: #444448 !important; color: #f8f8ff !important; }`;
+      /* The picker's list: the row under the pointer is the one rounded
+         fill; the current choice carries a check at its end instead of a
+         second, square fill. The fill is see-through so the check shows
+         when the pointer is on the current choice. */
+      panel-item { --button-background-color-menu-hover: rgba(248, 248, 255, .09) !important;
+        --button-background-color-menu-active: rgba(248, 248, 255, .15) !important;
+        --button-text-color-menu-hover: #f8f8ff !important; --button-text-color-menu-active: #f8f8ff !important; }
+      panel-item.selected { background-color: transparent !important; color: #f8f8ff !important;
+        background-image: url("chrome://global/skin/icons/check.svg") !important; background-repeat: no-repeat !important;
+        background-size: 16px !important; background-position: right 20px center !important;
+        -moz-context-properties: fill !important; fill: #f8f8ff !important; }
+      panel-item.selected:dir(rtl) { background-position: left 20px center !important; }`;
     const URI = "data:text/css;charset=utf-8," + encodeURIComponent(CSS);
     const dress = d => {
       const win = d.defaultView;
       if (!win || win.__obImportSheet) return;
       win.windowUtils.loadSheetUsingURIString(URI, win.windowUtils.AGENT_SHEET);
       win.__obImportSheet = true;
+      // The rows that import from a file carry Firefox's logo; they take a
+      // plain page icon in the text's colour. The wizard rebuilds its rows
+      // as it learns what can be imported, so this follows each rebuild.
+      const plain = () => {
+        const sr = d.querySelector("migration-wizard")?.shadowRoot;
+        if (!sr) return false;
+        for (const it of sr.querySelectorAll('panel-item[type="file"]')) {
+          const b = it.shadowRoot?.querySelector("button");
+          if (b && !b.style.backgroundImage.includes("page-portrait")) b.style.backgroundImage = 'url("chrome://global/skin/icons/page-portrait.svg")';
+        }
+        if (!win.__obImportRows) { win.__obImportRows = new win.MutationObserver(plain); win.__obImportRows.observe(sr, { childList: true, subtree: true }); }
+        return true;
+      };
+      let m = 0;
+      const rows = () => { try { if (!plain() && ++m < 40) win.setTimeout(rows, 150); } catch (e) { console.log("[output-browser] import dialog: rows: " + e); } };
+      rows();
       // For the log: the colours the picker now has at rest and under the pointer.
       let n = 0;
       const report = () => {
