@@ -1153,6 +1153,7 @@
 #ob-tabsheet .ob-find input:is(:focus, :focus-visible, :hover) { border: 0 !important; box-shadow: none !important; outline: none !important; }
 #ob-tabsheet .ob-find input::placeholder { color: var(--ob-sec); }
 #ob-tabsheet .ob-tl { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#ob-tabsheet .ob-tr + .ob-tr { margin-top: 2px; }
 #ob-tabsheet .ob-tr { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; border-radius: 12px; }
 #ob-tabsheet .ob-tr:hover, #ob-tabsheet .ob-tr[ob-pick] { background: #2e2e2e; }
 #ob-tabsheet .ob-tr[ob-on] { background: #383838; }
