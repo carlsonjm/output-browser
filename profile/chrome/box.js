@@ -69,42 +69,64 @@
   const bytes = n => n < 1024 ? n + " B" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB" : (n / 1073741824).toFixed(1) + " GB";
 
   // Drives: one entry per disk mounted under /run/media, /media or /mnt,
-  // named by its label. A folder there that holds no mounted disk is left out,
-  // and a disk mounted twice shows once.
-  async function drives(user) {
+  // named by its label. Folders bound in from elsewhere (Steam's, for one),
+  // mounts inside another drive or inside home, and a disk mounted twice are
+  // left out, as is a folder there that holds no disk.
+  async function drives(user, home) {
     const unesc = t => t.replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8)));
-    // /proc files report no size, so the read sets its own limit.
-    const readProc = async p => { try { return new TextDecoder().decode(await IOUtils.read(p, { maxBytes: 1 << 20 })); } catch (e) { return ""; } };
-    const text = await readProc("/proc/self/mounts") || await readProc("/proc/mounts");
-    const labels = new Map();
+    // /proc and /run/udev files report no size, so each read sets its own limit.
+    const readSys = async p => { try { return new TextDecoder().decode(await IOUtils.read(p, { maxBytes: 1 << 20 })); } catch (e) { return ""; } };
+    const text = await readSys("/proc/self/mountinfo");
+    // The label udev read from the disk, else the name in /dev/disk/by-label.
+    const byLabel = new Map();
     try {
       for (const l of await IOUtils.getChildren("/dev/disk/by-label")) {
         try {
           const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); f.initWithPath(l);
-          labels.set(f.target, unesc(baseName(l).replace(/\\x([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)))));
+          let t = f.target || "";
+          if (t && !t.startsWith("/")) {
+            const parts = parentOf(l).split("/");
+            for (const bit of t.split("/")) { if (bit === "..") parts.pop(); else if (bit && bit !== ".") parts.push(bit); }
+            t = parts.join("/") || "/";
+          }
+          byLabel.set(baseName(t), baseName(l).replace(/\\x([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))));
         } catch (e) {}
       }
     } catch (e) {}
-    const out = [], seen = new Set();
+    const label = async (devNum, source) => {
+      const udev = await readSys("/run/udev/data/b" + devNum);
+      const m = /^E:ID_FS_LABEL=(.+)$/m.exec(udev);
+      if (m) return m[1].replace(/\\x([0-9a-f]{2})/gi, (x, h) => String.fromCharCode(parseInt(h, 16)));
+      return byLabel.get(baseName(source)) || "";
+    };
+    const found = [];
     for (const line of text.split("\n")) {
-      const [dev, at] = line.split(" ");
-      if (!dev?.startsWith("/dev/") || !at) continue;
-      const path = unesc(at);
-      if (!/^\/(run\/media|media|mnt)\//.test(path) || seen.has(dev)) continue;
-      seen.add(dev);
-      let real = dev;
-      try { const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); f.initWithPath(dev); real = f.target || dev; } catch (e) {}
-      out.push({ path, label: labels.get(real) || labels.get(dev) || baseName(path) });
+      // id parent major:minor root mountpoint options [optional] - type source super
+      const f = line.split(" ");
+      const dash = f.indexOf("-");
+      if (f.length < 7 || dash < 6) continue;
+      const devNum = f[2], root = unesc(f[3]), at = unesc(f[4]), source = f[dash + 2] || "";
+      if (root !== "/" || !source.startsWith("/dev/")) continue;
+      if (!/^\/(run\/media|media|mnt)\//.test(at)) continue;
+      if (at === home || at.startsWith(home + "/")) continue;
+      found.push({ devNum, at, source });
+    }
+    const out = [], seen = new Set();
+    for (const m of found.sort((a, b) => a.at.length - b.at.length)) {
+      if (seen.has(m.devNum) || out.some(o => m.at.startsWith(o.path + "/"))) continue;
+      seen.add(m.devNum);
+      out.push({ path: m.at, label: (await label(m.devNum, m.source)) || baseName(m.at) });
     }
     if (!text) {
       // Without the mount list, a folder with something in it stands in.
       log("drives: the mount list couldn't be read");
-      for (const root of ["/run/media/" + user, "/media/" + user, "/mnt"]) {
+      for (const r of ["/run/media/" + user, "/media/" + user, "/mnt"]) {
         let kids = [];
-        try { kids = await IOUtils.getChildren(root); } catch (e) { continue; }
+        try { kids = await IOUtils.getChildren(r); } catch (e) { continue; }
         for (const k of kids) { try { if ((await IOUtils.getChildren(k)).length) out.push({ path: k, label: baseName(k) }); } catch (e) {} }
       }
     }
+    for (const d of out) log("drive " + d.label + " at " + d.path);
     return out;
   }
 
@@ -164,7 +186,7 @@
     for (const p of places) if (p.path === home || (p.path !== home && await isDir(p.path))) kept.push(p);
     places.length = 0; places.push(...kept);
     const user = baseName(home);
-    for (const d of await drives(user)) add(d.label + " (drive)", d.path, I.drive);
+    for (const d of await drives(user, home)) add(d.label + " (drive)", d.path, I.drive);
     const RECENT = "recent";
     if (!save && !folderMode) places.push({ label: "Recent", path: RECENT, icon: I.recent });
 
