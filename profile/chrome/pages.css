@@ -31,7 +31,7 @@ h2 { font-size: 13px; font-weight: 600; color: var(--sec); margin: 18px 4px 8px;
 .row:hover .x.hov { visibility: visible; }
 svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .empty { padding: 28px; text-align: center; color: var(--sec); }
-.menu { position: fixed; z-index: 9; background: var(--k-2b2b2b); border: 1px solid var(--line); border-radius: 14px; padding: 5px; min-width: 220px; }
+.menu { position: fixed; z-index: 9; background: var(--k-2b2b2b); border: 1px solid var(--line); border-radius: 14px; padding: 5px; min-width: 220px; overscroll-behavior: contain; }
 .menu button { display: flex; justify-content: flex-start; width: 100%; height: 34px; border-radius: 9px; padding: 0 10px; gap: 9px; background: none; font-size: 13px; }
 .menu button:hover { background: var(--line); }
 .menu .red { color: var(--red); }
@@ -49,3 +49,12 @@ svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width:
 .menu .ask { padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 260px; }
 .menu .ask p { flex: 1 1 100%; margin: 0 0 2px; font-size: 12px; color: var(--sec); }
 .menu .ask button { width: auto; flex: 1; justify-content: center; }
+/* A step that can't be undone asks first, in a sheet over the page. */
+.veil { position: fixed; inset: 0; z-index: 20; background: var(--k-20-20-20-p55); display: grid; place-items: center; padding: 16px; }
+.asksheet { width: 380px; max-width: 100%; background: var(--k-2b2b2b); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.asksheet b { font-size: 16px; font-weight: 600; color: var(--ghost); }
+.asksheet p { font-size: 13px; color: var(--sec); line-height: 1.4; }
+.asksheet .acts { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 0; }
+.veil .asksheet .btn { height: 36px; border-radius: 18px; padding: 0 18px; font-size: 13px; }
+.veil .asksheet .btn.red { background: var(--k-3a2226); color: var(--red); }
+.veil .asksheet .btn[disabled] { opacity: .5; }

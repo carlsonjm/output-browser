@@ -71,14 +71,52 @@ const OB = (() => {
       m.append(b);
     }
     document.body.append(m);
+    // A list longer than the page (every font on the computer) is as tall as
+    // the page allows and scrolls inside itself. It is placed after that
+    // limit, and never above or left of the page: placed by its full height
+    // it would sit far above the top edge, open but out of sight.
+    m.style.maxHeight = Math.max(120, innerHeight - 16) + "px";
+    m.style.overflowY = "auto";
     const r = m.getBoundingClientRect();
-    m.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
-    m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+    m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + "px";
+    m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + "px";
     openMenu = m;
+    return m;
   }
   function closeMenu() { openMenu?.remove(); openMenu = null; }
   addEventListener("click", closeMenu);
-  addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+  addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); closeAsk(); } });
+  // A step that can't be undone asks first: a sheet in the middle of the
+  // page with the question, Cancel and the step. It sits over the whole
+  // page, outside anything a page redraws, so it stays until it is answered.
+  // The step's button takes no tap for the sheet's first moments, so the tap
+  // that opened the sheet can never also answer it.
+  let openAsk = null;
+  function closeAsk() { openAsk?.remove(); openAsk = null; }
+  function ask(title, detail, yesLabel, fn) {
+    closeMenu(); closeAsk();
+    const veil = el("div", "veil"), card = el("div", "asksheet");
+    const note = el("p", null, detail || "This can't be undone.");
+    const opened = Date.now();
+    const no = button("btn", "Cancel", () => { log("asked \"" + title + "\": cancelled"); closeAsk(); });
+    const yes = button("btn red", yesLabel, async () => {
+      if (Date.now() - opened < 400 || yes.disabled) return;
+      yes.disabled = no.disabled = true;
+      log("asked \"" + title + "\": yes");
+      try { await fn(); if (openAsk === veil) closeAsk(); }
+      catch (e) { log(e); note.textContent = "That didn't work: " + (e.message || String(e)); no.disabled = false; }
+    });
+    const acts = el("div", "acts");
+    acts.append(no, yes);
+    card.append(el("b", null, title), note, acts);
+    card.addEventListener("click", ev => ev.stopPropagation());
+    veil.addEventListener("click", ev => { ev.stopPropagation(); if (!no.disabled) { log("asked \"" + title + "\": cancelled"); closeAsk(); } });
+    veil.append(card);
+    document.body.append(veil);
+    openAsk = veil;
+    const r = card.getBoundingClientRect();
+    log("asked \"" + title + "\": sheet at " + Math.round(r.left) + "," + Math.round(r.top) + " " + Math.round(r.width) + "x" + Math.round(r.height) + " in " + innerWidth + "x" + innerHeight);
+  }
   // Scrolling the page closes a menu; scrolling inside a long menu (a list of
   // fonts) doesn't.
   addEventListener("scroll", e => { if (!openMenu || !openMenu.contains(e.target)) closeMenu(); }, true);
@@ -102,5 +140,5 @@ const OB = (() => {
     }
     return null;
   }
-  return { imp, win, log, search, icon, el, button, copy, host, favicon, menu, closeMenu, day, time, size };
+  return { imp, win, log, search, icon, el, button, copy, host, favicon, menu, closeMenu, ask, day, time, size };
 })();

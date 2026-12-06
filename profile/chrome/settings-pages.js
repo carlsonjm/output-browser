@@ -35,21 +35,9 @@
   }
   const pill = (label, fn, cls) => button("btn" + (cls ? " " + cls : ""), label, fn);
   const iconBtn = (d, label, fn) => { const b = button("x", [svg(d)], fn); b.setAttribute("aria-label", label); b.title = label; return b; };
-  // A step that can't be undone asks first: the button gives way to a
-  // question with Cancel beside the step itself.
-  function sure(label, again, fn, cls) {
-    const box = el("div", "ask");
-    const b = pill(label, () => {
-      const no = pill("Cancel", () => { box.replaceChildren(b); });
-      const yes = pill(again, async () => {
-        yes.disabled = no.disabled = true;
-        try { await fn(); box.replaceChildren(b); } catch (e) { log("settings: " + e); yes.textContent = e.message || String(e); no.disabled = false; }
-      }, "red");
-      box.replaceChildren(el("span", "q", "Can't be undone."), no, yes);
-    }, cls);
-    box.append(b);
-    return box;
-  }
+  // A step that can't be undone asks first, in a sheet over the page with
+  // Cancel beside the step (OB.ask).
+  const sure = (label, again, fn, cls, detail) => pill(label, () => OB.ask(again + "?", detail, again, fn), cls);
   function field(placeholder, value, opts = {}) {
     const i = el("input", "field" + (opts.wide ? " wide" : ""));
     i.placeholder = placeholder || "";
@@ -1011,9 +999,9 @@
         S().restart();
       })),
       row("Restart with extensions off", "Firefox's Troubleshoot Mode. It also switches Output's look off, so it shows plain Firefox until you restart.",
-        sure("Restart…", "Restart with extensions off", () => S().restart("safe"))),
+        sure("Restart…", "Restart with extensions off", () => S().restart("safe"), "", "Output shows plain Firefox until you restart it again.")),
       row("Reset Output", "Puts every setting on these pages and Output's look back to new. Keeps saved sites, passwords, history and open tabs.",
-        sure("Reset…", "Reset and restart", () => resetOutput())));
+        sure("Reset…", "Reset and restart", () => resetOutput(), "", "Every setting and Output's look go back to new, and this can't be undone. Saved sites, passwords, history and open tabs are kept.")));
     L.append(h3("Something not working?"), fix);
     const gh = list();
     gh.append(
