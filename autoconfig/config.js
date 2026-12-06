@@ -6,6 +6,25 @@ defaultPref("datareporting.healthreport.uploadEnabled", false);
 defaultPref("toolkit.telemetry.enabled", false);
 defaultPref("toolkit.telemetry.unified", false);
 defaultPref("toolkit.telemetry.archive.enabled", false);
+// The colours Firefox hands its menus, fields and pop-ups, ready before the
+// first window opens. output.uc.js keeps them matched to Settings > Appearance
+// (Dark, Light or System) and the highlight colour from then on.
+try {
+  let look = "dark";
+  try { look = getPref("outputbrowser.look.theme") || "dark"; } catch (e) {}
+  const light = look === "light";
+  const ink = light ? "#141414" : "#F8F8FF", base = light ? "#ECECEF" : "#242424";
+  const pairs = [["ui.window", base], ["ui.windowtext", ink], ["ui.-moz-dialog", base], ["ui.-moz-dialogtext", ink],
+    ["ui.field", base], ["ui.fieldtext", ink], ["ui.menu", base], ["ui.menutext", ink],
+    ["ui.-moz-menuhover", light ? "#DCDCE0" : "#333333"], ["ui.-moz-menuhovertext", ink],
+    ["ui.-moz-combobox", base], ["ui.-moz-comboboxtext", ink], ["ui.buttonface", light ? "#E2E2E6" : "#2E2E2E"],
+    ["ui.buttontext", ink], ["ui.threedface", base], ["ui.-moz-headerbar", light ? "#F8F8FF" : "#141414"],
+    ["ui.-moz-headerbartext", ink], ["ui.-moz-headerbarinactive", light ? "#F8F8FF" : "#141414"],
+    ["ui.-moz-headerbarinactivetext", light ? "#5E5E66" : "#9A9AA2"],
+    ["ui.highlight", light ? "#C8C8CE" : "#4A4A4F"], ["ui.highlighttext", ink],
+    ["ui.selecteditem", light ? "#C8C8CE" : "#4A4A4F"], ["ui.selecteditemtext", ink]];
+  for (const [k, v] of pairs) defaultPref(k, v);
+} catch (e) {}
 try {
   const { classes: Cc, interfaces: Ci, utils: Cu } = Components;
   const svc = (c, i) => Cc[c].getService(i);

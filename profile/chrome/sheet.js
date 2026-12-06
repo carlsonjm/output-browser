@@ -425,17 +425,28 @@
     gBrowser.selectedTab = gBrowser.addTrustedTab(want);
   }
   // Settings: Output's own page, in place of Firefox's. A request for one of
-  // Firefox's whole panes opens the matching section; a request for one
-  // particular part of Firefox's page (a dialog or a deep link) still opens
-  // Firefox's own page there, so nothing Firefox points to goes missing.
+  // Firefox's whole panes opens the matching section, and a link to one part
+  // of Firefox's page opens the section or page that holds that part in
+  // Output. A part Output doesn't know still opens Firefox's own page there,
+  // so nothing Firefox points to goes missing.
   try {
     const SECTIONS = { paneGeneral: "gen", general: "gen", paneHome: "out", home: "out", paneSearch: "srch", search: "srch",
       panePrivacy: "lock", privacy: "lock", paneSync: "sync", sync: "sync" };
+    // Firefox's links to one part of its page, matched to where that part
+    // lives in Output's Settings. Anything not listed opens Firefox's page.
+    const DEEP = [[/logins|password|form-autofill|address-autofill|credit-card/i, "key"], [/sitedata|cookies/i, "lock/data"],
+      [/trackingprotection|etp/i, "lock/exceptions"], [/permissions|notifications|location|camera|microphone|popups|autoplay/i, "perm"],
+      [/fonts|colors|zoom/i, "look"], [/translat|language|spell/i, "lang"], [/applications|download|handlers/i, "dl"],
+      [/performance/i, "perf"], [/drm|netsettings|connection|proxy|home|startup|tabs|browsing/i, "gen"],
+      [/^(paneAi|ai)|smartwindow|chatbot|genai/i, "ai"], [/certificate|security|https|doh/i, "lock"],
+      [/sync|account|profiles/i, "sync"], [/experimental|advanced/i, "adv"], [/search/i, "srch"]];
+    const deepLink = pane => { for (const [re, part] of DEEP) if (re.test(pane)) return part; return null; };
     const firefoxPrefs = window.openPreferences;
     if (firefoxPrefs && !window.obFirefoxPreferences) {
       window.obFirefoxPreferences = firefoxPrefs;
       window.openPreferences = (pane, extra) => {
-        if (!pane || SECTIONS[pane]) { openPage("settings", SECTIONS[pane] || ""); log("settings: Output's page" + (pane ? " (" + pane + ")" : "")); return; }
+        const part = !pane ? "" : SECTIONS[pane] || deepLink(pane);
+        if (part !== null) { openPage("settings", part); log("settings: Output's page" + (pane ? " (" + pane + " -> " + (part || "start") + ")" : "")); return; }
         log("settings: Firefox's page at " + pane);
         return firefoxPrefs(pane, extra);
       };

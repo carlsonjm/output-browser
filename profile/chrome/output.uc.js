@@ -1309,6 +1309,100 @@
     }, "document-element-inserted");
   }
 
+  // ---- Output's look (Settings > Appearance) beyond its own pages: Firefox's
+  // theme for its own pages and boxes, the colours Firefox hands its menus,
+  // fields and pop-ups, the page colour websites are offered, and the
+  // highlight colour in Firefox's own pages. Done once for the whole browser;
+  // each window and Output page marks itself with look.js.
+  function lookEverywhere() {
+    if (Services.obLookStarted) return;
+    Services.obLookStarted = true;
+    const P = Services.prefs, D = P.getDefaultBranch("");
+    const THEMES = { dark: "firefox-compact-dark@mozilla.org", light: "firefox-compact-light@mozilla.org", system: "default-theme@mozilla.org" };
+    const DARK = {
+      "ui.window": "#242424", "ui.windowtext": "#F8F8FF", "ui.-moz-dialog": "#242424", "ui.-moz-dialogtext": "#F8F8FF",
+      "ui.field": "#242424", "ui.fieldtext": "#F8F8FF", "ui.menu": "#242424", "ui.menutext": "#F8F8FF",
+      "ui.-moz-menuhover": "#333333", "ui.-moz-menuhovertext": "#F8F8FF", "ui.-moz-combobox": "#242424",
+      "ui.-moz-comboboxtext": "#F8F8FF", "ui.buttonface": "#2E2E2E", "ui.buttontext": "#F8F8FF", "ui.threedface": "#242424",
+      "ui.-moz-headerbar": "#141414", "ui.-moz-headerbartext": "#F8F8FF", "ui.-moz-headerbarinactive": "#141414",
+      "ui.-moz-headerbarinactivetext": "#9A9AA2", "ui.highlight": "#4A4A4F", "ui.highlighttext": "#F8F8FF",
+      "ui.selecteditem": "#4A4A4F", "ui.selecteditemtext": "#F8F8FF" };
+    const LIGHT = {
+      "ui.window": "#ECECEF", "ui.windowtext": "#141414", "ui.-moz-dialog": "#ECECEF", "ui.-moz-dialogtext": "#141414",
+      "ui.field": "#ECECEF", "ui.fieldtext": "#141414", "ui.menu": "#ECECEF", "ui.menutext": "#141414",
+      "ui.-moz-menuhover": "#DCDCE0", "ui.-moz-menuhovertext": "#141414", "ui.-moz-combobox": "#ECECEF",
+      "ui.-moz-comboboxtext": "#141414", "ui.buttonface": "#E2E2E6", "ui.buttontext": "#141414", "ui.threedface": "#ECECEF",
+      "ui.-moz-headerbar": "#F8F8FF", "ui.-moz-headerbartext": "#141414", "ui.-moz-headerbarinactive": "#F8F8FF",
+      "ui.-moz-headerbarinactivetext": "#5E5E66", "ui.highlight": "#C8C8CE", "ui.highlighttext": "#141414",
+      "ui.selecteditem": "#C8C8CE", "ui.selecteditemtext": "#141414" };
+    const ACCENT_KEYS = ["ui.accentcolor", "ui.-moz-accent-color", "ui.accentcolortext", "ui.-moz-accent-color-foreground"];
+    // Earlier versions pinned these as the person's own values; Output owns
+    // them now and keeps them as defaults, so they follow the look.
+    for (const k of [...Object.keys(DARK), ...ACCENT_KEYS]) { try { if (P.prefHasUserValue(k)) P.clearUserPref(k); } catch (e) {} }
+    const dark = () => matchMedia("(prefers-color-scheme: dark)");
+    let sheet = null;
+    async function apply(why) {
+      let theme = P.getStringPref("outputbrowser.look.theme", "dark");
+      if (!THEMES[theme]) theme = "dark";
+      // Firefox's own pages and boxes: its theme (0 dark, 1 light, 2 the
+      // system's). Websites follow it unless Website colours says otherwise.
+      const mode = { dark: 0, light: 1, system: 2 }[theme];
+      if (theme === "system") { if (P.prefHasUserValue("ui.systemUsesDarkTheme")) P.clearUserPref("ui.systemUsesDarkTheme"); }
+      else P.setIntPref("ui.systemUsesDarkTheme", theme === "dark" ? 1 : 0);
+      P.setIntPref("browser.theme.toolbar-theme", mode);
+      P.setIntPref("browser.theme.content-theme", mode);
+      try {
+        const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+        const addon = await AddonManager.getAddonByID(THEMES[theme]);
+        if (addon && !addon.isActive) await addon.enable();
+      } catch (e) { log("look: theme: " + e); }
+      const isDark = theme === "dark" || (theme === "system" && dark().matches);
+      const pal = isDark ? DARK : LIGHT;
+      for (const k in pal) D.setStringPref(k, pal[k]);
+      // The highlight colour: Ghost means the look's own ink.
+      let accent = P.getStringPref("outputbrowser.look.accent", "#f8f8ff").toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(accent) || accent === "#f8f8ff") accent = isDark ? "#f8f8ff" : "#141414";
+      const on = window.obOnColour ? window.obOnColour(accent) : (isDark ? "#141414" : "#f8f8ff");
+      D.setStringPref("ui.accentcolor", accent); D.setStringPref("ui.-moz-accent-color", accent);
+      D.setStringPref("ui.accentcolortext", on); D.setStringPref("ui.-moz-accent-color-foreground", on);
+      // Firefox's own pages (about: pages) take the highlight for their
+      // selected items, primary buttons, switches and focus rings.
+      const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+      if (sheet && sss.sheetRegistered(sheet, sss.AGENT_SHEET)) sss.unregisterSheet(sheet, sss.AGENT_SHEET);
+      const css = '@-moz-document url-prefix("about:") { :root {' +
+        ' --color-accent-primary: ' + accent + ' !important;' +
+        ' --color-accent-primary-hover: color-mix(in srgb, ' + accent + ' 85%, ' + on + ') !important;' +
+        ' --color-accent-primary-active: color-mix(in srgb, ' + accent + ' 70%, ' + on + ') !important;' +
+        ' --button-text-color-primary: ' + on + ' !important;' +
+        ' --button-text-color-primary-hover: ' + on + ' !important;' +
+        ' --button-text-color-primary-active: ' + on + ' !important;' +
+        ' --focus-outline-color: ' + accent + ' !important;' +
+        ' --toggle-background-color-pressed: ' + accent + ' !important;' +
+        ' --toggle-dot-background-color-on-pressed: ' + on + ' !important;' +
+        ' accent-color: ' + accent + ' !important; } }';
+      sheet = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
+      sss.loadAndRegisterSheet(sheet, sss.AGENT_SHEET);
+      log("look (" + why + "): " + theme + (theme === "system" ? (isDark ? " (dark now)" : " (light now)") : "") +
+        ", highlight " + accent + ", toolbar size " + P.getIntPref("browser.uidensity", 0));
+    }
+    const run = why => apply(why).catch(e => log("look: " + e));
+    run(window.obLookHandedOver ? "window handed over" : "start");
+    const KEYS = ["outputbrowser.look.theme", "outputbrowser.look.accent"];
+    const obs = { observe: (s, t, k) => run(k.split(".").pop()) };
+    for (const k of KEYS) P.addObserver(k, obs);
+    // System follows the desktop. This window watches for everyone; when it
+    // closes, another open window takes over.
+    const mq = dark();
+    mq.addEventListener("change", () => { if (P.getStringPref("outputbrowser.look.theme", "dark") === "system") run("desktop changed"); });
+    window.addEventListener("unload", () => {
+      for (const k of KEYS) P.removeObserver(k, obs);
+      Services.obLookStarted = false;
+      for (const w of Services.wm.getEnumerator("navigator:browser"))
+        if (w !== window && !w.closed && w.obLookEverywhere) { w.obLookHandedOver = true; try { w.obLookEverywhere(); } catch (e) {} break; }
+    }, { once: true });
+  }
+  window.obLookEverywhere = lookEverywhere;
+
   // ---- Output's own settings (the Output section of Settings) that the
   // window applies as they change.
   function outputSettings() {
@@ -2064,6 +2158,8 @@
     for (const ms of [300, 1200, 3000]) setTimeout(() => fitScreen("start, " + ms + " ms"), ms);
     try { loadRings(); } catch (e) { log("load rings: " + e); }
     try { outputSettings(); } catch (e) { log("settings: " + e); }
+    try { Services.scriptloader.loadSubScript("resource://outputbrowser/look.js", window); } catch (e) { log("look: " + e); }
+    try { lookEverywhere(); } catch (e) { log("look: " + e); }
     try { importDialogLook(); } catch (e) { log("import dialog: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }

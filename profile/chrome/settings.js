@@ -612,7 +612,8 @@
         let known = false;
         for (const [label, hex] of OBS.ACCENTS) {
           const b = button("dot", [], () => { write(hex); draw(); });
-          b.style.background = hex;
+          // Ghost is the look's own ink, so its dot follows the look.
+          b.style.background = hex === "#f8f8ff" ? "var(--k-f8f8ff)" : hex;
           b.setAttribute("aria-label", label);
           b.title = label;
           if (hex === now) { b.setAttribute("on", ""); known = true; }

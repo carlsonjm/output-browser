@@ -1,17 +1,19 @@
 /* Output Browser on Firefox: the look of the approved mock-up (Box in a box),
    drawn on Firefox's own frame. Colours and sizes are the mock-up's. */
 
+@import url("look.css");
+
 :root {
-  --ob-chrome: #1c1c1c;
-  --ob-surface: #141414;
-  --ob-raised: #242424;
-  --ob-divider: #333333;
-  --ob-ghost: #f8f8ff;
-  --ob-sec: rgba(255,255,255,.66);
-  --ob-hint: rgba(255,255,255,.53);
-  --ob-subtle: rgba(255,255,255,.075);
-  --ob-hover: rgba(255,255,255,.125);
-  --ob-sel: rgba(255,255,255,.24);
+  --ob-chrome: var(--k-1c1c1c);
+  --ob-surface: var(--k-141414);
+  --ob-raised: var(--k-242424);
+  --ob-divider: var(--k-333333);
+  --ob-ghost: var(--k-f8f8ff);
+  --ob-sec: var(--k-255-255-255-p66);
+  --ob-hint: var(--k-255-255-255-p53);
+  --ob-subtle: var(--k-255-255-255-p075);
+  --ob-hover: var(--k-255-255-255-p125);
+  --ob-sel: var(--k-255-255-255-p24);
 
   --toolbox-bgcolor: var(--ob-chrome) !important;
   --toolbox-bgcolor-inactive: var(--ob-chrome) !important;
@@ -29,7 +31,7 @@
   --toolbarbutton-border-radius: 16px !important;
   --toolbarbutton-hover-background: var(--ob-hover) !important;
   --toolbarbutton-active-background: var(--ob-sel) !important;
-  --arrowpanel-background: #1a1a1a !important;
+  --arrowpanel-background: var(--k-1a1a1a) !important;
   --arrowpanel-color: var(--ob-ghost) !important;
   --arrowpanel-border-color: var(--ob-divider) !important;
   --arrowpanel-border-radius: 12px !important;
@@ -37,7 +39,7 @@
   --tab-selected-bgcolor: var(--ob-surface) !important;
   --tab-border-radius: 10px !important;
   --tab-min-height: 32px !important;
-  --focus-outline-color: rgba(255,255,255,.3) !important;
+  --focus-outline-color: color-mix(in srgb, var(--ob-accent) 60%, transparent) !important;
 }
 
 /* ---- the frame: one row, then the folding strip, then the page box */
@@ -98,7 +100,7 @@
   margin-block: 0 !important;
   min-height: 32px !important;
   border-radius: 10px !important;
-  background: rgba(255,255,255,.06) !important;
+  background: var(--k-255-255-255-p06) !important;
   box-shadow: none !important;
   outline: none !important;
 }
@@ -315,7 +317,7 @@
 
 /* ---- the menu and the other pop-overs: Shuffle's note style */
 #appMenu-popup, #unified-extensions-panel, #editBookmarkPanel, #downloadsPanel {
-  --panel-background: #1a1a1a !important;
+  --panel-background: var(--k-1a1a1a) !important;
   --panel-border-color: var(--ob-divider) !important;
   --panel-border-radius: 12px !important;
 }
@@ -426,11 +428,11 @@
    group's tabs in its own thin ring of the same colour. Firefox's colours
    are swapped for the mock-up's softer ones. */
 :root {
-  --tab-group-color-orange: #d9a35b !important; --tab-group-color-blue: #6fa8c9 !important;
-  --tab-group-color-pink: #d98a9a !important; --tab-group-color-purple: #9b86c9 !important;
-  --tab-group-color-green: #7fc8a9 !important; --tab-group-color-yellow: #e8c27a !important;
-  --tab-group-color-red: #d97a6c !important; --tab-group-color-cyan: #6fc0c9 !important;
-  --tab-group-color-gray: #9a9a9a !important; --tab-group-color-grey: #9a9a9a !important;
+  --tab-group-color-orange: var(--k-d9a35b) !important; --tab-group-color-blue: var(--k-6fa8c9) !important;
+  --tab-group-color-pink: var(--k-d98a9a) !important; --tab-group-color-purple: var(--k-9b86c9) !important;
+  --tab-group-color-green: var(--k-7fc8a9) !important; --tab-group-color-yellow: var(--k-e8c27a) !important;
+  --tab-group-color-red: var(--k-d97a6c) !important; --tab-group-color-cyan: var(--k-6fc0c9) !important;
+  --tab-group-color-gray: var(--k-9a9a9a) !important; --tab-group-color-grey: var(--k-9a9a9a) !important;
 }
 #TabsToolbar tab-group {
   display: flex !important; align-items: center !important; gap: 6px !important;
@@ -458,7 +460,7 @@
 #TabsToolbar tab-group[collapsed] .tab-group-label {
   height: 20px !important; min-height: 20px !important; padding: 0 7px !important; margin: 0 !important;
   border: 0 !important; border-radius: 10px !important;
-  background: var(--tab-group-color) !important; color: #141414 !important;
+  background: var(--tab-group-color) !important; color: var(--k-141414) !important;
   font-size: 11px !important; font-weight: 600 !important; line-height: 20px !important;
   max-width: 96px !important; overflow: hidden !important; text-overflow: ellipsis !important;
   outline: none !important; box-shadow: none !important; text-decoration: none !important;
@@ -477,7 +479,7 @@
    tabs are inside. */
 #TabsToolbar tab-group:not([collapsed]) .tab-group-label {
   height: 20px !important; min-height: 20px !important; padding: 0 7px !important;
-  border-radius: 10px !important; color: #141414 !important;
+  border-radius: 10px !important; color: var(--k-141414) !important;
   max-width: 96px !important; text-overflow: ellipsis !important;
 }
 #TabsToolbar tab-group:not([collapsed]) .tab-group-label-container {
@@ -485,7 +487,7 @@
 }
 #TabsToolbar tab-group[collapsed] .tab-group-label[ob-count]::after {
   display: inline !important; content: "\2002" attr(ob-count) !important;
-  color: rgba(20,20,20,.55) !important; font-weight: 500 !important;
+  color: var(--k-20-20-20-p55) !important; font-weight: 500 !important;
 }
 #TabsToolbar tab-group[collapsed] .tab-group-label { max-width: 120px !important; }
 #TabsToolbar tab-group .tab-group-label[ob-unnamed]::before {
@@ -520,24 +522,24 @@
    loading burst and throbber, focus rings, the primary button) stays as it
    is; only the colour changes, to Ghost on Piano. */
 :root, :host {
-  --color-accent-primary: #f8f8ff !important;
-  --color-accent-primary-hover: #e4e4ec !important;
-  --color-accent-primary-active: #d0d0d8 !important;
-  --color-accent-primary-selected: #f8f8ff !important;
-  --button-background-color-primary: #f8f8ff !important;
-  --button-background-color-primary-hover: #e4e4ec !important;
-  --button-background-color-primary-active: #d0d0d8 !important;
-  --button-text-color-primary: #141414 !important;
-  --button-text-color-primary-hover: #141414 !important;
-  --button-text-color-primary-active: #141414 !important;
-  --focus-outline-color: rgba(248,248,255,.55) !important;
-  --tab-loading-fill: #f8f8ff !important;
-  --tab-attention-icon-color: #f8f8ff !important;
-  --toolbarbutton-icon-fill-attention: #f8f8ff !important;
-  --toolbarbutton-icon-fill-attention-text: #141414 !important;
-  --input-border-color-focus: rgba(248,248,255,.55) !important;
-  --checkbox-checked-bgcolor: #f8f8ff !important;
-  --checkbox-checked-color: #141414 !important;
+  --color-accent-primary: var(--k-f8f8ff) !important;
+  --color-accent-primary-hover: var(--k-e4e4ec) !important;
+  --color-accent-primary-active: var(--k-d0d0d8) !important;
+  --color-accent-primary-selected: var(--k-f8f8ff) !important;
+  --button-background-color-primary: var(--k-f8f8ff) !important;
+  --button-background-color-primary-hover: var(--k-e4e4ec) !important;
+  --button-background-color-primary-active: var(--k-d0d0d8) !important;
+  --button-text-color-primary: var(--k-141414) !important;
+  --button-text-color-primary-hover: var(--k-141414) !important;
+  --button-text-color-primary-active: var(--k-141414) !important;
+  --focus-outline-color: var(--k-248-248-255-p55) !important;
+  --tab-loading-fill: var(--k-f8f8ff) !important;
+  --tab-attention-icon-color: var(--k-f8f8ff) !important;
+  --toolbarbutton-icon-fill-attention: var(--k-f8f8ff) !important;
+  --toolbarbutton-icon-fill-attention-text: var(--k-141414) !important;
+  --input-border-color-focus: var(--k-248-248-255-p55) !important;
+  --checkbox-checked-bgcolor: var(--k-f8f8ff) !important;
+  --checkbox-checked-color: var(--k-141414) !important;
 }
 
 /* ---- A group's two smaller states.
@@ -567,7 +569,7 @@
   transition: scale 140ms ease-out, filter 140ms ease-out, outline-color 140ms ease-out, opacity 120ms ease-out;
   outline: 1px solid transparent; outline-offset: 0;
 }
-#ob-piece[ob-up] { scale: 1.04; filter: brightness(1.25); outline-color: rgba(248, 248, 255, 0.25); }
+#ob-piece[ob-up] { scale: 1.04; filter: brightness(1.25); outline-color: var(--k-248-248-255-0p25); }
 #ob-piece[ob-gone] { opacity: 0; }
 #ob-piece > canvas { display: block; width: 100%; height: 100%; }
 #ob-piece[ob-drawn] { display: flex; align-items: center; gap: 6px; padding-inline: 8px; box-sizing: border-box; white-space: nowrap; }
@@ -599,7 +601,7 @@
 #TabsToolbar .tabbrowser-tab[ob-loading] .ob-load { display: block; }
 :root[ob-no-ring] #TabsToolbar .tabbrowser-tab .ob-load { display: none; }
 #TabsToolbar .tabbrowser-tab[ob-loading] :is(.tab-icon-image, .tab-icon-pending, .tab-throbber) { visibility: hidden !important; }
-#TabsToolbar .ob-load circle { fill: none; stroke: #f8f8ff; stroke-width: 1.75px; }
+#TabsToolbar .ob-load circle { fill: none; stroke: var(--k-f8f8ff); stroke-width: 1.75px; }
 #TabsToolbar .ob-load .ob-track { stroke-opacity: .2; }
 #TabsToolbar .ob-load .ob-arc { stroke-linecap: round; transform: rotate(-90deg); transform-origin: 6px 6px; transition: stroke-dashoffset 220ms ease-out; }
 /* The room between a tab's icon (or ring) and its name, for every tab. */
@@ -615,17 +617,17 @@
   -moz-appearance: none !important; appearance: none !important;
   width: 23px !important; height: 23px !important; min-width: 0 !important;
   margin: 0 0 0 4px !important; padding: 5px !important; border-radius: 12px !important;
-  background: transparent !important; color: #f8f8ff !important;
+  background: transparent !important; color: var(--k-f8f8ff) !important;
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 4v14M4 11h14' fill='none' stroke='%23f8f8ff' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
   align-self: center !important;
 }
-#ob-newtab:hover { background: #333333 !important; }
-#ob-newtab:active { background: #3c3c3c !important; }
+#ob-newtab:hover { background: var(--k-333333) !important; }
+#ob-newtab:active { background: var(--k-3c3c3c) !important; }
 #ob-newtab > .toolbarbutton-icon { width: 13px !important; height: 13px !important; padding: 0 !important; }
 #ob-newtab > .toolbarbutton-text { display: none !important; }
 /* The menu's Add to favorites row: slim, a small label after the star. */
 #ob-bookmark {
-  min-height: 28px !important; font-size: 0.92em !important; color: #c9ccd3 !important;
+  min-height: 28px !important; font-size: 0.92em !important; color: var(--k-c9ccd3) !important;
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z' fill='none' stroke='%23f8f8ff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 #ob-bookmark[starred] {
@@ -677,8 +679,8 @@
   background: linear-gradient(var(--ob-join), var(--ob-join)) right / calc(100% - var(--ob-flare)) 100% no-repeat,
     radial-gradient(circle at 0 0, transparent var(--ob-flare), var(--ob-join) calc(var(--ob-flare) + .5px)) left bottom / var(--ob-flare) var(--ob-flare) no-repeat !important; }
 /* Words and the close cross on a light page's tab are dark. */
-#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-content { color: #141414 !important; }
-#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-close-button { fill: #141414 !important; color: #141414 !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-content { color: var(--k-141414) !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-close-button { fill: var(--k-141414) !important; color: var(--k-141414) !important; }
 /* The words switch colour in one step at the middle of the move, when the
    tab's fill is half way, so they never fade into it. */
 #TabsToolbar .tabbrowser-tab :is(.tab-content, .tab-close-button) { transition: color 0s linear 110ms, fill 0s linear 110ms !important; }
@@ -820,41 +822,41 @@
 #ob-surface[hidden] { display: none !important; }
 @keyframes ob-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { #ob-surface { animation: none; } }
-#ob-surface .ob-rule { height: 1px; background: #303030; margin: 0 6px 6px; }
+#ob-surface .ob-rule { height: 1px; background: var(--k-303030); margin: 0 6px 6px; }
 #ob-surface .ob-hd { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px; margin-top: 2px; }
 #ob-surface .ob-hd b { font-size: 11.5px; font-weight: 600; color: var(--ob-sec); }
 #ob-surface .ob-all { margin-inline-start: auto; font-size: 11.5px; color: var(--ob-sec); display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; cursor: default; }
-#ob-surface .ob-all:hover { background: #2e2e2e; color: var(--ob-ghost); }
+#ob-surface .ob-all:hover { background: var(--k-2e2e2e); color: var(--ob-ghost); }
 #ob-surface .ob-all svg { width: 7px; height: 10px; }
 /* Everything starts on the same line as the headings and the field's text
    (the headings' 6 px inset): the favorite circles' edge, and each shelf's
    dot (its pill reaches out past the line, so the dot itself sits on it). */
 #ob-surface .ob-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px 6px; }
 #ob-surface .ob-chips:has(> .ob-space) { padding-inline-start: 0; margin-inline-start: -5px; }
-#ob-surface .ob-chip { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 10px 0 6px; border-radius: 14px; background: #2e2e2e; white-space: nowrap; max-width: 220px; }
+#ob-surface .ob-chip { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 10px 0 6px; border-radius: 14px; background: var(--k-2e2e2e); white-space: nowrap; max-width: 220px; }
 #ob-surface .ob-chip.ob-icononly { padding: 0 6px; }
 #ob-surface .ob-chip .ob-t { overflow: hidden; text-overflow: ellipsis; }
-#ob-surface .ob-chip:hover, #ob-surface .ob-chip.ob-on { background: #383838; }
-#ob-surface .ob-chip > svg { width: 8px; height: 8px; color: #8e8e96; flex: none; }
+#ob-surface .ob-chip:hover, #ob-surface .ob-chip.ob-on { background: var(--k-383838); }
+#ob-surface .ob-chip > svg { width: 8px; height: 8px; color: var(--k-8e8e96); flex: none; }
 #ob-surface .ob-fi { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 700; }
-#ob-surface .ob-fi:has(svg), #ob-surface .ob-fi.ob-letter { background: #383838; }
+#ob-surface .ob-fi:has(svg), #ob-surface .ob-fi.ob-letter { background: var(--k-383838); }
 #ob-surface .ob-fi img { width: 15px; height: 15px; }
 #ob-surface .ob-fi svg { width: 13px; height: 13px; color: var(--ob-sec); }
 #ob-surface .ob-space { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 11px; border-radius: 14px; color: var(--ob-sec); }
 #ob-surface .ob-space i { width: 8px; height: 8px; border-radius: 4px; flex: none; }
-#ob-surface .ob-space:hover, #ob-surface .ob-space.ob-on { background: #2e2e2e; color: var(--ob-ghost); }
-#ob-surface .ob-sub { margin: 0 4px 6px; border-radius: 12px; background: #1c1c1c; padding: 4px; }
+#ob-surface .ob-space:hover, #ob-surface .ob-space.ob-on { background: var(--k-2e2e2e); color: var(--ob-ghost); }
+#ob-surface .ob-sub { margin: 0 4px 6px; border-radius: 12px; background: var(--k-1c1c1c); padding: 4px; }
 #ob-surface .ob-crumb { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; font-size: 12px; color: var(--ob-sec); }
 #ob-surface .ob-crumb span { border-radius: 6px; padding: 2px 4px; }
-#ob-surface .ob-crumb span:hover { color: var(--ob-ghost); background: #2a2a2a; }
-#ob-surface .ob-crumb em { font-style: normal; color: #6a6a72; }
+#ob-surface .ob-crumb span:hover { color: var(--ob-ghost); background: var(--k-2a2a2a); }
+#ob-surface .ob-crumb em { font-style: normal; color: var(--k-6a6a72); }
 #ob-surface .ob-crumb .ob-openall { margin-inline-start: auto; }
 #ob-surface .ob-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4px; }
 #ob-surface .ob-it { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: 9px; min-width: 0; }
-#ob-surface .ob-it:hover { background: #262626; }
+#ob-surface .ob-it:hover { background: var(--k-262626); }
 #ob-surface .ob-it .ob-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#ob-surface .ob-it small { font-size: 11px; color: #8e8e96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
-#ob-surface .ob-empty, #ob-surface .ob-none { color: #8e8e96; padding: 0 8px; line-height: 28px; }
+#ob-surface .ob-it small { font-size: 11px; color: var(--k-8e8e96); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+#ob-surface .ob-empty, #ob-surface .ob-none { color: var(--k-8e8e96); padding: 0 8px; line-height: 28px; }
 
 /* ---- Firefox's results, once you type, in the surface's own grey: no
    navy, no outline round the field, no group headings, quiet addresses.
@@ -863,13 +865,13 @@
   --toolbar-field-focus-background-color: var(--ob-raised) !important;
   --toolbar-field-focus-color: var(--ob-ghost) !important;
   --toolbar-field-focus-border-color: transparent !important;
-  --urlbarView-highlight-background: #333 !important;
+  --urlbarView-highlight-background: var(--k-333333) !important;
   --urlbarView-highlight-color: var(--ob-ghost) !important;
-  --urlbarView-hover-background: #2c2c2c !important;
-  --urlbarView-url-color: #8e8e96 !important;
-  --urlbarView-action-color: #8e8e96 !important;
-  --urlbarView-separator-color: #303030 !important;
-  --urlbar-box-focus-bgcolor: #2e2e2e !important;
+  --urlbarView-hover-background: var(--k-2c2c2c) !important;
+  --urlbarView-url-color: var(--k-8e8e96) !important;
+  --urlbarView-action-color: var(--k-8e8e96) !important;
+  --urlbarView-separator-color: var(--k-303030) !important;
+  --urlbar-box-focus-bgcolor: var(--k-2e2e2e) !important;
 }
 :is(#urlbar, .urlbar)[open] :is(#urlbar-background, .urlbar-background),
 :is(#urlbar, .urlbar):focus-within :is(#urlbar-background, .urlbar-background) {
@@ -890,7 +892,7 @@
   outline: none !important; box-shadow: none !important; border-color: transparent !important;
 }
 /* Words Firefox fills in ahead of you are marked in a quiet grey, not teal. */
-:is(#urlbar-input, .urlbar-input)::selection { background-color: #4a4a4f !important; color: var(--ob-ghost) !important; }
+:is(#urlbar-input, .urlbar-input)::selection { background-color: var(--k-4a4a4f) !important; color: var(--ob-ghost) !important; }
 .urlbarView-background, .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { background: transparent !important; color: var(--ob-ghost) !important; }
 /* The results list is its own pop-up layer, apart from the field's
    background, so it carries the surface's grey itself and closes the field
@@ -901,7 +903,7 @@
   border-radius: 0 0 16px 16px !important;
 }
 :is(#urlbar, .urlbar)[open] :is(#urlbar-background, .urlbar-background) { border-radius: 16px 16px 0 0 !important; }
-.urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
+.urlbarView-body-inner { border-top: 1px solid var(--k-303030) !important; border-inline: 0 !important; }
 .urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
 .urlbarView-row[label] { margin-block-start: 0 !important; }
 /* While its results are open, Firefox paints the field's grey past the
@@ -941,9 +943,9 @@
 .urlbarView-row { padding-inline: 0 !important; margin-inline: 0 !important; }
 .urlbarView-row-inner { margin-inline: 0 !important; padding-inline: 32.5px 22.5px !important; border-radius: 0 !important; }
 .urlbarView-row:is([selected], [aria-selected="true"]) > .urlbarView-row-inner,
-.urlbarView-row-inner[selected] { background: #333 !important; color: var(--ob-ghost) !important; border-radius: 0 !important; }
-.urlbarView-row:hover > .urlbarView-row-inner { background: #2c2c2c !important; border-radius: 0 !important; }
-.urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator) { color: #8e8e96 !important; }
+.urlbarView-row-inner[selected] { background: var(--k-333333) !important; color: var(--ob-ghost) !important; border-radius: 0 !important; }
+.urlbarView-row:hover > .urlbarView-row-inner { background: var(--k-2c2c2c) !important; border-radius: 0 !important; }
+.urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator) { color: var(--k-8e8e96) !important; }
 /* The last result showing sits on the panel's rounded foot, so its
    highlight, at rest, under the pointer or chosen, takes the foot's corners.
    It is the last row with no showing row after it, as Firefox keeps hidden
@@ -959,7 +961,7 @@
 }
 .urlbarView-row:is([selected], [aria-selected="true"]) :is(.urlbarView-url, .urlbarView-action, .urlbarView-title) { color: var(--ob-ghost) !important; }
 .urlbarView-row[type="switchtab"] .urlbarView-action {
-  border: 0 !important; background: #3c3c3c !important; color: var(--ob-sec) !important;
+  border: 0 !important; background: var(--k-3c3c3c) !important; color: var(--ob-sec) !important;
   border-radius: 7px !important; padding: 1px 8px !important; font-size: 11px !important;
 }
 .urlbarView-row[type="switchtab"] .urlbarView-action::before { display: none !important; }
@@ -1036,12 +1038,12 @@
    One 6 px gap everywhere, the same as its edge, and the sheet's corner is a
    piece's corner plus that edge, so every corner runs parallel. */
 #ob-sheet {
-  --panel-background: #1a1a1a !important;
+  --panel-background: var(--k-1a1a1a) !important;
   --panel-border-color: var(--ob-divider) !important;
   --panel-border-radius: 18px !important;
   --panel-padding: 0 !important;
   --panel-shadow: none !important;
-  --arrowpanel-background: #1a1a1a !important;
+  --arrowpanel-background: var(--k-1a1a1a) !important;
   --arrowpanel-border-color: var(--ob-divider) !important;
   --arrowpanel-border-radius: 18px !important;
   --arrowpanel-padding: 0 !important;
@@ -1056,21 +1058,21 @@
   appearance: none; border: none; margin: 0; color: inherit; font: inherit; cursor: default;
   background: var(--ob-raised); display: flex; align-items: center;
 }
-.ob-sheet button:hover { background: #2e2e2e; }
-.ob-sheet button:active { background: #3a3a3a; }
+.ob-sheet button:hover { background: var(--k-2e2e2e); }
+.ob-sheet button:active { background: var(--k-3a3a3a); }
 .ob-sheet button:disabled { opacity: .4; background: var(--ob-raised); }
 .ob-ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ob-page { display: flex; align-items: center; gap: 9px; background: var(--ob-raised); border-radius: var(--r); padding: 9px 10px; }
-.ob-fav { width: 28px; height: 28px; border-radius: 8px; background: var(--ob-ghost); color: #141414; font-weight: 800; font-size: 15px;
+.ob-fav { width: 28px; height: 28px; border-radius: 8px; background: var(--ob-ghost); color: var(--k-141414); font-weight: 800; font-size: 15px;
   display: grid; place-items: center; flex: none; overflow: hidden; }
 .ob-fav img { width: 20px; height: 20px; }
 .ob-pt { flex: 1; min-width: 0; }
 .ob-pt b, .ob-card b { display: block; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-pt span, .ob-card span { display: block; font-size: 11px; color: var(--ob-sec); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ob-sheet .ob-round { width: 30px; height: 30px; border-radius: 15px; justify-content: center; background: #333; flex: none; }
+.ob-sheet .ob-round { width: 30px; height: 30px; border-radius: 15px; justify-content: center; background: var(--k-333333); flex: none; }
 .ob-sheet .ob-round[on] .ob-ic { fill: currentColor; }
 .ob-chips { display: flex; gap: var(--g); }
-.ob-sheet .ob-chip { flex: 1; height: 44px; border-radius: var(--r); flex-direction: column; justify-content: center; gap: 3px; font-size: 10px; color: #d8dae0; min-width: 0; }
+.ob-sheet .ob-chip { flex: 1; height: 44px; border-radius: var(--r); flex-direction: column; justify-content: center; gap: 3px; font-size: 10px; color: var(--k-d8dae0); min-width: 0; }
 .ob-zoom { flex: 1.6; display: flex; height: 44px; border-radius: var(--r); overflow: hidden; background: var(--ob-raised); }
 .ob-sheet .ob-z { flex: 1; height: 100%; justify-content: center; border-radius: 0; font-size: 16px; background: transparent; padding: 0; }
 .ob-sheet .ob-zval { flex: 1.3; font-size: 12px; }
@@ -1078,19 +1080,19 @@
 .ob-big:has(> [hidden]) { grid-template-columns: 1fr 1fr; }
 .ob-big > [hidden] { display: none !important; }
 .ob-sheet .ob-tile { height: 60px; border-radius: var(--r); background: var(--ob-raised); padding: 9px; flex-direction: column; align-items: flex-start; justify-content: space-between; font-size: 11px; font-weight: 500; }
-.ob-sheet .ob-tile.ob-priv { background: #2a2338; }
-.ob-sheet .ob-tile.ob-priv:hover { background: #342b45; }
+.ob-sheet .ob-tile.ob-priv { background: var(--k-2a2338); }
+.ob-sheet .ob-tile.ob-priv:hover { background: var(--k-342b45); }
 .ob-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--g); }
 .ob-sheet .ob-card { min-width: 0; border-radius: var(--r); padding: 9px 10px; gap: 7px; text-align: start; min-height: 50px; }
 .ob-tx { min-width: 0; flex: 1; }
-.ob-bar { height: 3px; border-radius: 2px; background: #333; margin-top: 4px; overflow: hidden; }
+.ob-bar { height: 3px; border-radius: 2px; background: var(--k-333333); margin-top: 4px; overflow: hidden; }
 .ob-bar[hidden] { display: none; }
-.ob-bar u { display: block; height: 100%; background: var(--ob-ghost); }
+.ob-bar u { display: block; height: 100%; background: var(--ob-accent); }
 .ob-foot { display: flex; align-items: center; gap: var(--g); }
 .ob-sp { flex: 1; }
 .ob-sheet .ob-pill { height: 32px; border-radius: 16px; gap: 5px; padding: 0 12px; font-size: 11px; font-weight: 500; position: relative; }
 .ob-sheet .ob-gear { width: 32px; padding: 0; justify-content: center; }
-.ob-exts[attention]::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 3px; background: #ffb36b; }
+.ob-exts[attention]::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 3px; background: var(--k-ffb36b); }
 .ob-profi { width: 22px; height: 22px; border-radius: 11px; }
 .ob-profl { font-weight: 700; font-size: 13px; }
 .ob-sheet button[hidden] { display: none; }
@@ -1101,30 +1103,30 @@
 .ob-vhead b { font-weight: 600; }
 .ob-sheet .ob-flat { background: transparent; width: 28px; height: 28px; }
 .ob-ranges { display: flex; gap: var(--g); }
-.ob-sheet .ob-range { height: 36px; border-radius: var(--r); justify-content: center; font-size: 11px; color: #d8dae0; padding: 0 8px; flex: 1 1 auto; white-space: nowrap; }
-.ob-sheet .ob-range[on] { background: var(--ob-ghost); color: #141414; font-weight: 600; }
+.ob-sheet .ob-range { height: 36px; border-radius: var(--r); justify-content: center; font-size: 11px; color: var(--k-d8dae0); padding: 0 8px; flex: 1 1 auto; white-space: nowrap; }
+.ob-sheet .ob-range[on] { background: var(--ob-accent); color: var(--ob-on-accent); font-weight: 600; }
 .ob-sheet .ob-opt { min-height: 50px; border-radius: var(--r); padding: 8px 12px; gap: 10px; text-align: start; width: 100%; }
 .ob-opt .ob-tx b { display: block; font-size: 13px; font-weight: 500; }
 .ob-opt .ob-tx span { display: block; font-size: 11px; color: var(--ob-sec); margin-top: 2px; }
 .ob-sheet .ob-line { background: transparent; border: 1px solid var(--ob-divider); }
-.ob-sw { width: 38px; height: 22px; border-radius: 11px; background: #3a3a3a; position: relative; flex: none; }
-.ob-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: #8a8a8a; }
-.ob-sw[on] { background: var(--ob-ghost); }
-.ob-sw[on]::after { left: auto; right: 3px; background: #141414; }
+.ob-sw { width: 38px; height: 22px; border-radius: 11px; background: var(--k-3a3a3a); position: relative; flex: none; }
+.ob-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: var(--k-8a8a8a); }
+.ob-sw[on] { background: var(--ob-accent); }
+.ob-sw[on]::after { left: auto; right: 3px; background: var(--ob-on-accent); }
 .ob-go { display: flex; gap: var(--g); }
 .ob-sheet .ob-big-btn { flex: 1; height: 40px; border-radius: var(--r); justify-content: center; font-size: 13px; }
-.ob-sheet .ob-danger { background: #ff8fa3; color: #141414; font-weight: 600; }
-.ob-sheet .ob-danger:hover { background: #ffa3b4; }
+.ob-sheet .ob-danger { background: var(--k-ff8fa3); color: var(--k-141414); font-weight: 600; }
+.ob-sheet .ob-danger:hover { background: var(--k-ffa3b4); }
 .ob-extlist { display: flex; flex-direction: column; gap: var(--g); }
 .ob-extrow { display: flex; align-items: center; background: var(--ob-raised); box-sizing: border-box; min-width: 0; gap: 6px; }
 .ob-sheet .ob-extrun { flex: 1; min-width: 0; gap: 10px; background: transparent; text-align: start; padding: 0; }
 .ob-extrow .ob-exti { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .ob-extrow .ob-tx b { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-extrow .ob-tx span { display: block; font-size: 11px; color: var(--ob-sec); }
-.ob-sheet .ob-round.ob-on { background: var(--ob-ghost); color: #141414; }
+.ob-sheet .ob-round.ob-on { background: var(--ob-accent); color: var(--ob-on-accent); }
 .ob-sheet .ob-swbtn { background: transparent; padding: 0 2px; }
 .ob-empty { padding: 16px; text-align: center; color: var(--ob-sec); }
-#ob-extmenu .ob-red { color: #ff8fa3; }
+#ob-extmenu .ob-red { color: var(--k-ff8fa3); }
 
 /* ---- The tab list: the ⌄ at the row's start, and its sheet. */
 #ob-tablist {
@@ -1147,7 +1149,7 @@
    open the page's corner under it takes the sheet's own 16 px curve at once,
    hidden behind the sheet, so no sliver of page shows past the sheet's corner. */
 #tabbrowser-tabbox[ob-under-list] { border-top-left-radius: 16px !important; transition: none !important; }
-#ob-tabsheet .ob-find { flex: none; height: 34px; border-radius: 17px; background: #2e2e2e; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 6px; }
+#ob-tabsheet .ob-find { flex: none; height: 34px; border-radius: 17px; background: var(--k-2e2e2e); display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 6px; }
 #ob-tabsheet .ob-find svg { width: 14px; height: 14px; color: var(--ob-sec); flex: none; }
 #ob-tabsheet .ob-find input { flex: 1; min-width: 0; height: auto; margin: 0; padding: 0; appearance: none !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important; color: inherit; font: inherit; }
 #ob-tabsheet .ob-find input:is(:focus, :focus-visible, :hover) { border: 0 !important; box-shadow: none !important; outline: none !important; }
@@ -1155,9 +1157,9 @@
 #ob-tabsheet .ob-tl { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 #ob-tabsheet .ob-tr + .ob-tr { margin-top: 2px; }
 #ob-tabsheet .ob-tr { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; border-radius: 12px; }
-#ob-tabsheet .ob-tr:hover, #ob-tabsheet .ob-tr[ob-pick] { background: #2e2e2e; }
-#ob-tabsheet .ob-tr[ob-on] { background: #383838; }
-#ob-tabsheet .ob-fi { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 700; background: #383838; overflow: hidden; }
+#ob-tabsheet .ob-tr:hover, #ob-tabsheet .ob-tr[ob-pick] { background: var(--k-2e2e2e); }
+#ob-tabsheet .ob-tr[ob-on] { background: var(--k-383838); }
+#ob-tabsheet .ob-fi { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 700; background: var(--k-383838); overflow: hidden; }
 #ob-tabsheet .ob-fi:has(img) { background: none; }
 #ob-tabsheet .ob-fi img { width: 16px; height: 16px; }
 #ob-tabsheet .ob-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -1173,7 +1175,7 @@
 #ob-tabsheet .ob-th { height: 28px; display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; color: var(--ob-sec); font-size: 11.5px; }
 #ob-tabsheet .ob-th b { font-weight: 600; }
 #ob-tabsheet .ob-dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
-#ob-tabsheet .ob-tsep { height: 1px; background: #303030; margin: 6px 10px; }
+#ob-tabsheet .ob-tsep { height: 1px; background: var(--k-303030); margin: 6px 10px; }
 #ob-tabsheet .ob-none { padding: 18px 10px; color: var(--ob-sec); text-align: center; }
 
 /* ---- Hide the tab row while scrolling: it slides up under the address row
@@ -1188,7 +1190,13 @@
    Those two colours are named here in Output's grey; output.uc.js loads the
    same colours into the dialog itself. */
 @-moz-document url-prefix("chrome://browser/content/migration/") {
-  :root { --button-background-color-hover: #3a3a3c !important; --button-background-color-active: #444448 !important;
-    --color-accent-primary: #f8f8ff !important; --color-accent-primary-hover: #ffffff !important;
-    --color-accent-primary-active: #e8e8ef !important; --focus-outline-color: #6a6a72 !important; }
+  :root { --button-background-color-hover: var(--k-3a3a3c) !important; --button-background-color-active: var(--k-444448) !important;
+    --color-accent-primary: var(--k-f8f8ff) !important; --color-accent-primary-hover: #ffffff !important;
+    --color-accent-primary-active: var(--k-e8e8ef) !important; --focus-outline-color: var(--k-6a6a72) !important; }
 }
+
+/* Toolbar size (Settings > Appearance): Compact draws the row and the tab
+   strip a little smaller, Touch gives every button more room. Firefox marks
+   the window with the choice. */
+:root[uidensity="compact"] #nav-bar, :root[uidensity="compact"] #TabsToolbar { zoom: 0.875; }
+:root[uidensity="touch"] #nav-bar, :root[uidensity="touch"] #TabsToolbar { zoom: 1.2; }

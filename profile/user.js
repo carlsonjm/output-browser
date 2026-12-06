@@ -1,11 +1,8 @@
 // Output Browser on Firefox: settings for its own profile.
-// Dark, compact, our own frame drawn in the window's title bar area.
-user_pref("ui.systemUsesDarkTheme", 1);
-user_pref("extensions.activeThemeID", "firefox-compact-dark@mozilla.org");
-user_pref("browser.theme.toolbar-theme", 0);
-user_pref("browser.theme.content-theme", 0);
+// Our own frame drawn in the window's title bar area. The look (Dark, Light
+// or System, and the highlight colour) is Settings > Appearance, applied by
+// output.uc.js.
 user_pref("browser.tabs.inTitlebar", 1);
-user_pref("browser.uidensity", 0);
 user_pref("sidebar.verticalTabs", false);
 user_pref("sidebar.revamp", false);
 user_pref("browser.tabs.tabmanager.enabled", false);
@@ -60,36 +57,10 @@ user_pref("browser.urlbar.suggest.trending", false);
 user_pref("browser.urlbar.suggest.recentsearches", false);
 user_pref("browser.urlbar.groupLabels.enabled", false);
 
-// Apart from the desktop's colours: every colour the system would otherwise
-// hand the browser (menus, pop-ups, fields, selection, accent) is pinned to
-// the browser's own greys, and menus are drawn by the browser, not the system.
+// Apart from the desktop's colours: menus are drawn by the browser, not the
+// system. The colours the system would hand the browser (menus, pop-ups,
+// fields, selection, accent) are set to Output's own for the chosen look
+// by output.uc.js.
 user_pref("browser.display.use_system_colors", false);
 user_pref("widget.gtk.native-context-menus", false);
 user_pref("widget.non-native-theme.enabled", true);
-user_pref("ui.window", "#242424");
-user_pref("ui.windowtext", "#F8F8FF");
-user_pref("ui.-moz-dialog", "#242424");
-user_pref("ui.-moz-dialogtext", "#F8F8FF");
-user_pref("ui.field", "#242424");
-user_pref("ui.fieldtext", "#F8F8FF");
-user_pref("ui.menu", "#242424");
-user_pref("ui.menutext", "#F8F8FF");
-user_pref("ui.-moz-menuhover", "#333333");
-user_pref("ui.-moz-menuhovertext", "#F8F8FF");
-user_pref("ui.-moz-combobox", "#242424");
-user_pref("ui.-moz-comboboxtext", "#F8F8FF");
-user_pref("ui.buttonface", "#2E2E2E");
-user_pref("ui.buttontext", "#F8F8FF");
-user_pref("ui.threedface", "#242424");
-user_pref("ui.-moz-headerbar", "#141414");
-user_pref("ui.-moz-headerbartext", "#F8F8FF");
-user_pref("ui.-moz-headerbarinactive", "#141414");
-user_pref("ui.-moz-headerbarinactivetext", "#9A9AA2");
-user_pref("ui.highlight", "#4A4A4F");
-user_pref("ui.highlighttext", "#F8F8FF");
-user_pref("ui.selecteditem", "#4A4A4F");
-user_pref("ui.selecteditemtext", "#F8F8FF");
-user_pref("ui.accentcolor", "#4A4A4F");
-user_pref("ui.accentcolortext", "#F8F8FF");
-user_pref("ui.-moz-accent-color", "#4A4A4F");
-user_pref("ui.-moz-accent-color-foreground", "#F8F8FF");
