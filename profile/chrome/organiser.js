@@ -145,7 +145,10 @@
   // outputbrowserrc, where Shuffle Settings reads and changes it too:
   //   [Spaces] Order=id,id   [Space id] Name=, Colour=   [Workspaces] workspace-id=space-id
   // A Workspace has at most one Space and a Space at most one Workspace.
-  const wsFile = PathUtils.join(PathUtils.parent(Services.dirsvc.get("ProfD", Ci.nsIFile).path), "workspace.json");
+  const wsFile = (() => {
+    const p = Services.dirsvc.get("ProfD", Ci.nsIFile).path, up = PathUtils.parent(p);
+    return PathUtils.join(PathUtils.filename(up) === "profiles" ? PathUtils.parent(up) : up, "workspace.json");
+  })();
   const rcFile = (() => {
     const env = Cc["@mozilla.org/process/environment;1"].getService(Ci.nsIEnvironment);
     const base = env.get("XDG_CONFIG_HOME") || PathUtils.join(Services.dirsvc.get("Home", Ci.nsIFile).path, ".config");
@@ -459,7 +462,11 @@
   // fetched once in the background and kept in site-icons/. "i" is the PNG,
   // at most 192 px; "s" is its width in pixels; "o" marks a site shown on
   // the bar as its icon alone.
-  const kitDir = PathUtils.parent(PathUtils.profileDir || Services.dirsvc.get("ProfD", Ci.nsIFile).path);
+  // Another of Output's profiles lives in profiles/ inside the kit's folder;
+  // only the first profile's saved sites go to Search.
+  const profPath = PathUtils.profileDir || Services.dirsvc.get("ProfD", Ci.nsIFile).path;
+  const innerProfile = PathUtils.filename(PathUtils.parent(profPath)) === "profiles";
+  const kitDir = innerProfile ? PathUtils.parent(PathUtils.parent(profPath)) : PathUtils.parent(profPath);
   const savedFile = PathUtils.join(kitDir, "saved-sites.json"), iconDir = PathUtils.join(kitDir, "site-icons");
   const homeIndex = PathUtils.join(iconDir, "home-icons.json");
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
@@ -652,6 +659,7 @@
     try { return new URL(n.u).hostname.replace(/^www\./, ""); } catch (e) { return n.u; }
   }
   async function writeSaved(data, icons) {
+    if (innerProfile) return;
     // Off in Settings: Search gets nothing to show.
     if (!Services.prefs.getBoolPref("outputbrowser.search.savedSites", true)) {
       await IOUtils.remove(savedFile, { ignoreAbsent: true });

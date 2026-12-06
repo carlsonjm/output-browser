@@ -412,7 +412,7 @@
   }
   registerPages();
   const PAGES = { history: "chrome://outputbrowser/content/history.html", downloads: "chrome://outputbrowser/content/downloads.html",
-    settings: "chrome://outputbrowser/content/settings.html" };
+    settings: "chrome://outputbrowser/content/settings.html", profiles: "chrome://outputbrowser/content/profiles.html" };
   function openPage(name, part) {
     const url = PAGES[name], want = url + (part ? "#" + part : "");
     const there = gBrowser.tabs.find(t => (t.linkedBrowser.currentURI?.spec || "").split("#")[0] === url);
@@ -443,7 +443,7 @@
   } catch (e) { log("settings: " + e); }
   // The address bar names our pages (History, Downloads) instead of showing
   // their internal address; tapping into the bar shows the address as usual.
-  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads", [PAGES.settings]: "Settings",
+  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads", [PAGES.settings]: "Settings", [PAGES.profiles]: "Profiles",
     [(window.obStartURL || "").replace(/start\.html$/, "saved.html")]: "Saved sites" };
   const pageName = () => PAGE_NAMES[(gBrowser.selectedBrowser?.currentURI?.spec || "").split(/[?#]/)[0]];
   function nameBar() {

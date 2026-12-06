@@ -1,0 +1,33 @@
+/* The Profiles page, in the History page's look, and its Edit panel. */
+.wrap { max-width: 760px; }
+.say { color: var(--sec); font-size: 13px; margin: -6px 4px 18px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.card { background: var(--card); border-radius: 16px; padding: 14px; display: flex; gap: 14px; align-items: flex-start; }
+.card .tx b { font-size: 15px; }
+.card .tx span { white-space: normal; }
+.card .acts { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.card .here { font-size: 12px; color: var(--sec); padding: 0 6px; height: 32px; display: inline-flex; align-items: center; }
+.card .x { margin-left: auto; font-size: 15px; letter-spacing: 1px; padding-bottom: 5px; }
+.pav { display: grid; place-items: center; flex: none; color: #141414; font-weight: 700; overflow: hidden; }
+.pav img { width: 100%; height: 100%; object-fit: cover; }
+.dot { width: 7px; height: 7px; border-radius: 4px; background: #7fc8a9; display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.dot.off { background: #6a6a72; }
+#edit { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 100%; background: var(--card); border-left: 1px solid #2c2c2c; padding: 26px 22px; overflow-y: auto; animation: slin 220ms cubic-bezier(.2,0,0,1); }
+#edit[hidden] { display: none; }
+@keyframes slin { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { #edit { animation: none; } }
+#edit h2 { font-size: 18px; font-weight: 600; color: var(--ghost); margin: 0 0 18px; display: flex; align-items: center; gap: 12px; }
+#edit h3 { font-size: 12px; font-weight: 600; color: var(--sec); margin: 20px 0 8px; }
+#edit input.name { width: 100%; height: 40px; border-radius: 12px; border: 0; outline: 1.5px solid #3a3a3a; background: #242424; color: var(--ghost); font: inherit; font-size: 14px; padding: 0 12px; }
+#edit input.name:focus { outline-color: #6a6a72; }
+.dots { display: flex; gap: 10px; flex-wrap: wrap; }
+.dots button { width: 26px; height: 26px; border-radius: 13px; outline-offset: 3px; }
+.dots button[on] { outline: 2px solid var(--ghost); }
+.picks { display: flex; gap: 6px; }
+.picks button[on] { background: var(--ghost); color: #141414; }
+#edit .acct { background: #242424; border-radius: 12px; padding: 12px; font-size: 13px; }
+#edit .acct span { display: block; color: var(--sec); font-size: 12px; margin: 2px 0 10px; }
+#edit .acct .row2 { display: flex; gap: 6px; flex-wrap: wrap; }
+#edit .del { color: var(--red); margin-top: 26px; }
+#edit .done { position: sticky; bottom: 0; margin-top: 26px; width: 100%; height: 40px; border-radius: 20px; }
+#edit .note { color: var(--sec); font-size: 12px; margin-top: 8px; }

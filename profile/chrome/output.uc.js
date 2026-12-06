@@ -34,6 +34,8 @@
     }
   } catch (e) { console.log("[output-browser] pages: " + e); }
   const isStart = spec => spec === NEWTAB || spec.startsWith(NEWTAB + "#") || spec.startsWith(START);
+  // The home page Firefox is given (any of Output's profiles' start.html).
+  const plainStart = spec => spec === START || /^file:\/\/.*\/chrome\/start\.html$/.test(spec);
 
   function onReady(fn) {
     if (window.gBrowserInit && gBrowserInit.delayedStartupFinished) { fn(); return; }
@@ -1718,7 +1720,7 @@
         window.__obStartToNewTab = true;
         gBrowser.addTabsProgressListener({
           onLocationChange(browser, wp, req, loc) {
-            if (!wp?.isTopLevel || loc?.spec !== START) return;
+            if (!wp?.isTopLevel || !plainStart(loc?.spec || "")) return;
             Services.tm.dispatchToMainThread(() => {
               try {
                 browser.fixupAndLoadURIString(NEWTAB, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),

@@ -84,6 +84,17 @@ export GTK_THEME=Adwaita:dark
 # name firefox. Without a session manager to register with, it isn't saved
 # into the desktop session; the browser brings back its own tabs when opened.
 unset SESSION_MANAGER
+# Another of Output's profiles (the Profiles page starts it): OB_PROFILE
+# names its folder under profiles/. It gets this install's browser files,
+# copied fresh each start, and the same settings file.
+PROF="\${OB_PROFILE:-$DEST/profile}"
+case "\$PROF" in "$DEST/profile"|"$DEST/profiles/"*) ;; *) PROF="$DEST/profile" ;; esac
+if [ "\$PROF" != "$DEST/profile" ]; then
+  mkdir -p "\$PROF/chrome"
+  for f in "$DEST/profile/chrome/"*; do case "\$f" in */ob-data.js) ;; *) cp -r "\$f" "\$PROF/chrome/" ;; esac; done
+  cp "$DEST/profile/user.js" "\$PROF/user.js"
+  readlink "\$PROF/lock" >/dev/null 2>&1 || rm -rf "\$PROF/startupCache"
+fi
 # The dock matches a window to its launcher by the systemd scope it runs in,
 # then by its program's file name. Both say output-browser-gecko, never
 # firefox: its own app scope, and the program under its own name.
@@ -117,9 +128,9 @@ fi
 # them away, so a browser that was still open at install time can't bring the
 # old ones back.
 if ! cmp -s "$DEST/chrome-stamp" "$DEST/cache-stamp" 2>/dev/null; then
-  PID=\$(readlink "$DEST/profile/lock" 2>/dev/null | sed 's/.*+//')
+  PID=\$(readlink "\$PROF/lock" 2>/dev/null | sed 's/.*+//')
   if [ -z "\$PID" ] || ! kill -0 "\$PID" 2>/dev/null; then
-    rm -rf "$DEST/profile/startupCache"
+    rm -rf "\$PROF/startupCache"
     cp "$DEST/chrome-stamp" "$DEST/cache-stamp" 2>/dev/null || true
   fi
 fi
@@ -128,7 +139,7 @@ fi
 # A browser already running takes the address in its own window: the
 # remoting name and the profile keep it apart from any other Firefox.
 exec "$DEST/firefox/output-browser-gecko" --name output-browser-gecko --class output-browser-gecko \\
-  --profile "$DEST/profile" "\$@" >> "\$LOG" 2>&1
+  --profile "\$PROF" "\$@" >> "\$LOG" 2>&1
 RUN
 chmod +x "$DEST/run.sh"
 cp "$HERE/helper/workspace-helper.py" "$DEST/workspace-helper.py"

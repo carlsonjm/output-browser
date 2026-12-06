@@ -296,7 +296,7 @@
     { id: "sync", t: "Account and sync", s: "Your Mozilla account keeps saved sites, passwords and tabs the same everywhere.", ff: "sync", cols: [[
       ["Mozilla account", [
         { t: "Mozilla account", kind: "btn", s: "", syncRow: true },
-        btn("Profiles", "Each profile has its own sign-ins, history and saved sites", "Open", () => openTab("about:profiles"))]],
+        btn("Profiles", "Each profile has its own sign-ins, history and saved sites", "Open", () => win().obSheet?.openPage("profiles"))]],
     ], [
       ["What syncs", [
         sw("Saved sites", "", "services.sync.engine.bookmarks", true),

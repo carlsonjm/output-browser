@@ -71,21 +71,51 @@
   html($("setBtn"), ICON.gear);
   html($("sideX"), ICON.x);
   $("setBtn").addEventListener("click", () => W().obSheet?.openPage("settings"));
-  $("profBtn").addEventListener("click", e => { e.stopPropagation(); W().obProfiles ? W().obProfiles.menu($("profBtn"), pop, cmd, sep) : W().switchToTabHavingURI("about:profiles", true); });
-  function profileName() {
+  // The profile letter (or picture) and its menu: this profile, its Mozilla
+  // account, the other profiles, and the Profiles page.
+  async function drawProfile() {
     try {
-      const ps = Components.classes["@mozilla.org/toolkit/profile-service;1"].getService(Components.interfaces.nsIToolkitProfileService);
-      if (ps.currentProfile?.name) return ps.currentProfile.name;
-    } catch (e) {}
-    try {
-      const st = imp("resource://services-sync/UIState.sys.mjs").UIState.get();
-      if (st.displayName || st.email) return st.displayName || st.email;
-    } catch (e) {}
-    return "Output";
+      const me = await OBP.current();
+      const b = $("profBtn");
+      b.textContent = "";
+      b.style.background = me.colour;
+      if (me.picture) { const i = el("img"); i.src = me.picture; b.append(i); }
+      else b.textContent = ((me.name || "?").trim()[0] || "?").toUpperCase();
+      b.title = "Profile: " + me.name;
+    } catch (e) { log("new tab: profile: " + e); }
   }
-  const pn = profileName();
-  $("profBtn").textContent = (pn.trim()[0] || "O").toUpperCase();
-  $("profBtn").title = "Profile: " + pn;
+  const pages = (name, part) => W().obSheet?.openPage(name, part);
+  $("profBtn").addEventListener("click", async e => {
+    e.stopPropagation();
+    const ps = await OBP.list(), me = ps.find(p => p.current), ac = await OBP.account(me);
+    pop($("profBtn"), p => {
+      const head = el("div", "phd");
+      const tx = el("div", "ptx");
+      tx.append(el("b", null, me.name), el("small", null, "This window"));
+      const ed = el("button", "pbtn", "Edit");
+      ed.addEventListener("click", ev => { ev.stopPropagation(); closePop(); pages("profiles", "edit=" + me.id); });
+      head.append(OBP.avatar(me, 36), tx, ed);
+      p.append(head);
+      const acct = el("div", "pac");
+      const at = el("div", "ptx");
+      at.append(el("b", null, ac.signedIn ? ac.who || "Mozilla account" : "Mozilla account"), el("small", null, ac.line));
+      const ab = el("button", "pbtn", ac.signedIn ? "Sync now" : "Sign in");
+      ab.addEventListener("click", ev => { ev.stopPropagation(); closePop(); ac.signedIn ? OBP.sync("doSync") : OBP.sync("openFxAEmailFirstPage", "newtab"); });
+      acct.append(at, ab);
+      p.append(acct);
+      const rest = ps.filter(x => !x.current);
+      if (rest.length) {
+        sep(p);
+        p.append(el("div", "lb", "Switch to"));
+        for (const x of rest) cmd(p, x.name, () => OBP.launch(x), { lead: OBP.avatar(x, 22), small: "New window" });
+      }
+      sep(p);
+      cmd(p, "+ New profile", () => pages("profiles", "new"));
+      cmd(p, "Manage profiles", () => pages("profiles"));
+    }, "right");
+  });
+  drawProfile();
+  addEventListener("focus", drawProfile);
 
   // ---- Saved sites of the Space showing.
   let data = null;
