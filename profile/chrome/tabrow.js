@@ -166,11 +166,14 @@
     q.focus();
     log("list opened (" + why + "): " + gBrowser.visibleTabs.length + " tabs");
   }
-  sheet.addEventListener("toggle", e => { if (e.newState === "closed") chev.removeAttribute("open"); });
+  sheet.addEventListener("toggle", e => { if (e.newState === "closed") { chev.removeAttribute("open"); doc.getElementById("tabbrowser-tabbox")?.removeAttribute("ob-under-list"); } });
   // A press that lands on the ⌄ while the list is open closes it (the light
   // dismiss already did): don't open it again on the same press.
   let closedAt = 0;
-  sheet.addEventListener("beforetoggle", e => { if (e.newState === "closed") closedAt = Date.now(); });
+  sheet.addEventListener("beforetoggle", e => {
+    if (e.newState === "closed") closedAt = Date.now();
+    else doc.getElementById("tabbrowser-tabbox")?.setAttribute("ob-under-list", "");
+  });
   chev.addEventListener("command", () => {
     if (Date.now() - closedAt < 250) return;
     openList("⌄ tapped");

@@ -1143,10 +1143,10 @@
   animation: ob-drop 200ms cubic-bezier(.2,0,0,1);
 }
 #ob-tabsheet:popover-open { display: flex; }
-/* The sheet's left edge sits on the page's left edge (tabrow.js), so all its
-   corners take the page's own 10 px curve: one set, nothing poking past. */
-#ob-tabsheet { border-radius: 10px; }
-#ob-tabsheet .ob-tr { border-radius: 8px; }
+/* The sheet's left edge sits on the page's left edge (tabrow.js). While it is
+   open the page's corner under it takes the sheet's own 16 px curve at once,
+   hidden behind the sheet, so no sliver of page shows past the sheet's corner. */
+#tabbrowser-tabbox[ob-under-list] { border-top-left-radius: 16px !important; transition: none !important; }
 #ob-tabsheet .ob-find { flex: none; height: 34px; border-radius: 17px; background: #2e2e2e; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 6px; }
 #ob-tabsheet .ob-find svg { width: 14px; height: 14px; color: var(--ob-sec); flex: none; }
 #ob-tabsheet .ob-find input { flex: 1; min-width: 0; height: auto; margin: 0; padding: 0; appearance: none !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important; color: inherit; font: inherit; }
