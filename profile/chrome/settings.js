@@ -498,7 +498,13 @@
           set: v => { try { imp("resource://gre/modules/FxAccounts.sys.mjs").getFxAccountsSingleton().device.setLocalName(v); } catch (e) { set("identity.fxaccounts.account.device.name", v); } } }),
         btn("Connect another device", "Opens Mozilla's page for linking a phone or computer", "Connect…", () => sync("openConnectAnotherDevice", null, "preferences"),
           { show: () => { const U = syncState(); return !!U && U.get().status === U.STATUS_SIGNED_IN; } }),
-        btn("Profiles", "Each profile has its own sign-ins, history and saved sites", "Open", () => win().obSheet?.openPage("profiles"))]],
+        ]],
+      ["Profile", [
+        go("Profiles", "Each profile has its own sign-ins, history and saved sites", "profiles", { sub: async () => {
+          if (typeof OBP === "undefined") return "";
+          const ps = await OBP.list(), me = ps.find(p => p.current);
+          return (me ? "This window: " + me.name + " · " : "") + ps.length + (ps.length === 1 ? " profile" : " profiles");
+        } })]],
     ], [
       ["What syncs", [
         sw("Saved sites", "", "services.sync.engine.bookmarks", true),

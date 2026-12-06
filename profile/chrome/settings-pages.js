@@ -907,6 +907,78 @@
     lines.push("", "Changed settings:", ...changed.map(n => n + " = " + S().get(n, "")));
     return lines.join("\n");
   }
+  // ---- Profiles, inside Account and sync: every profile in a list; tap one
+  // to change its name, colour and picture right there. This profile's
+  // Mozilla account and what it syncs are the Account and sync page itself.
+  let openProfile = "", profileAsked = false;
+  P.pages.profiles = { sec: "sync", t: "Profiles", s: "Each profile keeps its own sign-ins, history and saved sites. Spaces sort things inside one profile.",
+    reset: () => { openProfile = ""; }, draw: async (body, ctx) => {
+    if (typeof OBP === "undefined") throw new Error("profiles aren't available here");
+    // Arrived asking for one profile (#sync/profiles/edit=ID) or a new one.
+    const ask = (location.hash.split("/")[2] || "");
+    if (ask && !profileAsked) {
+      profileAsked = true;
+      if (ask === "new") { const p = await OBP.create(); openProfile = p.id; }
+      else if (ask.startsWith("edit=")) openProfile = ask.slice(5);
+      history.replaceState(null, "", "#sync/profiles");
+    }
+    const ps = await OBP.list();
+    const top = el("div", "acts");
+    top.append(pill("New profile", async () => { const p = await OBP.create(); openProfile = p.id; ctx.redraw(); }, "w"));
+    body.append(top);
+    const l = list();
+    for (const p of ps) {
+      const [sp, ac] = await Promise.all([OBP.spaces(p), OBP.account(p)]);
+      const r = row(p.name, (p.current ? "This window · " : "") + (ac.signedIn ? (p.current ? "Mozilla account · " : "") + ac.line : ac.line) + " · Spaces: " + sp.join(", "));
+      r.prepend(OBP.avatar(p, 32));
+      r.classList.add("link");
+      r.toggleAttribute("on", openProfile === p.id);
+      if (!p.current) r.lastChild.append(pill(p.running ? "Open a window" : "Open", ev => { ev.stopPropagation(); OBP.launch(p); }));
+      r.addEventListener("click", () => { openProfile = openProfile === p.id ? "" : p.id; ctx.redraw(); });
+      l.append(r);
+      if (openProfile === p.id) l.append(profileCard(p, ctx));
+    }
+    body.append(l);
+  } };
+  function profileCard(p, ctx) {
+    const d = el("div", "detail");
+    const line = (k, ...x) => { const q = el("div", "fline"); q.append(el("b", null, k), ...x); return q; };
+    const name = field("Name", p.name, { wide: true });
+    const saveName = async () => { const t = name.value.trim(); if (t && t !== p.name) { await OBP.update(p.id, { name: t }); ctx.redraw(); } };
+    name.addEventListener("change", saveName);
+    name.addEventListener("keydown", e => { if (e.key === "Enter") name.blur(); });
+    const dots = el("div", "dots");
+    for (const c of OBP.COLOURS) {
+      const b = button("dot", [], async () => { await OBP.update(p.id, { colour: c }); ctx.redraw(); });
+      b.style.background = c;
+      b.toggleAttribute("on", c === p.colour);
+      b.setAttribute("aria-label", "Colour");
+      dots.append(b);
+    }
+    const letter = pill("First letter", async () => { await OBP.update(p.id, { picture: null }); ctx.redraw(); });
+    const pic = pill("Choose a picture…", () => pickFile("Choose a picture", Ci.nsIFilePicker.modeOpen, [["Pictures", "*.png; *.jpg; *.jpeg; *.webp; *.gif"]], async f => {
+      try {
+        const bmp = await createImageBitmap(new Blob([await IOUtils.read(f.path)]));
+        const c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const z = Math.min(bmp.width, bmp.height);
+        c.getContext("2d").drawImage(bmp, (bmp.width - z) / 2, (bmp.height - z) / 2, z, z, 0, 0, 128, 128);
+        await OBP.update(p.id, { picture: c.toDataURL("image/png") });
+        ctx.redraw();
+      } catch (e) { log("settings: picture " + e); }
+    }, startDir("XDGPict", "Pict", "Home")));
+    (p.picture ? pic : letter).classList.add("w");
+    d.append(line("Name", name), line("Colour", dots), line("Picture", letter, pic));
+    if (p.current) d.append(el("p", "sub", "This profile's Mozilla account and what it syncs are on Account and sync."));
+    else d.append(el("p", "sub", "Open this profile to sign in to its Mozilla account."));
+    const a = el("div", "acts");
+    if (!p.main && !p.current) a.append(sure("Delete profile…", "Delete " + p.name + " and everything in it", async () => { await OBP.remove(p); openProfile = ""; ctx.redraw(); }));
+    else a.append(el("p", "sub", p.main ? "The first profile can't be deleted." : "Switch to another profile to delete this one."));
+    a.append(pill("Done", async () => { await saveName(); openProfile = ""; ctx.redraw(); }, "w"));
+    d.append(a);
+    return d;
+  }
+
   P.pages.help = { sec: "help", draw: async (body, ctx) => {
     const L = el("div"), R = el("div");
     const fix = list();
