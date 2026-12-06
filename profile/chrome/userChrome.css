@@ -896,15 +896,30 @@
 .urlbarView-body-inner { border-top: 1px solid #303030 !important; border-inline: 0 !important; }
 .urlbarView-row[label]::before, .urlbarView-row[label] > .urlbarView-row-label { display: none !important; }
 .urlbarView-row[label] { margin-block-start: 0 !important; }
-/* Firefox widens the field by --urlbar-margin-inline on each side as soon
-   as you type (its "breakout"), so the open field outgrew the pill at rest
-   and the results under it. Here the field never grows: closed, open and
-   its results all keep the pill's width. The grey's foot is rounded like
-   the pill; the bookmarks surface keeps its square foot, as it joins below. */
-#urlbar, #urlbar[breakout], #urlbar[breakout][breakout-extend] { --urlbar-margin-inline: 0px !important; }
-#urlbar[breakout][breakout-extend] { margin-inline: 0 !important; }
-#urlbar[breakout][breakout-extend] > #urlbar-background,
-#urlbar[breakout][breakout-extend] #urlbar-background { inset-inline: 0 !important; margin-inline: 0 !important; }
+/* While its results are open, Firefox paints the field's grey past the
+   field on every side by --urlbar-background-overhang-open (its compact
+   density sets that to none) and, in its older look, grows the field over
+   --urlbar-margin-inline. Both are none here, on the root where Firefox
+   derives the results' own outsets from them, so the pill at rest, the open
+   field and its results keep one width. The grey's edges are pinned as well,
+   in case a later Firefox renames the measure. The grey's foot is rounded
+   like the pill; the bookmarks surface keeps its square foot, as it joins
+   below. */
+:root, #urlbar, .urlbar {
+  --urlbar-background-overhang-open: 0px !important;
+  --urlbar-margin-inline: 0px !important;
+  --urlbar-input-growth-open-inline: 0px !important;
+  --urlbar-input-growth-open-block: 0px !important;
+}
+:is(#urlbar, .urlbar):is([popover-open], [open]) > :is(#urlbar-background, .urlbar-background) {
+  inset-inline: 0 !important; inset-block-start: 0 !important; margin-inline: 0 !important;
+}
+:is(#urlbar, .urlbar):is([popover-open], [open]) > :is(#urlbar-input-container, .urlbar-input-container) {
+  margin: 0 !important; padding-block: 0 !important; outline: none !important;
+}
+/* The results draw their grey themselves (above); Firefox's wider backing
+   sheet behind them paints nothing, edge and shade included. */
+.urlbarView-background { border: 0 !important; box-shadow: none !important; }
 #urlbar[open] { overflow: visible !important; }
 #urlbar[open]:not([ob-surface]) #urlbar-background { border-radius: 16px !important; }
 .urlbarView-body-outer, .urlbarView-body-inner, .urlbarView-results { padding-block-end: 0 !important; margin-block-end: 0 !important; }
