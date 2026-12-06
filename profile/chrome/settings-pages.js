@@ -45,7 +45,7 @@
         yes.disabled = no.disabled = true;
         try { await fn(); box.replaceChildren(b); } catch (e) { log("settings: " + e); yes.textContent = e.message || String(e); no.disabled = false; }
       }, "red");
-      box.replaceChildren(no, yes);
+      box.replaceChildren(el("span", "q", "Can't be undone."), no, yes);
     }, cls);
     box.append(b);
     return box;

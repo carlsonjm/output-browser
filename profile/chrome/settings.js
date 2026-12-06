@@ -575,7 +575,8 @@
         const b = button("val", ["…", svg(I.chev)], async ev => {
           if (off) return;
           const opts = r.options ? await r.options() : r.opts, now = await value();
-          choose(ev.currentTarget || b, opts, now, v => { write(v); setTimeout(draw, 50); });
+          choose(b, opts, now, v => { write(v); setTimeout(draw, 50); });
+          log("settings: " + r.t + " list open, " + opts.length + " choices");
         });
         Promise.resolve(value()).then(async v => {
           const opts = r.options ? await r.options() : r.opts;
@@ -831,7 +832,10 @@
 
   // Redrawn when any setting shown changes, here or anywhere else.
   let soon = 0;
-  const redraw = () => { clearTimeout(soon); soon = setTimeout(draw, 60); };
+  // A redraw waits while a list is open or a step is asking "are you sure",
+  // so neither is swept away under the person's finger.
+  const busy = () => !!document.querySelector(".menu, .ask .btn.red, .picker");
+  const redraw = () => { clearTimeout(soon); soon = setTimeout(() => busy() ? redraw() : draw(), busy() ? 400 : 60); };
   const obs = { observe: (s, topic, name) => { if (topic !== "nsPref:changed" || watched.has(name)) redraw(); } };
   prefs.addObserver("", obs);
   Services.obs.addObserver(obs, "sync-ui-state:update");
@@ -839,6 +843,6 @@
   addEventListener("hashchange", () => draw());
   document.getElementById("search").prepend(icon("search"));
   q.addEventListener("input", () => { clearTimeout(soon); soon = setTimeout(draw, 120); });
-  addEventListener("focus", () => { if (!document.querySelector(".pg input:focus, .picker")) redraw(); });
+  addEventListener("focus", () => { if (!document.querySelector(".pg input:focus, .picker, .menu, .ask .btn.red")) redraw(); });
   addEventListener("DOMContentLoaded", () => { draw(); log("settings page open: " + where().sec.t + (where().page ? " / " + where().page : "")); });
 })();

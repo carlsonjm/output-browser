@@ -45,3 +45,7 @@ svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width:
 .btn { height: 32px; border-radius: 16px; background: var(--btn); padding: 0 14px; font-size: 12px; font-weight: 500; flex: none; }
 .btn.w { background: var(--ob-accent); color: var(--ob-on-accent); }
 .btn.w:hover { background: #fff; }
+/* A menu step that asks first: the question, Cancel and the step. */
+.menu .ask { padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 260px; }
+.menu .ask p { flex: 1 1 100%; margin: 0 0 2px; font-size: 12px; color: var(--sec); }
+.menu .ask button { width: auto; flex: 1; justify-content: center; }

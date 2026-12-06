@@ -114,3 +114,4 @@ body.set { padding: 0; display: flex; min-height: 100vh; }
 .set .row .pav img { width: 100%; height: 100%; object-fit: cover; }
 .detail .dots .dot { width: 24px; height: 24px; }
 .detail .pgroups h3 { margin-top: 6px; }
+.ask .q { font-size: 13px; color: var(--sec); }

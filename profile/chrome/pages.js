@@ -56,8 +56,16 @@ const OB = (() => {
     for (const it of items) {
       if (it === "-") { m.append(el("hr")); continue; }
       const [k, label, fn, red] = it;
+      // A step that can't be undone asks first, with Cancel beside it.
       const b = button(red ? "red" : "", [icon(k), label], () => {
-        if (red && !b.dataset.sure) { b.dataset.sure = "1"; b.lastChild.textContent = red; return; }
+        if (red) {
+          const ask = el("div", "ask");
+          ask.append(el("p", null, red.replace(/^Tap again: ?/i, "") + "?"),
+            button("", "Cancel", () => ask.replaceWith(b)),
+            button("red", "Yes, " + label.toLowerCase(), () => { closeMenu(); fn(); }));
+          b.replaceWith(ask);
+          return;
+        }
         closeMenu(); fn();
       });
       m.append(b);
