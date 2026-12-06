@@ -22,7 +22,8 @@
     print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z",
     plus: "M12 5v14M5 12h14",
     private: "M3 11h18M6 11l2-6h8l2 6M10 16h4" + ring(7, 16, 3) + ring(17, 16, 3),
-    popout: "M5 5h10a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM21 5v14",
+    // The suite window set's pop out: a card with a corner chevron leaving it.
+    popout: "M5.75 10h5.5A2.75 2.75 0 0114 12.75v5.5A2.75 2.75 0 0111.25 21h-5.5A2.75 2.75 0 013 18.25v-5.5A2.75 2.75 0 015.75 10zM12 4h8v8",
     history: ring(12, 12, 9) + "M12 7v5l3 2",
     download: "M12 3v12M7 10l5 5 5-5M5 21h14",
     saved: "M6 3h12v18l-6-4-6 4z",
