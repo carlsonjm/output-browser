@@ -16,7 +16,13 @@ body.set { padding: 0; display: flex; min-height: 100vh; }
 .set .list { border-radius: 14px; padding: 3px; }
 .set .row { min-height: 42px; padding: 5px 12px; gap: 12px; border-radius: 11px; }
 .set .row:hover { background: none; }
-.set .row + .row { border-top: 1px solid var(--k-232325); border-radius: 0; }
+/* Every row keeps the card's rounding (inner radius = card's minus its
+   padding), so a highlighted row never shows a square corner; the divider
+   between rows is a line drawn inside the gap, not the row's own edge. */
+.set .row { position: relative; }
+.set .row + .row::before { content: ""; position: absolute; left: 12px; right: 12px; top: -1px; height: 1px; background: var(--k-232325); pointer-events: none; }
+.set .row + .row { margin-top: 1px; }
+.set .row.link:hover::before, .set .row[on]::before, .set .row.link:hover + .row::before, .set .row[on] + .row::before { opacity: 0; }
 .set .tx b { font-size: 13px; white-space: normal; }
 .set .tx span { font-size: 11px; white-space: normal; margin-top: 1px; }
 .set .row[disabled] .tx, .set .row[disabled] .ctl { opacity: .45; }
@@ -91,3 +97,15 @@ body.set { padding: 0; display: flex; min-height: 100vh; }
 .set .row.mono .tx b { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
 .set .row.mono .field.wide { width: 320px; }
 .set .row .ctl { display: flex; align-items: center; gap: 6px; }
+/* A step that can't be undone asks first: Cancel beside the step. */
+.ask { display: flex; gap: 8px; flex: none; align-items: center; }
+.set .x.star { display: grid; place-items: center; flex: none; color: var(--ob-accent); }
+.set .x.star:hover { background: none; }
+.set .x.star svg { fill: currentColor; }
+.set .row.child { padding-left: 30px; }
+/* Fields inside a card's detail sit on their own raised fill. */
+.detail .field { background: var(--k-2e2e2e); }
+.detail .field:focus { background: var(--k-333333); }
+.detail .fhead { font-size: 13px; font-weight: 600; color: var(--ghost); }
+.detail.add .acts { justify-content: flex-end; }
+.list + .chips { margin-top: 10px; }

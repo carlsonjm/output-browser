@@ -460,7 +460,7 @@
 #TabsToolbar tab-group[collapsed] .tab-group-label {
   height: 20px !important; min-height: 20px !important; padding: 0 7px !important; margin: 0 !important;
   border: 0 !important; border-radius: 10px !important;
-  background: var(--tab-group-color) !important; color: var(--k-141414) !important;
+  background: var(--tab-group-color) !important; color: #141414 !important;
   font-size: 11px !important; font-weight: 600 !important; line-height: 20px !important;
   max-width: 96px !important; overflow: hidden !important; text-overflow: ellipsis !important;
   outline: none !important; box-shadow: none !important; text-decoration: none !important;
@@ -479,7 +479,7 @@
    tabs are inside. */
 #TabsToolbar tab-group:not([collapsed]) .tab-group-label {
   height: 20px !important; min-height: 20px !important; padding: 0 7px !important;
-  border-radius: 10px !important; color: var(--k-141414) !important;
+  border-radius: 10px !important; color: #141414 !important;
   max-width: 96px !important; text-overflow: ellipsis !important;
 }
 #TabsToolbar tab-group:not([collapsed]) .tab-group-label-container {
@@ -522,24 +522,24 @@
    loading burst and throbber, focus rings, the primary button) stays as it
    is; only the colour changes, to Ghost on Piano. */
 :root, :host {
-  --color-accent-primary: var(--k-f8f8ff) !important;
-  --color-accent-primary-hover: var(--k-e4e4ec) !important;
-  --color-accent-primary-active: var(--k-d0d0d8) !important;
-  --color-accent-primary-selected: var(--k-f8f8ff) !important;
-  --button-background-color-primary: var(--k-f8f8ff) !important;
-  --button-background-color-primary-hover: var(--k-e4e4ec) !important;
-  --button-background-color-primary-active: var(--k-d0d0d8) !important;
-  --button-text-color-primary: var(--k-141414) !important;
-  --button-text-color-primary-hover: var(--k-141414) !important;
-  --button-text-color-primary-active: var(--k-141414) !important;
-  --focus-outline-color: var(--k-248-248-255-p55) !important;
-  --tab-loading-fill: var(--k-f8f8ff) !important;
-  --tab-attention-icon-color: var(--k-f8f8ff) !important;
-  --toolbarbutton-icon-fill-attention: var(--k-f8f8ff) !important;
-  --toolbarbutton-icon-fill-attention-text: var(--k-141414) !important;
-  --input-border-color-focus: var(--k-248-248-255-p55) !important;
-  --checkbox-checked-bgcolor: var(--k-f8f8ff) !important;
-  --checkbox-checked-color: var(--k-141414) !important;
+  --color-accent-primary: var(--ob-accent) !important;
+  --color-accent-primary-hover: color-mix(in srgb, var(--ob-accent) 85%, var(--ob-on-accent)) !important;
+  --color-accent-primary-active: color-mix(in srgb, var(--ob-accent) 70%, var(--ob-on-accent)) !important;
+  --color-accent-primary-selected: var(--ob-accent) !important;
+  --button-background-color-primary: var(--ob-accent) !important;
+  --button-background-color-primary-hover: color-mix(in srgb, var(--ob-accent) 85%, var(--ob-on-accent)) !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--ob-accent) 70%, var(--ob-on-accent)) !important;
+  --button-text-color-primary: var(--ob-on-accent) !important;
+  --button-text-color-primary-hover: var(--ob-on-accent) !important;
+  --button-text-color-primary-active: var(--ob-on-accent) !important;
+  --focus-outline-color: color-mix(in srgb, var(--ob-accent) 60%, transparent) !important;
+  --tab-loading-fill: var(--ob-accent) !important;
+  --tab-attention-icon-color: var(--ob-accent) !important;
+  --toolbarbutton-icon-fill-attention: var(--ob-accent) !important;
+  --toolbarbutton-icon-fill-attention-text: var(--ob-on-accent) !important;
+  --input-border-color-focus: color-mix(in srgb, var(--ob-accent) 60%, transparent) !important;
+  --checkbox-checked-bgcolor: var(--ob-accent) !important;
+  --checkbox-checked-color: var(--ob-on-accent) !important;
 }
 
 /* ---- A group's two smaller states.
@@ -678,9 +678,12 @@
 #TabsToolbar .tabbrowser-tab[ob-edge-right] .tab-background::after { right: 0 !important;
   background: linear-gradient(var(--ob-join), var(--ob-join)) right / calc(100% - var(--ob-flare)) 100% no-repeat,
     radial-gradient(circle at 0 0, transparent var(--ob-flare), var(--ob-join) calc(var(--ob-flare) + .5px)) left bottom / var(--ob-flare) var(--ob-flare) no-repeat !important; }
-/* Words and the close cross on a light page's tab are dark. */
-#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-content { color: var(--k-141414) !important; }
-#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-close-button { fill: var(--k-141414) !important; color: var(--k-141414) !important; }
+/* Words and the close cross follow the page's colour, not Output's look:
+   dark on a light page's tab, light on a dark page's tab. */
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-content { color: #141414 !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][ob-light-page] .tab-close-button { fill: #141414 !important; color: #141414 !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][style*="--ob-page"]:not([ob-light-page]) .tab-content { color: #f8f8ff !important; }
+#navigator-toolbox[ob-folded] #TabsToolbar .tabbrowser-tab[selected][style*="--ob-page"]:not([ob-light-page]) .tab-close-button { fill: #f8f8ff !important; color: #f8f8ff !important; }
 /* The words switch colour in one step at the middle of the move, when the
    tab's fill is half way, so they never fade into it. */
 #TabsToolbar .tabbrowser-tab :is(.tab-content, .tab-close-button) { transition: color 0s linear 110ms, fill 0s linear 110ms !important; }

@@ -6,6 +6,13 @@ defaultPref("datareporting.healthreport.uploadEnabled", false);
 defaultPref("toolkit.telemetry.enabled", false);
 defaultPref("toolkit.telemetry.unified", false);
 defaultPref("toolkit.telemetry.archive.enabled", false);
+// Tell websites not to sell or share your data (Global Privacy Control).
+defaultPref("privacy.globalprivacycontrol.enabled", true);
+// Firefox's AI chatbot and Smart window stay off: they live in Firefox's
+// sidebar, which Output doesn't use.
+lockPref("browser.ai.control.sidebarChatbot", "blocked");
+lockPref("browser.ai.control.smartWindow", "blocked");
+lockPref("browser.ml.chat.enabled", false);
 // The colours Firefox hands its menus, fields and pop-ups, ready before the
 // first window opens. output.uc.js keeps them matched to Settings > Appearance
 // (Dark, Light or System) and the highlight colour from then on.

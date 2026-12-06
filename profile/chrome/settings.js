@@ -30,6 +30,7 @@
     help: "M12 3a9 9 0 100 18 9 9 0 100-18M9.5 9a2.5 2.5 0 015 0c0 2-2.5 2-2.5 4M12 17h.01",
     chev: "M9 6l6 6-6 6", back: "M15 6l-6 6 6 6", out2: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
     plus: "M12 5v14M5 12h14",
+    star: "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z",
   };
   const svg = d => {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -109,14 +110,14 @@
   const zoomNow = () => new Promise(res => {
     let v = 1;
     try {
-      Services.contentPrefs2.getGlobal(zoomName, null, {
+      Cc["@mozilla.org/content-pref/service;1"].getService(Ci.nsIContentPrefService2).getGlobal(zoomName, null, {
         handleResult: r => { v = r.value; }, handleCompletion: () => res(v || 1), handleError: () => res(1) });
     } catch (e) { res(1); }
   });
   function setZoom(v) {
     const cb = { handleCompletion() {} };
-    if (v === 1) Services.contentPrefs2.removeGlobal(zoomName, null, cb);
-    else Services.contentPrefs2.setGlobal(zoomName, v, null, cb);
+    if (v === 1) Cc["@mozilla.org/content-pref/service;1"].getService(Ci.nsIContentPrefService2).removeGlobal(zoomName, null, cb);
+    else Cc["@mozilla.org/content-pref/service;1"].getService(Ci.nsIContentPrefService2).setGlobal(zoomName, v, null, cb);
     log("settings: default zoom " + Math.round(v * 100) + "%");
   }
   const syncState = () => { try { return imp("resource://services-sync/UIState.sys.mjs").UIState; } catch (e) { return null; } };
@@ -132,16 +133,25 @@
   // Fonts installed on this computer, for one kind of type.
   const grp = get("font.language.group", "x-western");
   const fontPref = kind => "font.name." + kind + "." + grp;
+  // The list is read once, ahead of the tap, and never waited on for long:
+  // a slow or missing list still leaves the picker opening at once.
+  const fontLists = {};
+  const enumFonts = kind => fontLists[kind] ||= (async () => {
+    const fe = Cc["@mozilla.org/gfx/fontenumerator;1"].getService(Ci.nsIFontEnumerator);
+    const wait = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
+    let l = await wait(fe.EnumerateFontsAsync(grp, kind), 4000);
+    if (!l || !l.length) l = await wait(fe.EnumerateAllFontsAsync(), 4000);
+    if (!l) { delete fontLists[kind]; return []; }
+    return l;
+  })().catch(e => { log("settings: fonts " + e); delete fontLists[kind]; return []; });
   async function fonts(kind) {
-    let list = [];
-    try { list = await Cc["@mozilla.org/gfx/fontenumerator;1"].getService(Ci.nsIFontEnumerator).EnumerateFontsAsync(grp, kind); }
-    catch (e) { log("settings: fonts " + e); }
+    const list = await enumFonts(kind);
     const def = prefs.getDefaultBranch("").getStringPref(fontPref(kind), "");
     return [["Default" + (def ? " (" + def + ")" : ""), ""], ...[...new Set(list)].map(f => [f, f])];
   }
-  const fontRow = (t, kind) => pick(t, "", null, "", [], {
+  const fontRow = (t, kind) => (setTimeout(() => enumFonts(kind), 0), pick(t, "", null, "", [], {
     watch: [fontPref(kind)], options: () => fonts(kind), get: () => own(fontPref(kind)),
-    set: v => set(fontPref(kind), v || null) });
+    set: v => set(fontPref(kind), v || null) }));
   const SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 56, 72].map(n => [String(n), n]);
   // Firefox's AI features: each is on (available) or off (blocked), set
   // through Firefox's own manager where this Firefox has one.
@@ -176,7 +186,6 @@
         seg("Extensions beside the address", "The rest stay in the puzzle list", "outputbrowser.extensions.shown", 2, [["None", 0], ["1", 1], ["2", 2]]),
         info("Window buttons", "Follow the desktop's side", buttonsSide)]],
       ["Spaces", [
-        info("New tab page", "Your Spaces, favorites and shelves", "Output start page"),
         sw("Space follows Workspace", "Each desktop Workspace opens its own Space", "outputbrowser.spaces.followWorkspace", true, { tag: "With Shuffle" })]],
       ["With Shuffle", [
         sw("Saved sites in Search", "Favorites and shelves appear in Shuffle Search", "outputbrowser.search.savedSites", true),
@@ -187,12 +196,12 @@
     { id: "gen", t: "General", s: "Firefox's everyday options.", cols: [[
       ["Start-up", [
         sw("Open previous windows and tabs", "", "browser.startup.page", 1, { on: 3, off: 1 }),
-        seg("Home page", "What the home button and a new window open", null, "new", [["New tab", "new"], ["Blank page", "blank"], ["An address", "url"]], {
-          tag: "New", watch: ["browser.startup.homepage"],
-          get: () => { const h = get("browser.startup.homepage", "about:home"); return /^about:(home|newtab)$/.test(h) ? "new" : h === "about:blank" ? "blank" : "url"; },
-          set: v => set("browser.startup.homepage", v === "new" ? null : v === "blank" ? "about:blank" : "https://") }),
-        text("Home page address", "Separate several with |", "browser.startup.homepage", "", {
-          show: () => !/^about:(home|newtab|blank)$/.test(get("browser.startup.homepage", "about:home")), placeholder: "https://…" }),
+        seg("New tabs show", "New tabs and new windows. Output has no home button: a new tab is home.", null, "own", [["Output's page", "own"], ["Blank page", "blank"], ["An address", "url"]], {
+          tag: "New", watch: ["outputbrowser.newtab.url"],
+          get: () => { const h = get("outputbrowser.newtab.url", ""); return !h ? "own" : h === "about:blank" ? "blank" : "url"; },
+          set: v => set("outputbrowser.newtab.url", v === "own" ? null : v === "blank" ? "about:blank" : "https://") }),
+        text("New tab address", "The page every new tab opens", "outputbrowser.newtab.url", "", {
+          show: () => { const h = get("outputbrowser.newtab.url", ""); return !!h && h !== "about:blank"; }, placeholder: "https://…" }),
         btn("Default browser", "Output opens your links", async () => {
           const s = await shell(); if (!s) return;
           try { s.setDefaultBrowser(false); } catch (e) { log("default: " + e); }
@@ -246,7 +255,7 @@
           kind: "accent", pref: "outputbrowser.look.accent", def: "#f8f8ff", tag: "New" },
         seg("Toolbar size", "Touch gives every button more room", "browser.uidensity", 0, [["Compact", 1], ["Normal", 0], ["Touch", 2]], { tag: "New" })]],
       ["Websites", [
-        seg("Website colours", "Sites that offer both a dark and a light look use this one", "layout.css.prefers-color-scheme.content-override", 2,
+        seg("Sites' own dark or light look", "Many sites come in a dark and a light version: this picks which one they show you. Sites keep their own colours; your highlight colour is for Output and Firefox's pages.", "layout.css.prefers-color-scheme.content-override", 2,
           [["Follow theme", 2], ["Dark", 0], ["Light", 1]]),
         colour("Text", "Used when your own colours replace the page's", "browser.display.foreground_color", "#000000"),
         colour("Background", "", "browser.display.background_color", "#ffffff"),
@@ -290,9 +299,9 @@
         go("Search engines", "Add, remove and give keywords to engines", "engines")]],
       ["Search suggestions", [
         sw("Show search suggestions", "", "browser.search.suggest.enabled", true),
-        sw("Show search suggestions in address bar results", "", "browser.urlbar.suggest.searches", true, { dep: "browser.search.suggest.enabled" }),
-        sw("Show search suggestions ahead of browsing history", "", "browser.urlbar.showSearchSuggestionsFirst", true, { dep: "browser.search.suggest.enabled" }),
-        sw("Show search suggestions in private windows", "", "browser.search.suggest.enabled.private", false, { dep: "browser.search.suggest.enabled" }),
+        sw("Show search suggestions in address bar results", "", "browser.urlbar.suggest.searches", true, { dep: "browser.search.suggest.enabled", depName: "Show search suggestions" }),
+        sw("Show search suggestions ahead of browsing history", "", "browser.urlbar.showSearchSuggestionsFirst", true, { dep: "browser.search.suggest.enabled", depName: "Show search suggestions" }),
+        sw("Show search suggestions in private windows", "", "browser.search.suggest.enabled.private", false, { dep: "browser.search.suggest.enabled", depName: "Show search suggestions" }),
         sw("Show recent searches", "", "browser.urlbar.suggest.recentsearches", true, { show: () => has("browser.urlbar.suggest.recentsearches") }),
         sw("Show trending searches", "", "browser.urlbar.suggest.trending", true, { show: () => has("browser.urlbar.suggest.trending") })]],
     ], [
@@ -314,8 +323,7 @@
           { show: () => get("browser.contentblocking.category", "standard") === "custom" }),
         sw("Block cryptominers", "", "privacy.trackingprotection.cryptomining.enabled", true, { show: () => get("browser.contentblocking.category", "standard") === "custom" }),
         sw("Block fingerprinters", "", "privacy.trackingprotection.fingerprinting.enabled", true, { show: () => get("browser.contentblocking.category", "standard") === "custom" }),
-        sw("Tell websites not to sell or share my data", "", "privacy.globalprivacycontrol.enabled", false),
-        sw("Send websites a \"Do Not Track\" request", "", "privacy.donottrackheader.enabled", false),
+        sw("Tell websites not to sell or share my data", "", "privacy.globalprivacycontrol.enabled", true),
         go("Exceptions", "Sites where protection is off", "exceptions")]],
       ["Cookies and site data", [
         go("Stored on this device", "", "data", { sub: async () => {
@@ -336,9 +344,9 @@
       ["Security", [
         sw("Block dangerous and deceptive content", "", "browser.safebrowsing.malware.enabled", true, {
           set: v => { set("browser.safebrowsing.malware.enabled", v); set("browser.safebrowsing.phishing.enabled", v); } }),
-        sw("Block dangerous downloads", "", "browser.safebrowsing.downloads.enabled", true, { dep: "browser.safebrowsing.malware.enabled" }),
+        sw("Block dangerous downloads", "", "browser.safebrowsing.downloads.enabled", true, { dep: "browser.safebrowsing.malware.enabled", depName: "Block dangerous and deceptive content" }),
         sw("Warn about unwanted and uncommon software", "", "browser.safebrowsing.downloads.remote.block_potentially_unwanted", true, {
-          dep: "browser.safebrowsing.downloads.enabled",
+          dep: "browser.safebrowsing.downloads.enabled", depName: "Block dangerous downloads",
           set: v => { set("browser.safebrowsing.downloads.remote.block_potentially_unwanted", v); set("browser.safebrowsing.downloads.remote.block_uncommon", v); } }),
         seg("HTTPS-only mode", "", null, "off", [["All windows", "all"], ["Private only", "pbm"], ["Off", "off"]], {
           watch: ["dom.security.https_only_mode", "dom.security.https_only_mode_pbm"],
@@ -349,10 +357,10 @@
         sw("Ask sites to confirm their certificates are still valid", "", "security.OCSP.enabled", 1, { on: 1, off: 0 }),
         go("Certificates", "Your certificates, authorities and exceptions", "certs")]],
       ["Data sent to Mozilla", [
-        sw("Technical and interaction data", "", "datareporting.healthreport.uploadEnabled", true, { tag: "New" }),
-        sw("Studies", "Firefox may try out features", "app.shield.optoutstudies.enabled", true, { dep: "datareporting.healthreport.uploadEnabled" }),
         sw("Send crash reports automatically", "", "browser.crashReports.unsubmittedCheck.autoSubmit2", false),
-        sw("Personalised extension recommendations", "", "browser.discovery.enabled", true, { dep: "datareporting.healthreport.uploadEnabled" })]],
+        sw("Technical and interaction data", "How Firefox is used. The two below need it.", "datareporting.healthreport.uploadEnabled", true, { tag: "New" }),
+        sw("Studies", "Firefox may try out features", "app.shield.optoutstudies.enabled", true, { dep: "datareporting.healthreport.uploadEnabled", depName: "Technical and interaction data" }),
+        sw("Personalised extension recommendations", "", "browser.discovery.enabled", true, { dep: "datareporting.healthreport.uploadEnabled", depName: "Technical and interaction data" })]],
     ]] },
 
     { id: "perm", t: "Site permissions", s: "What sites may use, for all sites and for each one.", page: "permissions" },
@@ -360,13 +368,12 @@
     { id: "key", t: "Passwords and autofill", s: "Sign-ins, addresses and cards Firefox fills in.", cols: [[
       ["Passwords", [
         sw("Ask to save passwords", "", "signon.rememberSignons", true),
-        sw("Fill in usernames and passwords automatically", "", "signon.autofillForms", true, { dep: "signon.rememberSignons" }),
-        sw("Suggest strong passwords", "", "signon.generation.enabled", true, { dep: "signon.rememberSignons" }),
-        sw("Alerts about passwords for breached websites", "", "signon.management.page.breach-alerts.enabled", true, { dep: "signon.rememberSignons" }),
+        sw("Fill in usernames and passwords automatically", "", "signon.autofillForms", true, { dep: "signon.rememberSignons", depName: "Ask to save passwords" }),
+        sw("Suggest strong passwords", "", "signon.generation.enabled", true, { dep: "signon.rememberSignons", depName: "Ask to save passwords" }),
+        sw("Alerts about passwords for breached websites", "", "signon.management.page.breach-alerts.enabled", true, { dep: "signon.rememberSignons", depName: "Ask to save passwords" }),
         go("Saved passwords", "", "logins", { sub: async () => { const n = (await Services.logins.getAllLogins()).length; return n + (n === 1 ? " sign-in" : " sign-ins"); } }),
         go("Primary password", "Protects saved passwords on this device", "primary", { sub: async () => {
-          const t = Cc["@mozilla.org/security/pk11tokendb;1"].getService(Ci.nsIPK11TokenDB).getInternalKeyToken();
-          return t.hasPassword ? "On: protects saved passwords on this device" : "Off";
+          return Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(Ci.nsIPKCS11Token).hasPassword ? "On: protects saved passwords on this device" : "Off";
         } })]],
     ], [
       ["Autofill", [
@@ -382,6 +389,7 @@
           const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
           fp.init(window.browsingContext, "Save files to", Ci.nsIFilePicker.modeGetFolder);
           try { const d = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); d.initWithPath(get("browser.download.dir", "")); if (d.exists()) fp.displayDirectory = d; } catch (e) {}
+          if (!fp.displayDirectory) { const d = OBS.startDir?.("DfltDwnld", "Home"); if (d) fp.displayDirectory = d; }
           fp.open(r => {
             if (r !== Ci.nsIFilePicker.returnOK || !fp.file) return;
             set("browser.download.folderList", 2); set("browser.download.dir", fp.file.path); draw();
@@ -472,10 +480,11 @@
         aiRow("Speech recognition", "", "speechRecognition")]],
     ], [
       ["Using an online service", [
-        aiRow("AI chatbot", "Output hides the sidebar it lives in", "sidebarChatbot"),
-        aiRow("Smart window", "", "smartWindow"),
+        // Off until Output has a place for them: both live in Firefox's
+        // sidebar, which isn't part of Output.
+        info("AI chatbot", "Not in Output yet: it lives in Firefox's sidebar, which Output doesn't use", "Off"),
+        info("Smart window", "Not in Output yet, for the same reason", "Off"),
         aiRow("Generated widgets", "", "generatedWidgets"),
-        sw("AI chatbot", "Output hides the sidebar it lives in", "browser.ml.chat.enabled", false, { show: () => !has("browser.ai.control.sidebarChatbot") && has("browser.ml.chat.enabled") }),
         sw("Link previews", "", "browser.ml.linkPreview.enabled", false, { show: () => !has("browser.ai.control.linkPreviewKeyPoints") && has("browser.ml.linkPreview.enabled") })]],
       ["Models on this computer", [
         go("Downloaded models", "For translation and descriptions", "models")]],
@@ -524,8 +533,13 @@
     (r.watch || []).forEach(p => watched.add(p));
     if (r.dep) watched.add(r.dep);
     if (r.depOff) watched.add(r.depOff);
-    const off = (name && locked(name)) || (r.dep && !get(r.dep, true)) || (r.depOff && get(r.depOff, false));
+    // A row that depends on another sits under it and reads as off, never
+    // as on, while that one is off.
+    const parentOff = (r.dep && !get(r.dep, true)) || (r.depOff && get(r.depOff, false));
+    const off = (name && locked(name)) || parentOff;
     if (off) row.setAttribute("disabled", "");
+    if (r.dep || r.depOff) row.classList.add("child");
+    if (parentOff && !(name && locked(name))) { sub(row).textContent = "Off while " + (r.depName || "the setting above") + " is off"; sub(row).hidden = false; }
     if (name && locked(name)) sub(row).textContent = "Set by this computer's administrator";
     const c = el("div", "ctl");
     switch (r.kind) {
@@ -535,9 +549,9 @@
           if (off) return;
           const now = isOn(value());
           write(r.on !== undefined ? (now ? r.off : r.on) : r.inv ? now : !now);
-          if (r.get) draw();
+          draw();
         });
-        b.toggleAttribute("on", isOn(value()));
+        b.toggleAttribute("on", !parentOff && isOn(value()));
         c.append(b);
         break;
       }
@@ -670,7 +684,8 @@
     m.style.overflowY = "auto";
     const mr = m.getBoundingClientRect();
     if (mr.bottom > innerHeight - 8) m.style.top = Math.max(8, innerHeight - 8 - mr.height) + "px";
-    m.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+    const on = m.querySelector(".on");
+    if (on) m.scrollTop = on.offsetTop - m.clientHeight / 2;
   }
   function rowEl(r) {
     const row = el("div", "row");
@@ -756,7 +771,20 @@
         out.append(el("h2", "t", pg.t || sec.t), el("p", "sub", pg.s || sec.s));
         const body = el("div", "pg");
         out.append(body);
-        try { await pg.draw(body, { sec, redraw: draw }); } catch (e) { log("settings: page " + (page || sec.page) + ": " + e); body.append(el("div", "none", "This page couldn't load: " + e.message)); }
+        try { await pg.draw(body, { sec, redraw: draw }); }
+        catch (e) {
+          // A page that fails still leaves a way out: back to where it came
+          // from, and the sidebar stays.
+          log("settings: page " + (page || sec.page) + ": " + e);
+          body.textContent = "";
+          const f = el("div", "none", "This page couldn't load (" + e.message + ").");
+          f.append(el("br"), button("btn", [page ? "Back to " + sec.t : "Start this page again"], () => {
+            try { pg.reset?.(); } catch (x) {}
+            if (page) history.replaceState(null, "", "#" + sec.id);
+            draw(); scrollTo(0, 0);
+          }));
+          body.append(f);
+        }
       } else {
         out.append(el("h2", "t", sec.t), el("p", "sub", sec.s));
         const cols = el("div", "cols");

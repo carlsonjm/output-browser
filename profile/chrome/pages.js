@@ -71,7 +71,9 @@ const OB = (() => {
   function closeMenu() { openMenu?.remove(); openMenu = null; }
   addEventListener("click", closeMenu);
   addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
-  addEventListener("scroll", closeMenu, true);
+  // Scrolling the page closes a menu; scrolling inside a long menu (a list of
+  // fonts) doesn't.
+  addEventListener("scroll", e => { if (!openMenu || !openMenu.contains(e.target)) closeMenu(); }, true);
   const day = t => {
     const d = new Date(t), now = new Date();
     const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();

@@ -451,6 +451,12 @@
         return firefoxPrefs(pane, extra);
       };
     }
+    // Firefox's Help menu "More troubleshooting information" opens Output's
+    // Help first; Firefox's own page is linked from there.
+    if (window.openTroubleshootingPage && !window.obFirefoxTroubleshooting) {
+      window.obFirefoxTroubleshooting = window.openTroubleshootingPage;
+      window.openTroubleshootingPage = () => { openPage("settings", "help"); log("help: Output's page"); };
+    }
   } catch (e) { log("settings: " + e); }
   // The address bar names our pages (History, Downloads) instead of showing
   // their internal address; tapping into the bar shows the address as usual.

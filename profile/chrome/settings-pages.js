@@ -4,6 +4,7 @@
 "use strict";
 (() => {
   const { el, button, win, log, imp, size, favicon, copy } = OB;
+  const CPS = () => Cc["@mozilla.org/content-pref/service;1"].getService(Ci.nsIContentPrefService2);
   const Ci = Components.interfaces, Cc = Components.classes;
   const prefs = Services.prefs;
   const P = window.OBS = window.OBS || {};
@@ -11,6 +12,7 @@
   const S = () => window.OBS;
   const svg = d => S().svg(d);
   const I = {
+    star: "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", copy: "M8 8h12v12H8zM4 16V4h12",
     eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 100 6 3 3 0 100-6",
     up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", plus: "M12 5v14M5 12h14", chev: "M9 6l6 6-6 6",
@@ -33,14 +35,20 @@
   }
   const pill = (label, fn, cls) => button("btn" + (cls ? " " + cls : ""), label, fn);
   const iconBtn = (d, label, fn) => { const b = button("x", [svg(d)], fn); b.setAttribute("aria-label", label); b.title = label; return b; };
-  // A button that asks for a second tap before it acts.
+  // A step that can't be undone asks first: the button gives way to a
+  // question with Cancel beside the step itself.
   function sure(label, again, fn, cls) {
-    const b = pill(label, async () => {
-      if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = again; b.classList.add("red"); return; }
-      b.disabled = true;
-      try { await fn(); } catch (e) { log("settings: " + e); b.textContent = e.message || String(e); }
+    const box = el("div", "ask");
+    const b = pill(label, () => {
+      const no = pill("Cancel", () => { box.replaceChildren(b); });
+      const yes = pill(again, async () => {
+        yes.disabled = no.disabled = true;
+        try { await fn(); box.replaceChildren(b); } catch (e) { log("settings: " + e); yes.textContent = e.message || String(e); no.disabled = false; }
+      }, "red");
+      box.replaceChildren(no, yes);
     }, cls);
-    return b;
+    box.append(b);
+    return box;
   }
   function field(placeholder, value, opts = {}) {
     const i = el("input", "field" + (opts.wide ? " wide" : ""));
@@ -69,9 +77,16 @@
   const cols = (...c) => { const g = el("div", "cols"); for (const x of c) { const d = el("div"); d.append(...[].concat(x)); g.append(d); } return g; };
   const empty = t => el("div", "none", t);
   const sysP = () => Services.scriptSecurityManager.getSystemPrincipal();
-  function pickFile(title, mode, filters, done) {
+  // A folder the file box starts in: the first of these keys this system has.
+  function startDir(...keys) {
+    for (const k of keys) { try { const d = Services.dirsvc.get(k, Ci.nsIFile); if (d.exists()) return d; } catch (e) {} }
+    return null;
+  }
+  P.startDir = startDir;
+  function pickFile(title, mode, filters, done, start) {
     const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
     fp.init(window.browsingContext, title, mode);
+    if (start) fp.displayDirectory = start;
     for (const [name, ext] of filters || []) fp.appendFilter(name, ext);
     if (mode === Ci.nsIFilePicker.modeSave && filters?.[0]) fp.defaultString = filters[0][2] || "";
     fp.open(r => { if ((r === Ci.nsIFilePicker.returnOK || r === Ci.nsIFilePicker.returnReplace) && fp.file) done(fp.file); });
@@ -170,7 +185,7 @@
     }).join(" · ");
   }
   let chosenSite = "";
-  P.pages.permissions = { sec: "perm", draw: async (body, ctx) => {
+  P.pages.permissions = { sec: "perm", reset: () => { chosenSite = ""; }, draw: async (body, ctx) => {
     const { seg, sw, rowEl, get, set } = S();
     const all = [
       seg("Location", "", "permissions.default.geo", 0, [["Ask", 0], ["Block", 2]]),
@@ -211,7 +226,15 @@
       if (!lst.childElementCount) lst.append(empty(t ? "No site matches." : "No site has choices of its own yet."));
     }
     fill("");
-    if (chosenSite) R.append(await siteCard(chosenSite, ctx));
+    if (chosenSite) {
+      try { R.append(await siteCard(chosenSite, ctx)); }
+      catch (e) {
+        log("settings: site card " + chosenSite + ": " + e);
+        const f = el("div", "none", "This site's details couldn't load.");
+        f.append(button("btn", ["Back to all sites"], () => { chosenSite = ""; ctx.redraw(); }));
+        R.append(f);
+      }
+    }
     else R.append(h3("A site's choices"), empty("Pick a site on the left, or type an address to add one."));
     body.append(cols(L, R));
   } };
@@ -235,8 +258,10 @@
     const zr = row("Zoom", "");
     const zv = el("div", "val info", "100%");
     zr.lastChild.append(zv);
-    Services.contentPrefs2.getByDomainAndName(OB.host(origin) ? new URL(origin).host : origin, "browser.content.full-zoom", null, {
-      handleResult: r => { zv.textContent = Math.round(r.value * 100) + "%"; }, handleCompletion() {}, handleError() {} });
+    try {
+      CPS().getByDomainAndName(new URL(origin).host || origin, "browser.content.full-zoom", null, {
+        handleResult: r => { zv.textContent = Math.round(r.value * 100) + "%"; }, handleCompletion() {}, handleError() {} });
+    } catch (e) { log("settings: site zoom: " + e); }
     l.append(zr);
     const dr = row("Cookies and site data", "Stored on this device");
     const dv = el("div", "val info", "…");
@@ -253,7 +278,7 @@
     acts.append(pill("Reset to defaults", () => {
       for (const [type] of PERMS) Services.perms.removeFromPrincipal(pr, type);
       ctx.redraw();
-    }), sure("Forget this site…", "Tap again: remove its history, cookies, data and choices", async () => {
+    }), sure("Forget this site…", "Forget it", async () => {
       const host = new URL(origin).host;
       let base = host; try { base = Services.eTLD.getBaseDomainFromHost(host); } catch (e) {}
       const FAS = imp("resource://gre/modules/ForgetAboutSite.sys.mjs").ForgetAboutSite;
@@ -296,7 +321,7 @@
     const total = await SiteDataManager.getTotalUsage();
     const [fl] = find("Find a site", t => fill(t));
     const top = el("div", "acts");
-    top.append(fl, sure("Remove all…", "Tap again: sign out of every site", async () => { await SiteDataManager.removeAll(); ctx.redraw(); }));
+    top.append(fl, sure("Remove all…", "Remove all and sign out", async () => { await SiteDataManager.removeAll(); ctx.redraw(); }));
     body.append(el("p", "sub", size(total) + " in all, across " + sites.length + " sites"), top);
     const l = list();
     body.append(l);
@@ -318,12 +343,12 @@
   P.pages.zoom = { sec: "look", t: "Each site's zoom", s: "Sites you've zoomed in or out on. Others use the default zoom.", draw: (body, ctx) => new Promise(res => {
     const l = list(), seen = [];
     body.append(l);
-    Services.contentPrefs2.getByName("browser.content.full-zoom", null, {
+    CPS().getByName("browser.content.full-zoom", null, {
       handleResult: p => seen.push(p),
       handleCompletion: () => {
         for (const p of seen.sort((a, b) => a.domain.localeCompare(b.domain))) {
           const r = row(p.domain, Math.round(p.value * 100) + "%", iconBtn(I.trash, "Back to the default zoom", () => {
-            Services.contentPrefs2.removeByDomainAndName(p.domain, "browser.content.full-zoom", null, { handleCompletion: () => ctx.redraw() });
+            CPS().removeByDomainAndName(p.domain, "browser.content.full-zoom", null, { handleCompletion: () => ctx.redraw() });
           }));
           r.prepend(favicon("https://" + p.domain));
           l.append(r);
@@ -331,8 +356,8 @@
         if (!seen.length) l.append(empty("Every site uses the default zoom."));
         else {
           const a = el("div", "acts");
-          a.append(sure("Reset every site…", "Tap again: every site back to the default zoom", () => new Promise(done =>
-            Services.contentPrefs2.removeByName("browser.content.full-zoom", null, { handleCompletion: () => { done(); ctx.redraw(); } }))));
+          a.append(sure("Reset every site…", "Reset every site", () => new Promise(done =>
+            CPS().removeByName("browser.content.full-zoom", null, { handleCompletion: () => { done(); ctx.redraw(); } }))));
           body.append(a);
         }
         res();
@@ -348,7 +373,7 @@
     const def = await SS.getDefault();
     const l = list();
     for (const e of engines) {
-      const r = row(e.name + (def && e.name === def.name ? " · default" : ""), "");
+      const r = row(e.name, def && e.name === def.name ? "Default" : "");
       const ic = el("div", "fv");
       try { const u = await e.getIconURL(32); if (u) { const im = el("img"); im.src = u; ic.append(im); ic.style.background = "transparent"; } else ic.textContent = e.name[0]; } catch (x) { ic.textContent = e.name[0]; }
       r.prepend(ic);
@@ -360,7 +385,10 @@
       shown.toggleAttribute("on", !e.hidden);
       shown.title = "Offer in the address bar";
       r.lastChild.append(kw, shown);
+      // The default engine can't be removed: a star sits in the bin's place,
+      // so every row's keyword and switch line up.
       if (!def || e.name !== def.name) r.lastChild.append(iconBtn(I.trash, "Remove", async () => { await SS.removeEngine(e, SS.CHANGE_REASON?.USER || "user"); ctx.redraw(); }));
+      else { const st = el("div", "x star"); st.append(svg(I.star)); st.title = "The default engine"; st.setAttribute("aria-label", "Default engine"); r.lastChild.append(st); }
       l.append(r);
     }
     body.append(l);
@@ -419,7 +447,7 @@
       for (const c of mine.slice(0, 500)) {
         const r = row(name(c), [c.organization, c.isBuiltInRoot ? "Built into Firefox" : "Added", "until " + when(c.validity.notAfter)].filter(Boolean).join(" · "));
         r.classList.add("link");
-        if (!c.isBuiltInRoot) r.lastChild.append(sure("Delete", "Tap again", () => { db.deleteCertificate(c); ctx.redraw(); }));
+        if (!c.isBuiltInRoot) r.lastChild.append(sure("Delete", "Delete", () => { db.deleteCertificate(c); ctx.redraw(); }));
         r.addEventListener("click", () => { const n = r.nextElementSibling; if (n?.classList.contains("detail")) n.remove(); else r.after(detail(c)); });
         l.append(r);
       }
@@ -469,12 +497,13 @@
       try { const r = await imp("resource://gre/modules/LoginCSVImport.sys.mjs").LoginCSVImport.importFromCSV(f.path); log("settings: imported " + (r?.length || 0)); }
       catch (e) { log("settings: import " + e); }
       ctx.redraw();
-    })), pill("Export…", async () => {
+    }, startDir("DfltDwnld", "Home"))), pill("Export…", async () => {
       if (!(await allowed())) return;
-      pickFile("Export passwords", Ci.nsIFilePicker.modeSave, [["CSV", "*.csv", "passwords.csv"]], async f => {
+      const name = "Output passwords " + new Date().toISOString().slice(0, 10) + ".csv";
+      pickFile("Export passwords", Ci.nsIFilePicker.modeSave, [["CSV", "*.csv", name]], async f => {
         await imp("resource://gre/modules/LoginExport.sys.mjs").LoginExport.exportAsCSV(f.path);
         log("settings: passwords exported");
-      });
+      }, startDir("XDGDocs", "Docs", "Home"));
     }));
     body.append(top);
     const l = list();
@@ -501,7 +530,7 @@
         if (!pass.readOnly) n.password = pass.value;
         Services.logins.modifyLogin(lg, n);
         ctx.redraw();
-      }, "w"), sure("Delete", "Tap again: delete this sign-in", () => { Services.logins.removeLogin(lg); openLogin = ""; ctx.redraw(); }));
+      }, "w"), sure("Delete", "Delete", () => { Services.logins.removeLogin(lg); openLogin = ""; ctx.redraw(); }));
       d.append(a);
       return d;
     }
@@ -517,33 +546,66 @@
       }
       if (!l.childElementCount) l.append(empty(t ? "No sign-in matches." : "No saved passwords yet."));
     }
+    // Adding a sign-in: a small form, one labelled field a line, the
+    // password with Show, then Save and Cancel.
+    let adding = null;
     function addForm() {
-      const d = el("div", "detail");
-      const site = field("https://example.com", "", { wide: true }), user = field("Username"), pass = field("Password", "", { type: "password" });
+      if (adding) { adding.querySelector("input")?.focus(); return; }
+      const d = adding = el("div", "detail add");
+      const line = (k, ...x) => { const p = el("div", "fline"); p.append(el("b", null, k), ...x); return p; };
+      const site = field("https://example.com", "", { wide: true }), user = field("Username", "", { wide: true });
+      const pass = field("Password", "", { type: "password", wide: true });
+      const show = pill("Show", () => { const hid = pass.type === "password"; pass.type = hid ? "text" : "password"; show.textContent = hid ? "Hide" : "Show"; });
+      const msg = el("p", "sub");
+      const close = () => { d.remove(); adding = null; };
       const a = el("div", "acts");
-      a.append(site, user, pass, pill("Save", async () => {
-        let o; try { o = new URL(site.value.trim()).origin; } catch (e) { site.focus(); return; }
-        const li = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(Ci.nsILoginInfo);
-        li.init(o, o, null, user.value, pass.value);
-        await Services.logins.addLoginAsync(li);
-        ctx.redraw();
+      a.append(pill("Cancel", close), pill("Save", async () => {
+        let o; try { o = new URL(/^[a-z]+:\/\//i.test(site.value.trim()) ? site.value.trim() : "https://" + site.value.trim()).origin; }
+        catch (e) { msg.textContent = "Type the site's address, like example.com."; site.focus(); return; }
+        if (!pass.value) { msg.textContent = "Type the password."; pass.focus(); return; }
+        try {
+          const li = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(Ci.nsILoginInfo);
+          li.init(o, o, null, user.value, pass.value);
+          await Services.logins.addLoginAsync(li);
+          close(); ctx.redraw();
+        } catch (e) { msg.textContent = /exists/i.test(e.message) ? "That sign-in is already saved." : "It couldn't be saved."; }
       }, "w"));
-      d.append(a);
+      d.append(el("b", "fhead", "Add a password"), line("Site", site), line("Username", user), line("Password", pass, show), a, msg);
       top.after(d);
       site.focus();
     }
     fill("");
     if (logins.length) {
       const a = el("div", "acts");
-      a.append(sure("Delete all…", "Tap again: delete every saved password", () => { Services.logins.removeAllUserFacingLogins(); ctx.redraw(); }));
+      a.append(sure("Delete all…", "Delete every password", () => { Services.logins.removeAllUserFacingLogins(); ctx.redraw(); }));
       body.append(a);
     }
   } };
 
   // ---- Primary password.
+  // The primary password. Firefox keeps a second lock beside the password
+  // store that must move with the password; it moves first and is put back if
+  // the password change fails, as Firefox's own box does.
+  const keyToken = () => Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(Ci.nsIPKCS11Token);
+  P.keyToken = keyToken;
+  async function movePrimary(oldPw, newPw) {
+    const t = keyToken();
+    let kek = null, moved = false;
+    try { kek = imp("resource://gre/modules/ProfileKekPassword.sys.mjs").ProfileKekPassword; } catch (e) {}
+    try {
+      if (kek && (!t.hasPassword || await kek.exists())) { await kek.update(oldPw, newPw); moved = true; }
+      await t.changePassword(oldPw, newPw);
+      Services.obs.notifyObservers(null, "passwordmgr-primary-pw-changed");
+      return "";
+    } catch (e) {
+      if (moved) await kek.update(newPw, oldPw).catch(() => {});
+      const bad = Cc["@mozilla.org/nss_errors_service;1"].getService(Ci.nsINSSErrorsService)
+        .getXPCOMFromNSSError(Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE + 15);
+      return e.result == bad || (!moved && e.result == Cr.NS_ERROR_ABORT) ? "The current password isn't right." : "The password couldn't be changed.";
+    }
+  }
   P.pages.primary = { sec: "key", t: "Primary password", s: "Asked for once each time Output starts, before saved passwords can be used.", draw: async (body, ctx) => {
-    const t = Cc["@mozilla.org/security/pk11tokendb;1"].getService(Ci.nsIPK11TokenDB).getInternalKeyToken();
-    const on = t.hasPassword;
+    const on = keyToken().hasPassword;
     const msg = el("p", "sub", on ? "A primary password is set." : "No primary password is set.");
     const old = field("Current primary password", "", { type: "password", wide: true });
     const n1 = field("New primary password", "", { type: "password", wide: true });
@@ -553,19 +615,16 @@
     if (on) form.append(old);
     form.append(n1, n2);
     const a = el("div", "acts");
-    a.append(pill(on ? "Change" : "Set", () => {
+    a.append(pill(on ? "Change" : "Set", async () => {
       if (n1.value !== n2.value) { out.textContent = "The two new passwords don't match."; return; }
       if (!n1.value) { out.textContent = "Type a new password."; return; }
-      try {
-        if (on) { if (!t.checkPassword(old.value)) { out.textContent = "The current password isn't right."; return; } t.changePassword(old.value, n1.value); }
-        else if (t.needsUserInit) t.initPassword(n1.value);
-        else t.changePassword("", n1.value);
-        ctx.redraw();
-      } catch (e) { out.textContent = e.message; }
+      const err = await movePrimary(on ? old.value : "", n1.value);
+      if (err) out.textContent = err; else ctx.redraw();
     }, "w"));
-    if (on) a.append(pill("Remove", () => {
-      try { if (!t.checkPassword(old.value)) { out.textContent = "Type the current password to remove it."; return; } t.changePassword(old.value, ""); ctx.redraw(); }
-      catch (e) { out.textContent = e.message; }
+    if (on) a.append(pill("Remove", async () => {
+      if (!old.value) { out.textContent = "Type the current password to remove it."; return; }
+      const err = await movePrimary(old.value, "");
+      if (err) out.textContent = err; else ctx.redraw();
     }));
     form.append(a, out);
     body.append(msg, form);
@@ -596,7 +655,7 @@
         if (rec) await st.addresses.update(rec.guid, out, true); else await st.addresses.add(out);
         openAddr = ""; ctx.redraw();
       }, "w"));
-      if (rec) a.append(sure("Delete", "Tap again: delete this address", async () => { await st.addresses.remove(rec.guid); openAddr = ""; ctx.redraw(); }));
+      if (rec) a.append(sure("Delete", "Delete", async () => { await st.addresses.remove(rec.guid); openAddr = ""; ctx.redraw(); }));
       d.append(a);
       return d;
     };
@@ -621,7 +680,7 @@
       const num = String(c["cc-number"] || "").replace(/\*/g, "•");
       const r = row((c["cc-type"] ? c["cc-type"][0].toUpperCase() + c["cc-type"].slice(1) + " " : "") + num.slice(-8),
         [c["cc-name"], c["cc-exp-month"] && c["cc-exp-year"] ? "Expires " + String(c["cc-exp-month"]).padStart(2, "0") + "/" + c["cc-exp-year"] : ""].filter(Boolean).join(" · "),
-        sure("Delete", "Tap again", async () => { await st.creditCards.remove(c.guid); ctx.redraw(); }));
+        sure("Delete", "Delete", async () => { await st.creditCards.remove(c.guid); ctx.redraw(); }));
       l.append(r);
     }
     if (!all.length) l.append(empty("No saved cards. Output offers to save one when you pay on a site."));
@@ -747,12 +806,12 @@
     for (const x of langs) {
       const have = await T.hasAllFilesForLanguage(x.langTag).catch(() => false);
       let s = ""; try { s = size(await T.getLanguageSize(x.langTag)); } catch (e) {}
-      const b = have ? sure("Delete", "Tap again", async () => { await T.deleteLanguageFiles(x.langTag); ctx.redraw(); })
+      const b = have ? sure("Delete", "Delete", async () => { await T.deleteLanguageFiles(x.langTag); ctx.redraw(); })
         : pill("Download", async () => { b.textContent = "Downloading…"; b.disabled = true; try { await T.downloadLanguageFiles(x.langTag); } catch (e) { log("settings: " + e); } ctx.redraw(); });
       l.append(row(x.displayName, (have ? "On this computer" : "Not downloaded") + (s ? " · " + s : ""), b));
     }
     const a = el("div", "acts");
-    a.append(pill("Download all", async () => { await T.downloadAllFiles(); ctx.redraw(); }), sure("Delete all", "Tap again", async () => { await T.deleteCachedLanguageFiles?.(); ctx.redraw(); }));
+    a.append(pill("Download all", async () => { await T.downloadAllFiles(); ctx.redraw(); }), sure("Delete all", "Delete", async () => { await T.deleteCachedLanguageFiles?.(); ctx.redraw(); }));
     body.append(a);
   } };
 
@@ -768,7 +827,7 @@
         let bytes = 0;
         try { const files = await hub.listFiles({ model: m.name, revision: m.revision }); bytes = files.files?.reduce((n, f) => n + (f.headers?.fileSize || 0), 0) || 0; } catch (e) {}
         l.append(row(m.name, (m.revision || "") + (bytes ? " · " + size(bytes) : ""),
-          sure("Delete", "Tap again", async () => { await hub.deleteModels({ model: m.name, revision: m.revision }); ctx.redraw(); })));
+          sure("Delete", "Delete", async () => { await hub.deleteModels({ model: m.name, revision: m.revision }); ctx.redraw(); })));
       }
       if (!models.length) l.append(empty("No models are downloaded."));
     } catch (e) { log("settings: models " + e); l.append(empty("No models are downloaded.")); }
@@ -858,13 +917,16 @@
         S().restart();
       })),
       row("Restart with extensions off", "Firefox's Troubleshoot Mode. It also switches Output's look off, so it shows plain Firefox until you restart.",
-        sure("Restart…", "Tap again to restart", () => S().restart("safe"))),
+        sure("Restart…", "Restart with extensions off", () => S().restart("safe"))),
       row("Reset Output", "Puts every setting on these pages and Output's look back to new. Keeps saved sites, passwords, history and open tabs.",
-        sure("Reset…", "Tap again: reset and restart", () => resetOutput())));
+        sure("Reset…", "Reset and restart", () => resetOutput())));
     L.append(h3("Something not working?"), fix);
     const gh = list();
     gh.append(
       row("Output help", "Guides for Output's own parts, on the Output website", pill("Open", () => S().openTab("https://goodinput.co/output"))),
+      row("Shuffle help", "If you use Output on Shuffle: guides for the whole desktop", pill("Open", () => S().openTab("https://shuffleplasma.com/help"))),
+      row("Report a problem", "Copies this browser's details, then opens a new report on Output's public page, ready to paste them in",
+        pill("Report…", async () => { copy(await details()); S().openTab("https://github.com/carlsonjm/output-browser/issues/new"); })),
       row("Questions about Firefox", "Mozilla's support site, for anything underneath Output", pill("Open", () => S().openTab("https://support.mozilla.org/products/firefox"))));
     L.append(h3("Get help"), gh);
 
@@ -882,9 +944,12 @@
     const copyB = pill("Copy details for a report", async () => { copy(await details()); copyB.textContent = "Copied"; setTimeout(() => { copyB.textContent = "Copy details for a report"; }, 1500); }, "w");
     const a = el("div", "acts"); a.append(copyB);
     R.append(h3("About this browser"), ab, a);
-    R.append(h3("Technical details"));
+    R.append(h3("Advanced"));
+    const adv = list();
+    adv.append(row("Firefox's diagnostics", "Firefox's own Troubleshooting Information: every technical detail, for experts", pill("Open", () => S().openTab("about:support"))));
+    R.append(adv);
     const chips = el("div", "chips");
-    for (const [t, u] of [["Memory", "about:memory"], ["Processes", "about:processes"], ["Graphics and more", "about:support"], ["Media", "about:support#media"],
+    for (const [t, u] of [["Memory", "about:memory"], ["Processes", "about:processes"], ["Graphics", "about:support#graphics"], ["Media", "about:support#media"],
       ["Service workers", "about:serviceworkers"], ["Build settings", "about:buildconfig"], ["Crash reports", "about:crashes"], ["Network", "about:networking"]])
       chips.append(button("chip", t, () => S().openTab(u)));
     R.append(chips, el("p", "sub", "These are Firefox's own diagnostic tools."));

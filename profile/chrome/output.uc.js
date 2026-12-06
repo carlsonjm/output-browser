@@ -1369,17 +1369,33 @@
       // selected items, primary buttons, switches and focus rings.
       const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
       if (sheet && sss.sheetRegistered(sheet, sss.AGENT_SHEET)) sss.unregisterSheet(sheet, sss.AGENT_SHEET);
-      const css = '@-moz-document url-prefix("about:") { :root {' +
-        ' --color-accent-primary: ' + accent + ' !important;' +
-        ' --color-accent-primary-hover: color-mix(in srgb, ' + accent + ' 85%, ' + on + ') !important;' +
-        ' --color-accent-primary-active: color-mix(in srgb, ' + accent + ' 70%, ' + on + ') !important;' +
-        ' --button-text-color-primary: ' + on + ' !important;' +
-        ' --button-text-color-primary-hover: ' + on + ' !important;' +
-        ' --button-text-color-primary-active: ' + on + ' !important;' +
-        ' --focus-outline-color: ' + accent + ' !important;' +
-        ' --toggle-background-color-pressed: ' + accent + ' !important;' +
-        ' --toggle-dot-background-color-on-pressed: ' + on + ' !important;' +
-        ' accent-color: ' + accent + ' !important; } }';
+      // Set on every element, not only the page's root, because Firefox's
+      // parts (switches, buttons) set their own copies inside themselves.
+      const mix = n => "color-mix(in srgb, " + accent + " " + n + "%, " + on + ")";
+      const T = {
+        "--color-accent-primary": accent, "--color-accent-primary-hover": mix(85), "--color-accent-primary-active": mix(70),
+        "--color-accent-primary-selected": accent,
+        "--button-background-color-primary": accent, "--button-background-color-primary-hover": mix(85),
+        "--button-background-color-primary-active": mix(70), "--button-border-color-primary": "transparent",
+        "--button-text-color-primary": on, "--button-text-color-primary-hover": on, "--button-text-color-primary-active": on,
+        "--in-content-primary-button-background": accent, "--in-content-primary-button-background-hover": mix(85),
+        "--in-content-primary-button-background-active": mix(70), "--in-content-primary-button-text-color": on,
+        "--in-content-accent-color": accent, "--in-content-accent-color-active": mix(70),
+        "--focus-outline-color": accent, "--toggle-background-color-pressed": accent,
+        "--toggle-background-color-pressed-hover": mix(85), "--toggle-background-color-pressed-active": mix(70),
+        "--toggle-border-color-pressed": accent, "--toggle-dot-background-color-on-pressed": on,
+        "--checkbox-checked-bgcolor": accent, "--checkbox-checked-color": on, "--checkbox-checked-border-color": accent,
+        "--link-color": accent, "--link-color-hover": mix(85), "--link-color-active": mix(70), "--link-color-visited": accent,
+        "--in-content-link-color": accent, "--in-content-link-color-hover": mix(85), "--in-content-link-color-active": mix(70),
+        "--in-content-link-color-visited": accent };
+      const raised = isDark ? "#242424" : "#e2e2e6", ink = isDark ? "#f8f8ff" : "#141414";
+      const css = '@-moz-document url-prefix("about:") { :root, :host, * {' +
+        Object.entries(T).map(([k, v]) => " " + k + ": " + v + " !important;").join("") +
+        ' accent-color: ' + accent + ' !important; } }' +
+        // Firefox's diagnostics page: its table's header column in Output's
+        // greys, not Firefox's colour.
+        ' @-moz-document url-prefix("about:support") { th { background-color: ' + raised + ' !important; color: ' + ink +
+        ' !important; border-color: transparent !important; } }';
       sheet = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
       sss.loadAndRegisterSheet(sheet, sss.AGENT_SHEET);
       log("look (" + why + "): " + theme + (theme === "system" ? (isDark ? " (dark now)" : " (light now)") : "") +
@@ -1873,17 +1889,22 @@
   function holdNewTabPage() {
     try {
       const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
+      // What new tabs (and new windows) show: Settings > General > New tabs.
+      // Empty means Output's own page.
+      const want = () => Services.prefs.getStringPref("outputbrowser.newtab.url", "").trim() || NEWTAB;
+      window.obNewTabWanted = want;
       const put = why => {
-        if (AboutNewTab.newTabURL === NEWTAB) return;
-        AboutNewTab.newTabURL = NEWTAB;
+        if (AboutNewTab.newTabURL === want()) return;
+        AboutNewTab.newTabURL = want();
         log("new tab page: ours (" + why + "), now " + AboutNewTab.newTabURL);
       };
       put("window opened");
       if (!AboutNewTab.__obHeld) {
         AboutNewTab.__obHeld = true;
         let again = 0;
+        Services.prefs.addObserver("outputbrowser.newtab.url", () => put("setting changed"));
         Services.obs.addObserver((s, t, url) => {
-          if (url === NEWTAB) return;
+          if (url === want()) return;
           if (++again > 20) { log("new tab page: Firefox keeps changing it (" + url + "); left"); return; }
           log("new tab page: Firefox set " + url);
           Services.tm.dispatchToMainThread(() => put("put back"));
@@ -1899,7 +1920,7 @@
             if (!wp?.isTopLevel || !plainStart(loc?.spec || "")) return;
             Services.tm.dispatchToMainThread(() => {
               try {
-                browser.fixupAndLoadURIString(NEWTAB, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+                browser.fixupAndLoadURIString(want(), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
                   loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY });
                 log("start page: shows the new tab page");
               } catch (e) { log("start page: " + e); }
