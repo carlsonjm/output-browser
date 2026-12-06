@@ -410,7 +410,16 @@
   // ---- Certificates.
   P.pages.certs = { sec: "lock", t: "Certificates", s: "Certificates that identify you, the authorities sites are checked against, and exceptions you've made.", draw: async (body, ctx) => {
     const db = Cc["@mozilla.org/security/x509certdb;1"].getService(Ci.nsIX509CertDB);
-    const certs = db.getCerts();
+    // Firefox hands the list back as a list, a promise of one, or an older
+    // XPCOM array, depending on its version.
+    let certs = await Promise.resolve(db.getCerts());
+    if (certs && !Array.isArray(certs)) {
+      if (typeof certs.length === "number" && certs.queryElementAt) {
+        const a = []; for (let i = 0; i < certs.length; i++) a.push(certs.queryElementAt(i, Ci.nsIX509Cert)); certs = a;
+      } else if (certs[Symbol.iterator]) certs = [...certs];
+      else certs = [];
+    }
+    certs = certs || [];
     const C = Ci.nsIX509Cert;
     const name = c => c.commonName || c.organization || c.displayName || c.subjectName;
     const when = t => new Date(t / 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
