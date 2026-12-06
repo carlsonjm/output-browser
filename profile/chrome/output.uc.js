@@ -1227,62 +1227,57 @@
   }
 
 
-  // ---- Firefox's import dialog: its browser picker sits inside the
-  // wizard's own closed-off part, which no style file reaches, and is drawn
-  // in Firefox's purple. Output's grey goes in there directly as it opens.
+  // ---- Firefox's import dialog: every button in it, the browser picker
+  // included, fills with Firefox's violet-grey under the pointer and when
+  // pressed (the --button-background-color-hover and -active colours), and a
+  // finger's tap leaves the picker in that state. The dialog's own rules
+  // forbid a style written into the page, and a part of the wizard can't be
+  // reached from the frame's style file, so Output's greys go on as a sheet
+  // the dialog's window loads itself, which neither limit applies to.
   function importDialogLook() {
     if (Services.__obImportLook) return;
     Services.__obImportLook = true;
     const CSS = `
-      #browser-profile-selector, button#browser-profile-selector { appearance: none !important; background-image: none !important; background: #2c2c2e !important; color: #f8f8ff !important;
-        border: 1px solid transparent !important; outline: none !important; box-shadow: none !important; border-radius: 16px !important; }
-      #browser-profile-selector:hover, #browser-profile-selector[open], #browser-profile-selector:focus-visible { background: #3a3a3c !important; border-color: #4a4a52 !important; }
-      :host, :root { --color-accent-primary: #f8f8ff; --color-accent-primary-hover: #ffffff; --color-accent-primary-active: #e8e8ef;
-        --focus-outline-color: #6a6a72; --button-background-color-primary: #f8f8ff; --button-text-color-primary: #141414;
-        --button-background-color-primary-hover: #ffffff; --button-background-color-primary-active: #e8e8ef;
-        --checkbox-checked-bgcolor: #f8f8ff; --checkbox-checked-color: #141414; --color-accent-primary-selected: #3a3a3c; accent-color: #f8f8ff; }
-      button:hover, button:focus-visible { outline-color: #6a6a72 !important; }`;
-    // What the picker really draws with, for the log: its own colours, and
-    // whatever sits on top of it at its middle.
-    const measure = (root, tries) => {
-      setTimeout(() => {
-        try {
-          const b = root.querySelector("#browser-profile-selector");
-          const win = root.ownerDocument.defaultView;
-          if (!b || !b.getBoundingClientRect().width) { if (tries < 20) measure(root, tries + 1); return; }
-          const cs = win.getComputedStyle(b), r = b.getBoundingClientRect();
-          const top = root.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).slice(0, 4)
-            .map(e => `${e.localName}${e.id ? "#" + e.id : ""}${e.className && typeof e.className === "string" ? "." + e.className.split(" ").join(".") : ""} bg ${win.getComputedStyle(e).backgroundColor}`);
-          const before = win.getComputedStyle(b, "::before"), after = win.getComputedStyle(b, "::after");
-          console.log("[output-browser] import dialog: picker bg " + cs.backgroundColor + ", image " + cs.backgroundImage.slice(0, 80) +
-            ", border " + cs.borderTopColor + ", outline " + cs.outlineStyle + " " + cs.outlineColor + ", appearance " + cs.appearance +
-            ", ::before " + before.backgroundColor + ", ::after " + after.backgroundColor + "; attrs [" + [...b.attributes].map(a => a.name + "=" + a.value).join(" ").slice(0, 160) +
-            "]; on top: " + top.join(" > ") + "; doc " + root.ownerDocument.documentURI);
-        } catch (e) { console.log("[output-browser] import dialog: measure: " + e); }
-      }, 400);
-    };
-    const dress = doc => {
-      const add = root => {
-        if (!root || root.querySelector?.("style[data-ob]")) return false;
-        const st = doc.createElement("style");
-        st.dataset.ob = "1"; st.textContent = CSS;
-        (root.head || root).append(st);
-        return true;
-      };
+      :root, migration-wizard {
+        --button-background-color-hover: #3a3a3c !important;
+        --button-background-color-active: #444448 !important; --button-background-color-selected: #444448 !important;
+        --button-background-color-ghost-hover: #3a3a3c !important; --button-background-color-ghost-active: #444448 !important;
+        --button-background-color-menu-hover: #3a3a3c !important; --button-background-color-menu-active: #444448 !important;
+        --button-text-color-hover: #f8f8ff !important; --button-text-color-active: #f8f8ff !important;
+        --color-accent-primary: #f8f8ff !important; --color-accent-primary-hover: #ffffff !important; --color-accent-primary-active: #e8e8ef !important;
+        --button-background-color-primary: #f8f8ff !important; --button-background-color-primary-hover: #ffffff !important;
+        --button-background-color-primary-active: #e8e8ef !important; --button-text-color-primary: #141414 !important;
+        --button-text-color-primary-hover: #141414 !important; --button-text-color-primary-active: #141414 !important;
+        --focus-outline-color: #6a6a72 !important; accent-color: #f8f8ff !important; }
+      #browser-profile-selector { background-color: #2c2c2e !important; background-image: none !important; color: #f8f8ff !important;
+        border-color: transparent !important; box-shadow: none !important; }
+      #browser-profile-selector:hover { background-color: #3a3a3c !important; }
+      #browser-profile-selector:is(:active, [open], [aria-expanded="true"]) { background-color: #444448 !important; }
+      #browser-profile-selector:focus-visible { outline-color: #6a6a72 !important; }
+      panel-item.selected { background-color: #444448 !important; color: #f8f8ff !important; }`;
+    const URI = "data:text/css;charset=utf-8," + encodeURIComponent(CSS);
+    const dress = d => {
+      const win = d.defaultView;
+      if (!win || win.__obImportSheet) return;
+      win.windowUtils.loadSheetUsingURIString(URI, win.windowUtils.AGENT_SHEET);
+      win.__obImportSheet = true;
+      // For the log: the colours the picker now has at rest and under the pointer.
       let n = 0;
-      const look = () => {
-        add(doc);
-        const w = doc.querySelector("migration-wizard");
-        const done = w?.shadowRoot && add(w.shadowRoot);
-        if (done) { console.log("[output-browser] import dialog: Output's look"); measure(w.shadowRoot, 0); return; }
-        if (++n < 60 && !w?.shadowRoot?.querySelector("style[data-ob]")) setTimeout(look, 100);
+      const report = () => {
+        const b = d.querySelector("migration-wizard")?.shadowRoot?.querySelector("#browser-profile-selector");
+        if (!b || !b.getBoundingClientRect().width) { if (++n < 40) win.setTimeout(report, 150); return; }
+        const cs = win.getComputedStyle(b);
+        console.log("[output-browser] import dialog: Output's sheet on; picker at rest " + cs.backgroundColor +
+          ", under the pointer " + cs.getPropertyValue("--button-background-color-hover").trim() +
+          ", pressed " + cs.getPropertyValue("--button-background-color-active").trim());
       };
-      look();
+      report();
     };
     Services.obs.addObserver(subject => {
       try {
         if (!String(subject?.documentURI || "").startsWith("chrome://browser/content/migration/")) return;
-        subject.addEventListener("DOMContentLoaded", () => dress(subject), { once: true });
+        try { dress(subject); } catch (e) { console.log("[output-browser] import dialog: early: " + e); }
+        subject.addEventListener("DOMContentLoaded", () => { try { dress(subject); } catch (e) { console.log("[output-browser] import dialog: " + e); } }, { once: true });
       } catch (e) {}
     }, "document-element-inserted");
   }
