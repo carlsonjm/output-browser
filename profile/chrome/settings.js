@@ -575,8 +575,8 @@
         const b = button("val", ["…", svg(I.chev)], async ev => {
           if (off) return;
           const opts = r.options ? await r.options() : r.opts, now = await value();
-          choose(b, opts, now, v => { write(v); setTimeout(draw, 50); });
-          log("settings: " + r.t + " list open, " + opts.length + " choices");
+          const at = choose(b, opts, now, v => { write(v); setTimeout(draw, 50); });
+          log("settings: " + r.t + " list open, " + opts.length + " choices, at " + at);
         });
         Promise.resolve(value()).then(async v => {
           const opts = r.options ? await r.options() : r.opts;
@@ -679,19 +679,15 @@
   function choose(anchor, opts, now, write) {
     OB.closeMenu();
     const r = anchor.getBoundingClientRect();
-    OB.menu(r.right - 220, r.bottom + 4, opts.map(([label, val]) => ["x", label, () => write(val)]));
-    const m = document.querySelector(".menu");
-    if (!m) return;
+    const m = OB.menu(r.right - 220, r.bottom + 4, opts.map(([label, val]) => ["x", label, () => write(val)]));
     m.querySelectorAll("button").forEach((b, i) => {
       b.querySelector("svg")?.remove();
       if (opts[i][1] === now) b.classList.add("on");
     });
-    m.style.maxHeight = (innerHeight - 16) + "px";
-    m.style.overflowY = "auto";
-    const mr = m.getBoundingClientRect();
-    if (mr.bottom > innerHeight - 8) m.style.top = Math.max(8, innerHeight - 8 - mr.height) + "px";
     const on = m.querySelector(".on");
     if (on) m.scrollTop = on.offsetTop - m.clientHeight / 2;
+    const mr = m.getBoundingClientRect();
+    return Math.round(mr.left) + "," + Math.round(mr.top) + " " + Math.round(mr.width) + "x" + Math.round(mr.height) + " in " + innerWidth + "x" + innerHeight;
   }
   function rowEl(r) {
     const row = el("div", "row");
@@ -832,9 +828,9 @@
 
   // Redrawn when any setting shown changes, here or anywhere else.
   let soon = 0;
-  // A redraw waits while a list is open or a step is asking "are you sure",
-  // so neither is swept away under the person's finger.
-  const busy = () => !!document.querySelector(".menu, .ask .btn.red, .picker");
+  // A redraw waits while a list is open or a step is asking first, so the
+  // page doesn't change under either.
+  const busy = () => !!document.querySelector(".menu, .veil, .picker");
   const redraw = () => { clearTimeout(soon); soon = setTimeout(() => busy() ? redraw() : draw(), busy() ? 400 : 60); };
   const obs = { observe: (s, topic, name) => { if (topic !== "nsPref:changed" || watched.has(name)) redraw(); } };
   prefs.addObserver("", obs);
@@ -843,6 +839,6 @@
   addEventListener("hashchange", () => draw());
   document.getElementById("search").prepend(icon("search"));
   q.addEventListener("input", () => { clearTimeout(soon); soon = setTimeout(draw, 120); });
-  addEventListener("focus", () => { if (!document.querySelector(".pg input:focus, .picker, .menu, .ask .btn.red")) redraw(); });
+  addEventListener("focus", () => { if (!document.querySelector(".pg input:focus, .picker, .menu, .veil")) redraw(); });
   addEventListener("DOMContentLoaded", () => { draw(); log("settings page open: " + where().sec.t + (where().page ? " / " + where().page : "")); });
 })();
