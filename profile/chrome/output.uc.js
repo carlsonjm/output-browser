@@ -1894,6 +1894,8 @@
         } catch (e) {}
       }
       if (!search) { log("search engine: left to the policy file"); return; }
+      // Output's own pages reach the search engines through the window.
+      window.obSearch = search;
       await search.init();
       // DuckDuckGo is the default once, on a profile's first start; a
       // search engine picked in Settings afterwards is kept.

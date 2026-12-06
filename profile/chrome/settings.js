@@ -184,11 +184,11 @@
     { id: "srch", t: "Search and address bar", s: "Your search engine and what the address bar suggests.", ff: "search", cols: [[
       ["Search engine", [
         pick("Default search engine", "Used in the address bar and on the new tab page", null, "", [], {
-          options: async () => (await Services.search.getVisibleEngines()).map(e => [e.name, e.name]),
-          get: async () => (await Services.search.getDefault())?.name || "",
+          options: async () => (await OB.search().getVisibleEngines()).map(e => [e.name, e.name]),
+          get: async () => (await OB.search().getDefault())?.name || "",
           set: async name => {
-            const e = (await Services.search.getVisibleEngines()).find(x => x.name === name);
-            if (e) await Services.search.setDefault(e, Ci.nsISearchService.CHANGE_REASON_USER);
+            const e = (await OB.search().getVisibleEngines()).find(x => x.name === name);
+            if (e) await OB.search().setDefault(e, Ci.nsISearchService.CHANGE_REASON_USER);
             log("settings: search engine " + name); draw();
           } }),
         btn("Search engines", "Add, remove and give shortcuts to engines", "Manage", () => firefox("search"))]],

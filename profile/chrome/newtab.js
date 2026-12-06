@@ -306,8 +306,12 @@
   }
   async function loadEngines() {
     try {
-      engines = await Services.search.getVisibleEngines();
-      engine = await Services.search.getDefault();
+      const SS = OB.search();
+      if (!SS) throw new Error("no search service");
+      await SS.init?.();
+      engines = await SS.getVisibleEngines();
+      engine = await SS.getDefault();
+      log("new tab: engines " + engines.map(x => x.name).join(", ") + "; default " + engine?.name);
       eng.textContent = "";
       eng.append(await iconEl(engine));
       eng.title = "Search with " + engine.name;
@@ -327,7 +331,7 @@
       for (const [x, ic] of items) {
         const f = el("div", "fi"); f.append(ic);
         cmd(p, x.name, async () => {
-          await Services.search.setDefault(x, Components.interfaces.nsISearchService.CHANGE_REASON_USER);
+          await OB.search().setDefault(x, Components.interfaces.nsISearchService.CHANGE_REASON_USER);
           log("new tab: search engine " + x.name);
           q.focus();
         }, { cur: x.name === engine?.name, lead: f, small: x.name === engine?.name ? "Default" : "" });
@@ -345,6 +349,23 @@
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^(about|chrome):/i.test(t)) return t;
     if (!/\s/.test(t) && (/^[^\s\/:]+\.[a-z]{2,}(:\d+)?([\/?#].*)?$/i.test(t) || /^localhost(:\d+)?([\/?#].*)?$/i.test(t))) return "https://" + t;
     return null;
+  }
+  // No engine known: the address bar does what it would do with the words.
+  function viaAddressBar(t) {
+    const u = W().gURLBar;
+    u.value = t;
+    u.handleCommand();
+    log("new tab: sent to the address bar");
+  }
+  // A search's words from the common search sites' addresses, for the
+  // history fold-out when the engines can't say.
+  function termsOf(url) {
+    try {
+      const u = new URL(url);
+      if (!/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|ecosia\.org|perplexity\.ai|search\.brave\.com|startpage\.com)$/.test(u.hostname)) return null;
+      const t = u.searchParams.get("q") || u.searchParams.get("p");
+      return t && t.trim() ? t.trim() : null;
+    } catch (e) { return null; }
   }
   function searchWith(e, text, ev) {
     const sub = e.getSubmission(text);
@@ -387,7 +408,11 @@
   async function remote(text) {
     if (!engine || !Services.prefs.getBoolPref("browser.search.suggest.enabled", true)) return [];
     try {
-      const { SearchSuggestionController } = imp("resource://gre/modules/SearchSuggestionController.sys.mjs");
+      let SearchSuggestionController;
+      for (const u of ["moz-src:///toolkit/components/search/SearchSuggestionController.sys.mjs", "resource://gre/modules/SearchSuggestionController.sys.mjs"]) {
+        try { SearchSuggestionController = imp(u).SearchSuggestionController; if (SearchSuggestionController) break; } catch (e) {}
+      }
+      if (!SearchSuggestionController) throw new Error("no suggestion module");
       ctrl?.stop?.();
       ctrl = new SearchSuggestionController();
       const r = await ctrl.fetch(text, false, engine);
@@ -454,7 +479,7 @@
     const t = q.value.trim();
     if (!t) { q.focus(); return; }
     if (rows[chosen]) rows[chosen].run(ev);
-    else { const a = asAddress(t); a ? open(a, ev) : engine && searchWith(engine, t, ev); }
+    else { const a = asAddress(t); a ? open(a, ev) : engine ? searchWith(engine, t, ev) : viaAddressBar(t); }
   });
   q.addEventListener("focus", () => { if (q.value.trim() && res.hidden) typed(); });
 
@@ -480,11 +505,14 @@
        WHERE v.visit_date >= :since AND p.url LIKE :web ORDER BY v.visit_date ASC LIMIT 4000`, { since, web: "http%" });
     const out = [];
     let cur = null;
+    const SS = OB.search();
+    try { await SS?.init?.(); } catch (e) {}
     const words = s => new Set(s.toLowerCase().split(/\W+/).filter(w => w.length > 2));
     for (const x of r) {
       const url = x.getResultByName("url"), title = x.getResultByName("title"), t = x.getResultByName("t") / 1000;
       let terms = null;
-      try { const s = Services.search.parseSubmissionURL(url); if (s?.terms) terms = s.terms; } catch (e) {}
+      try { const s = SS?.parseSubmissionURL(url); if (s?.terms) terms = s.terms; } catch (e) {}
+      if (!terms) terms = termsOf(url);
       const gap = cur ? t - cur.end : Infinity;
       const unrelated = terms && cur?.searches.length && ![...words(terms)].some(w => cur.words.has(w)) && t - cur.lastSearch > 10 * 60000;
       if (gap > 30 * 60000 || unrelated) {

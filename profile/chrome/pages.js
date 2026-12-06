@@ -82,5 +82,15 @@ const OB = (() => {
   };
   const time = t => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
-  return { imp, win, log, icon, el, button, copy, host, favicon, menu, closeMenu, day, time, size };
+  // The search engines. Services.search isn't there in every Firefox: the
+  // window keeps the one it found (window.obSearch), else the module's own.
+  function search() {
+    if (Services.search) return Services.search;
+    try { const s = win().obSearch; if (s) return s; } catch (e) {}
+    for (const u of ["moz-src:///toolkit/components/search/SearchService.sys.mjs", "resource://gre/modules/SearchService.sys.mjs"]) {
+      try { const m = imp(u); const s = m.SearchService?.prototype ? null : m.SearchService; if (s) return s; } catch (e) {}
+    }
+    return null;
+  }
+  return { imp, win, log, search, icon, el, button, copy, host, favicon, menu, closeMenu, day, time, size };
 })();
