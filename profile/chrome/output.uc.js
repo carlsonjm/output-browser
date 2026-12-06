@@ -1948,6 +1948,7 @@
     try { watchClosing(); } catch (e) { log("closing: " + e); }
     try { defaultBrowserIsOutput(); } catch (e) { log("default browser: " + e); }
     try { Services.scriptloader.loadSubScript("resource://outputbrowser/sheet.js", window); } catch (e) { log("sheet: " + e); }
+    try { Services.scriptloader.loadSubScript("resource://outputbrowser/tabrow.js", window); } catch (e) { log("tab row: " + e); }
     startPageAndSearch().then(() => setTimeout(placeholder, 300));
     placeholder();
     // For the self-check: say when the menu opens and closes.
@@ -2062,10 +2063,8 @@
     };
     hideArrows();
     new MutationObserver(hideArrows).observe(gBrowser.tabContainer, { attributes: true, attributeFilter: ["overflow"] });
-    // Each time the strip opens, its two ends are measured against the page
-    // box below; a few px out is put right, anything more is logged with the
-    // widths of the boxes between, so it can be found.
-    let nudgeL = 0, nudgeR = 0;
+    // Each time the strip opens, its two ends are logged against the page box
+    // below, with the widths of the boxes between (tabrow.js sets the ends).
     const alignEdges = () => {
       if (!folded()) return;
       const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect();
@@ -2076,8 +2075,6 @@
       if (!page || !first || !first.width) return;
       const dl = page.left - first.left, dr = plus?.width ? page.right - plus.right : NaN;
       const tb = doc.getElementById("TabsToolbar");
-      if (Math.abs(dl) >= 1 && Math.abs(dl) <= 12) { nudgeL += dl; tb.style.setProperty("--ob-nudge-l", nudgeL + "px"); }
-      if (over && Math.abs(dr) >= 1 && Math.abs(dr) <= 12) { nudgeR += dr; tb.style.setProperty("--ob-nudge-r", Math.max(-3, nudgeR) + "px"); }
       const w = sel => { const r = doc.querySelector(sel)?.getBoundingClientRect(); return r ? Math.round(r.left) + "+" + Math.round(r.width) : "none"; };
       log("strip edges: first tab " + Math.round(-dl) + " px from the page's left, + " + (isNaN(dr) ? "missing" : Math.round(dr) + " px") +
           " from its right (page " + w("#tabbrowser-tabbox") + ", toolbar " + w("#TabsToolbar") + ", items " + w("#TabsToolbar > .toolbar-items") +

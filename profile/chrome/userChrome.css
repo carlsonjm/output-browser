@@ -766,7 +766,10 @@
 
 /* ---- The strip lines up with the page box below it: the first tab's edge
    on the page's left edge, the + on its right edge, nothing past either. */
-#TabsToolbar { padding-inline: calc(5px + var(--ob-nudge-l, 0px)) 5px !important; }
+/* Both ends are indented to line up with the tab button (tabrow.js
+   measures them): the ⌄ under the tab button, the + as far in from the
+   page's other side. */
+#TabsToolbar { padding-inline: var(--ob-in-l, 5px) var(--ob-in-r, 5px) !important; }
 #TabsToolbar > .toolbar-items, #TabsToolbar-customization-target { flex: 1 1 auto !important; min-width: 0 !important; }
 #tabbrowser-tabs, #tabbrowser-arrowscrollbox, #pinned-tabs-container {
   margin-inline: 0 !important; padding-inline: 0 !important;
@@ -780,7 +783,7 @@
 #tabs-newtab-button { margin-inline-start: 6px !important; padding: 0 !important; align-self: center !important; -moz-window-dragging: no-drag; }
 #TabsToolbar #tabbrowser-tabs[overflow] ~ #new-tab-button {
   display: flex !important; visibility: visible !important;
-  margin: 0 0 0 6px !important; margin-inline-end: calc(3px + var(--ob-nudge-r, 0px)) !important; padding: 0 !important;
+  margin: 0 0 0 6px !important; margin-inline-end: 0 !important; padding: 0 !important;
   -moz-window-dragging: no-drag; align-self: center !important;
 }
 #TabsToolbar #new-tab-button .toolbarbutton-icon {
@@ -1106,3 +1109,54 @@
 .ob-sheet .ob-swbtn { background: transparent; padding: 0 2px; }
 .ob-empty { padding: 16px; text-align: center; color: var(--ob-sec); }
 #ob-extmenu .ob-red { color: #ff8fa3; }
+
+/* ---- The tab list: the ⌄ at the row's start, and its sheet. */
+#ob-tablist {
+  appearance: none !important; width: 32px; height: 32px; border-radius: 16px; padding: 0 !important;
+  margin: 0 6px 0 0 !important; display: flex; align-items: center; justify-content: center; align-self: center;
+  color: var(--ob-sec); background: transparent; -moz-window-dragging: no-drag; flex: none;
+}
+#ob-tablist[hidden] { display: none !important; }
+#ob-tablist:hover { background: var(--ob-hover); color: var(--ob-ghost); }
+#ob-tablist[open] { background: var(--ob-sel); color: var(--ob-ghost); }
+#ob-tablist svg { width: 16px; height: 16px; }
+#ob-tabsheet {
+  position: fixed; inset: auto; margin: 0; border: 0; box-sizing: border-box;
+  width: 340px; padding: 8px; background: var(--ob-raised); border-radius: 16px;
+  color: var(--ob-ghost); font-size: 12.5px; flex-direction: column;
+  animation: ob-drop 200ms cubic-bezier(.2,0,0,1);
+}
+#ob-tabsheet:popover-open { display: flex; }
+#ob-tabsheet .ob-find { flex: none; height: 34px; border-radius: 17px; background: #2e2e2e; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 6px; }
+#ob-tabsheet .ob-find svg { width: 14px; height: 14px; color: var(--ob-sec); flex: none; }
+#ob-tabsheet .ob-find input { flex: 1; min-width: 0; background: none; border: 0; color: inherit; font: inherit; outline: none; }
+#ob-tabsheet .ob-find input::placeholder { color: var(--ob-sec); }
+#ob-tabsheet .ob-tl { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#ob-tabsheet .ob-tr { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; border-radius: 12px; }
+#ob-tabsheet .ob-tr:hover, #ob-tabsheet .ob-tr[ob-pick] { background: #2e2e2e; }
+#ob-tabsheet .ob-tr[ob-on] { background: #383838; }
+#ob-tabsheet .ob-fi { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 700; background: #383838; overflow: hidden; }
+#ob-tabsheet .ob-fi:has(img) { background: none; }
+#ob-tabsheet .ob-fi img { width: 16px; height: 16px; }
+#ob-tabsheet .ob-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#ob-tabsheet .ob-tx b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ob-tabsheet .ob-tx i { font-style: normal; font-size: 11px; color: var(--ob-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ob-tabsheet .ob-tx i:empty { display: none; }
+#ob-tabsheet .ob-snd { color: var(--ob-sec); display: grid; place-items: center; }
+#ob-tabsheet .ob-snd svg { width: 13px; height: 13px; }
+#ob-tabsheet .ob-snd[ob-muted] { opacity: .5; }
+#ob-tabsheet .ob-x { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; color: var(--ob-sec); flex: none; opacity: .7; }
+#ob-tabsheet .ob-x:hover { background: var(--ob-hover); color: var(--ob-ghost); opacity: 1; }
+#ob-tabsheet .ob-x svg { width: 12px; height: 12px; }
+#ob-tabsheet .ob-th { height: 28px; display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; color: var(--ob-sec); font-size: 11.5px; }
+#ob-tabsheet .ob-th b { font-weight: 600; }
+#ob-tabsheet .ob-dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+#ob-tabsheet .ob-tsep { height: 1px; background: #303030; margin: 6px 10px; }
+#ob-tabsheet .ob-none { padding: 18px 10px; color: var(--ob-sec); text-align: center; }
+
+/* ---- Hide the tab row while scrolling: it slides up under the address row
+   as you read down a page and slides back when you scroll up. */
+#nav-bar { position: relative; z-index: 2; }
+#TabsToolbar { transition: margin-top 180ms cubic-bezier(.2,0,0,1), opacity 140ms linear; }
+#navigator-toolbox[ob-scrolled-away] #TabsToolbar { margin-top: -50px !important; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #TabsToolbar { transition: none; } }

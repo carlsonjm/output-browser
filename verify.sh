@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 fail=0
-for f in profile/chrome/*.js profile/user.js autoconfig/config-prefs.js; do
+for f in profile/chrome/*.js profile/chrome/*.mjs profile/user.js autoconfig/config-prefs.js; do
   node --check "$f" || { echo "FAIL: $f"; fail=1; }
 done
 # config.js: Firefox skips its first line.
