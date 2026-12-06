@@ -1227,6 +1227,47 @@
   }
 
 
+  // ---- Firefox's import dialog: its browser picker sits inside the
+  // wizard's own closed-off part, which no style file reaches, and is drawn
+  // in Firefox's purple. Output's grey goes in there directly as it opens.
+  function importDialogLook() {
+    if (Services.__obImportLook) return;
+    Services.__obImportLook = true;
+    const CSS = `
+      #browser-profile-selector, button#browser-profile-selector { background: #2c2c2e !important; color: #f8f8ff !important;
+        border: 1px solid transparent !important; outline: none !important; box-shadow: none !important; border-radius: 16px !important; }
+      #browser-profile-selector:hover, #browser-profile-selector[open], #browser-profile-selector:focus-visible { background: #3a3a3c !important; border-color: #4a4a52 !important; }
+      :host, :root { --color-accent-primary: #f8f8ff; --color-accent-primary-hover: #ffffff; --color-accent-primary-active: #e8e8ef;
+        --focus-outline-color: #6a6a72; --button-background-color-primary: #f8f8ff; --button-text-color-primary: #141414;
+        --button-background-color-primary-hover: #ffffff; --button-background-color-primary-active: #e8e8ef;
+        --checkbox-checked-bgcolor: #f8f8ff; --checkbox-checked-color: #141414; --color-accent-primary-selected: #3a3a3c; accent-color: #f8f8ff; }
+      button:hover, button:focus-visible { outline-color: #6a6a72 !important; }`;
+    const dress = doc => {
+      const add = root => {
+        if (!root || root.querySelector?.("style[data-ob]")) return false;
+        const st = doc.createElement("style");
+        st.dataset.ob = "1"; st.textContent = CSS;
+        (root.head || root).append(st);
+        return true;
+      };
+      let n = 0;
+      const look = () => {
+        add(doc);
+        const w = doc.querySelector("migration-wizard");
+        const done = w?.shadowRoot && add(w.shadowRoot);
+        if (done) { console.log("[output-browser] import dialog: Output's look"); return; }
+        if (++n < 60 && !w?.shadowRoot?.querySelector("style[data-ob]")) setTimeout(look, 100);
+      };
+      look();
+    };
+    Services.obs.addObserver(subject => {
+      try {
+        if (!String(subject?.documentURI || "").startsWith("chrome://browser/content/migration/")) return;
+        subject.addEventListener("DOMContentLoaded", () => dress(subject), { once: true });
+      } catch (e) {}
+    }, "document-element-inserted");
+  }
+
   // ---- Output's own settings (the Output section of Settings) that the
   // window applies as they change.
   function outputSettings() {
@@ -1982,6 +2023,7 @@
     for (const ms of [300, 1200, 3000]) setTimeout(() => fitScreen("start, " + ms + " ms"), ms);
     try { loadRings(); } catch (e) { log("load rings: " + e); }
     try { outputSettings(); } catch (e) { log("settings: " + e); }
+    try { importDialogLook(); } catch (e) { log("import dialog: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }
     try { defaultBrowserIsOutput(); } catch (e) { log("default browser: " + e); }
