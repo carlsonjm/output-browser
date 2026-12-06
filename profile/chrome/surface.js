@@ -168,6 +168,7 @@
   };
   async function show(why) {
     if (typed()) { close("typing"); return; }
+    if (!Services.prefs.getBoolPref("outputbrowser.address.favorites", true)) return;
     try { data = await window.obBookmarks?.snapshot(); } catch (e) { log("read: " + e); }
     if (!data) { log("no bookmarks to show"); return; }
     if (doc.activeElement !== input && !input.matches(":focus")) return;

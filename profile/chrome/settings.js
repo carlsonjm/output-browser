@@ -1,0 +1,516 @@
+// Output's Settings page, in place of Firefox's settings page. Output's own
+// options come first; Firefox's everyday options follow in the sections on
+// the left, each bound to the same setting Firefox's page changes. Anything
+// left out here is one tap away under "Firefox's full settings".
+"use strict";
+(() => {
+  const { el, button, icon, win, log, imp, size } = OB;
+  const Ci = Components.interfaces;
+  const prefs = Services.prefs;
+  const main = document.getElementById("main"), q = document.getElementById("q");
+
+  const I = {
+    out: "M12 3a9 9 0 100 18 9 9 0 100-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    gen: "M12 9a3 3 0 100 6 3 3 0 100-6M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1",
+    look: "M12 3a9 9 0 000 18c1 0 2-1 2-2s-1-2 0-3h3a4 4 0 004-4c0-5-4-9-9-9M7.5 11.5h.01M10.5 7.5h.01M15 8h.01",
+    srch: "M4 11a7 7 0 1014 0 7 7 0 10-14 0M20 20l-4-4",
+    lock: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4",
+    key: "M15 7a4 4 0 11-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0115 7",
+    dl: "M12 4v11M7 10l5 5 5-5M5 20h14",
+    perf: "M13 3L4 14h7l-1 7 9-11h-7z",
+    sync: "M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5",
+    adv: "M4 6h16M4 12h10M4 18h6",
+    chev: "M9 6l6 6-6 6", out2: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  };
+  const svg = d => {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", d);
+    s.append(p);
+    return s;
+  };
+
+  // ---- Reading and writing settings.
+  function get(name, def) {
+    try {
+      switch (prefs.getPrefType(name)) {
+        case prefs.PREF_BOOL: return prefs.getBoolPref(name);
+        case prefs.PREF_INT: return prefs.getIntPref(name);
+        case prefs.PREF_STRING: return prefs.getStringPref(name);
+      }
+    } catch (e) {}
+    return def;
+  }
+  function set(name, v) {
+    if (typeof v === "boolean") prefs.setBoolPref(name, v);
+    else if (typeof v === "number") prefs.setIntPref(name, v);
+    else prefs.setStringPref(name, String(v));
+    log("settings: " + name + " = " + v);
+  }
+  const locked = name => { try { return prefs.prefIsLocked(name); } catch (e) { return false; } };
+
+  // Opens Firefox's own settings page itself, at one of its panes.
+  function firefox(pane) {
+    const w = win();
+    const url = "about:preferences" + (pane ? "#" + pane : "");
+    w.switchToTabHavingURI(url, true, { ignoreFragment: "whenComparingAndReplace",
+      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  }
+  const openTab = url => win().switchToTabHavingURI(url, true,
+    { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+
+  // ---- Row builders. Each row: t (title), s (line under it), tag, and a
+  // control: sw (switch), seg (choice of a few), pick (value with a list),
+  // btn (a button), info (a value only).
+  const sw = (t, s, pref, def, more) => ({ t, s, kind: "sw", pref, def, ...more });
+  const seg = (t, s, pref, def, opts, more) => ({ t, s, kind: "seg", pref, def, opts, ...more });
+  const pick = (t, s, pref, def, opts, more) => ({ t, s, kind: "pick", pref, def, opts, ...more });
+  const btn = (t, s, label, fn, more) => ({ t, s, kind: "btn", label, fn, ...more });
+  const info = (t, s, value, more) => ({ t, s, kind: "info", value, ...more });
+  const ask = [["Ask", 0], ["Allow", 1], ["Block", 2]];
+
+  // ---- Values that need more than a setting.
+  async function shell() {
+    for (const url of ["moz-src:///browser/components/shell/ShellService.sys.mjs", "resource:///modules/ShellService.sys.mjs"]) {
+      try { const s = imp(url).ShellService; if (s) return s; } catch (e) {}
+    }
+    return null;
+  }
+  const zoomName = "browser.content.full-zoom";
+  const ZOOMS = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.2, 1.33, 1.5, 1.7, 2, 2.4, 3];
+  const zoomNow = () => new Promise(res => {
+    let v = 1;
+    try {
+      Services.contentPrefs2.getGlobal(zoomName, null, {
+        handleResult: r => { v = r.value; }, handleCompletion: () => res(v || 1), handleError: () => res(1) });
+    } catch (e) { res(1); }
+  });
+  function setZoom(v) {
+    const cb = { handleCompletion() {} };
+    if (v === 1) Services.contentPrefs2.removeGlobal(zoomName, null, cb);
+    else Services.contentPrefs2.setGlobal(zoomName, v, null, cb);
+    log("settings: default zoom " + Math.round(v * 100) + "%");
+  }
+  const syncState = () => { try { return imp("resource://services-sync/UIState.sys.mjs").UIState; } catch (e) { return null; } };
+  function sync(fn, fallback) { try { const g = win().gSync; if (g?.[fn]) return g[fn](...[].slice.call(arguments, 2)); } catch (e) { log("sync: " + e); } firefox(fallback || "sync"); }
+  function buttonsSide() {
+    try {
+      const d = win().document, b = [...d.querySelectorAll(".titlebar-buttonbox-container")]
+        .map(x => x.getBoundingClientRect()).find(r => r.width > 0);
+      if (!b) return "Desktop's choice";
+      return b.left + b.width / 2 < win().innerWidth / 2 ? "Left" : "Right";
+    } catch (e) { return "Desktop's choice"; }
+  }
+
+  // ---- The sections. Groups list in two columns: [left groups, right groups].
+  const S = [
+    { id: "out", t: "Output", s: "What Output adds to Firefox. Everything here can be turned off.", ff: "", cols: [[
+      ["Address bar", [
+        sw("Favorites before results", "Tapping the address shows this Space's favorites and shelves until you type", "outputbrowser.address.favorites", true)]],
+      ["Tab row", [
+        seg("Tab row", "Under the address, or folded until the tab button is tapped", "outputbrowser.tabs.shown", false, [["Shown", true], ["Folded", false]]),
+        sw("Hide the tab row while scrolling", "Slides away as you read down a page, back when you scroll up", "outputbrowser.tabs.hideOnScroll", false, { tag: "New" }),
+        sw("Tab list button", "A ⌄ at the left of the row: every open tab, with search", "outputbrowser.tabs.listButton", true, { tag: "New" }),
+        sw("Tabs take their page's colour", "The open tab matches the top of its page", "outputbrowser.tabs.pageColour", true),
+        sw("Loading ring", "A ring around a tab's icon while its page loads", "outputbrowser.tabs.loadRing", true)]],
+    ], [
+      ["Top row", [
+        seg("Extensions beside the address", "The rest stay in the puzzle list", "outputbrowser.extensions.shown", 2, [["None", 0], ["1", 1], ["2", 2]]),
+        info("Window buttons", "Follow the desktop's side", buttonsSide)]],
+      ["Spaces", [
+        info("New tab page", "Your Spaces, favorites and shelves", "Output start page"),
+        sw("Space follows Workspace", "Each desktop Workspace opens its own Space", "outputbrowser.spaces.followWorkspace", true, { tag: "With Shuffle" })]],
+      ["With Shuffle", [
+        sw("Saved sites in Search", "Favorites and shelves appear in Shuffle Search", "outputbrowser.search.savedSites", true),
+        sw("Pop out a tab as a card", "Pane button and dragging a tab out", "outputbrowser.tabs.popOut", true, {
+          set: v => { set("outputbrowser.tabs.popOut", v); set("browser.tabs.allowTabDetach", v); } })]],
+    ]] },
+
+    { id: "gen", t: "General", s: "Firefox's everyday options.", ff: "general", cols: [[
+      ["Start-up", [
+        sw("Open previous windows and tabs", "", "browser.startup.page", 1, { on: 3, off: 1 }),
+        btn("Default browser", "Output opens your links", async () => {
+          const s = await shell(); if (!s) return firefox("general");
+          try { s.setDefaultBrowser(false); } catch (e) { log("default: " + e); }
+          setTimeout(draw, 800);
+        }, { label: async () => { const s = await shell(); let d = false; try { d = s?.isDefaultBrowser(false, false); } catch (e) {} return d ? "Output is default" : "Make default"; } }),
+        btn("Import browser data", "Bookmarks, passwords and history from another browser", "Import…", () => {
+          const w = win();
+          try { (w.MigrationUtils || imp("resource:///modules/MigrationUtils.sys.mjs").MigrationUtils).showMigrationWizard(w, { entrypoint: "preferences" }); }
+          catch (e) { log("import: " + e); firefox("general"); }
+        })]],
+      ["Tabs", [
+        sw("Ctrl+Tab goes through tabs in recently used order", "", "browser.ctrlTab.sortByRecentlyUsed", false),
+        sw("Open links in tabs instead of new windows", "", "browser.link.open_newwindow", 3, { on: 3, off: 2 }),
+        sw("When you open a link, image or media in a new tab, switch to it", "", "browser.tabs.loadInBackground", true, { inv: true }),
+        sw("Ask before closing multiple tabs", "", "browser.tabs.warnOnClose", false),
+        sw("Ask before quitting with Ctrl+Q", "", "browser.warnOnQuitShortcut", true),
+        sw("Show an image preview when you hover on a tab", "", "browser.tabs.hoverPreview.showThumbnails", true)]],
+    ], [
+      ["Browsing", [
+        sw("Use smooth scrolling", "", "general.smoothScroll", true),
+        sw("Use autoscrolling", "", "general.autoScroll", false),
+        sw("Search for text when you start typing", "", "accessibility.typeaheadfind", false),
+        sw("Picture-in-picture video controls", "", "media.videocontrols.picture-in-picture.video-toggle.enabled", true),
+        sw("Control media with keyboard, headset or virtual interface", "", "media.hardwaremediakeys.enabled", true),
+        sw("Recommend extensions as you browse", "", "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", true),
+        sw("Recommend features as you browse", "", "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", true)]],
+      ["Updates", [
+        info("Firefox version", "Output follows your system's Firefox and updates with it", () => Services.appinfo.version)]],
+    ]] },
+
+    { id: "look", t: "Look and reading", s: "How pages look and read.", ff: "general", cols: [[
+      ["Website appearance", [
+        seg("Websites", "Pages that offer a light and a dark look", "layout.css.prefers-color-scheme.content-override", 2, [["Automatic", 2], ["Light", 1], ["Dark", 0]])]],
+      ["Zoom", [
+        pick("Default zoom", "", null, 1, ZOOMS.map(z => [Math.round(z * 100) + "%", z]), { get: zoomNow, set: setZoom }),
+        sw("Zoom text only", "Pictures keep their size", "browser.zoom.full", true, { inv: true })]],
+      ["Fonts and colours", [
+        pick("Font size", "", "font.size.variable.x-western", 16, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32].map(n => [String(n), n])),
+        pick("Use your own colours over the page's", "", "browser.display.document_color_use", 0, [["Only with high contrast", 0], ["Never", 1], ["Always", 2]]),
+        btn("Fonts in detail", "Typefaces for each language and the smallest size", "Open", () => firefox("general-fonts"))]],
+    ], [
+      ["Reading", [
+        sw("Check your spelling as you type", "", "layout.spellcheckDefault", 1, { on: 1, off: 0 }),
+        sw("Always use the cursor keys to move within pages", "", "accessibility.browsewithcaret", false)]],
+      ["Language", [
+        info("Language", "Output's menus and messages follow Firefox's language", () => {
+          try { const l = Services.locale.appLocaleAsBCP47; return new Intl.DisplayNames([l], { type: "language" }).of(l); } catch (e) { return ""; }
+        }),
+        btn("Languages for pages and translations", "", "Open", () => firefox("general-language"))]],
+    ]] },
+
+    { id: "srch", t: "Search and address bar", s: "Your search engine and what the address bar suggests.", ff: "search", cols: [[
+      ["Search engine", [
+        pick("Default search engine", "Used in the address bar and on the new tab page", null, "", [], {
+          options: async () => (await Services.search.getVisibleEngines()).map(e => [e.name, e.name]),
+          get: async () => (await Services.search.getDefault())?.name || "",
+          set: async name => {
+            const e = (await Services.search.getVisibleEngines()).find(x => x.name === name);
+            if (e) await Services.search.setDefault(e, Ci.nsISearchService.CHANGE_REASON_USER);
+            log("settings: search engine " + name); draw();
+          } }),
+        btn("Search engines", "Add, remove and give shortcuts to engines", "Manage", () => firefox("search"))]],
+      ["Search suggestions", [
+        sw("Show search suggestions", "", "browser.search.suggest.enabled", true),
+        sw("Show search suggestions in address bar results", "", "browser.urlbar.suggest.searches", true, { dep: "browser.search.suggest.enabled" }),
+        sw("Show search suggestions ahead of browsing history", "", "browser.urlbar.showSearchSuggestionsFirst", true, { dep: "browser.search.suggest.enabled" }),
+        sw("Show search suggestions in private windows", "", "browser.search.suggest.enabled.private", false, { dep: "browser.search.suggest.enabled" })]],
+    ], [
+      ["Address bar suggests", [
+        sw("Browsing history", "", "browser.urlbar.suggest.history", true),
+        sw("Saved sites", "", "browser.urlbar.suggest.bookmark", true),
+        sw("Open tabs", "", "browser.urlbar.suggest.openpage", true),
+        sw("Shortcuts", "", "browser.urlbar.suggest.topsites", true),
+        sw("Search engines", "", "browser.urlbar.suggest.engines", true),
+        sw("Quick actions", "", "browser.urlbar.suggest.quickactions", true)]],
+    ]] },
+
+    { id: "lock", t: "Privacy and security", s: "Firefox's protections, unchanged.", ff: "privacy", cols: [[
+      ["Tracking protection", [
+        seg("Protection level", "Standard balances protection and pages that work", "browser.contentblocking.category", "standard", [["Standard", "standard"], ["Strict", "strict"], ["Custom", "custom"]]),
+        sw("Tell websites not to sell or share my data", "", "privacy.globalprivacycontrol.enabled", false),
+        sw("Send websites a \"Do Not Track\" request", "", "privacy.donottrackheader.enabled", false),
+        btn("Exceptions", "Sites where protection is off", "Manage", () => firefox("privacy-trackingprotection"))]],
+      ["Cookies and site data", [
+        btn("Stored on this device", "", "Manage", () => firefox("privacy-sitedata"), { sub: async () => {
+          const { SiteDataManager } = imp("resource:///modules/SiteDataManager.sys.mjs");
+          await SiteDataManager.updateSites();
+          return size(await SiteDataManager.getTotalUsage());
+        } }),
+        sw("Delete cookies and site data when Output closes", "", "privacy.sanitize.sanitizeOnShutdown", false, {
+          set: v => { set("privacy.sanitize.sanitizeOnShutdown", v); set("privacy.clearOnShutdown_v2.cookiesAndStorage", v); } })]],
+      ["History", [
+        sw("Remember browsing and download history", "", "places.history.enabled", true),
+        sw("Always use private browsing", "Takes effect when Output starts again", "browser.privatebrowsing.autostart", false),
+        btn("Clear data", "Same as Clear data under ⋯", "Clear…", () => win().obSheet?.open("clear"))]],
+      ["Data", [
+        sw("Send technical and interaction data to Mozilla", "", "datareporting.healthreport.uploadEnabled", true)]],
+    ], [
+      ["Permissions", [
+        pick("Location", "", "permissions.default.geo", 0, ask),
+        pick("Camera", "", "permissions.default.camera", 0, ask),
+        pick("Microphone", "", "permissions.default.microphone", 0, ask),
+        pick("Notifications", "", "permissions.default.desktop-notification", 0, ask),
+        pick("Autoplay", "", "media.autoplay.default", 1, [["Allow audio and video", 0], ["Block audio", 1], ["Block audio and video", 5]]),
+        btn("Each site's permissions", "Sites you've allowed or blocked", "Manage", () => firefox("privacy-permissions")),
+        sw("Block pop-up windows", "", "dom.disable_open_during_load", true),
+        sw("Warn when websites try to install add-ons", "", "xpinstall.whitelist.required", true)]],
+      ["Security", [
+        sw("Block dangerous and deceptive content", "", "browser.safebrowsing.malware.enabled", true, {
+          set: v => { set("browser.safebrowsing.malware.enabled", v); set("browser.safebrowsing.phishing.enabled", v); } }),
+        seg("HTTPS-only mode", "", null, "off", [["All windows", "all"], ["Private only", "pbm"], ["Off", "off"]], {
+          watch: ["dom.security.https_only_mode", "dom.security.https_only_mode_pbm"],
+          get: () => get("dom.security.https_only_mode", false) ? "all" : get("dom.security.https_only_mode_pbm", false) ? "pbm" : "off",
+          set: v => { set("dom.security.https_only_mode", v === "all"); set("dom.security.https_only_mode_pbm", v === "pbm"); } }),
+        pick("Secure DNS", "", "network.trr.mode", 0, [["Default", 0], ["Increased protection", 2], ["Max protection", 3], ["Off", 5]]),
+        btn("Certificates", "", "View", () => win().openDialog("chrome://pippki/content/certManager.xhtml", "mozilla:certmanager", "centerscreen,resizable"))]],
+    ]] },
+
+    { id: "key", t: "Passwords and autofill", s: "Sign-ins, addresses and cards Firefox fills in.", ff: "privacy-logins", cols: [[
+      ["Passwords", [
+        sw("Ask to save passwords", "", "signon.rememberSignons", true),
+        sw("Fill in usernames and passwords automatically", "", "signon.autofillForms", true, { dep: "signon.rememberSignons" }),
+        sw("Suggest strong passwords", "", "signon.generation.enabled", true, { dep: "signon.rememberSignons" }),
+        sw("Alerts about passwords for breached websites", "", "signon.management.page.breach-alerts.enabled", true, { dep: "signon.rememberSignons" }),
+        btn("Saved passwords", "", "Open", () => openTab("about:logins")),
+        btn("Primary password", "Protects saved passwords on this device", "Set up", () => firefox("privacy-logins"))]],
+    ], [
+      ["Autofill", [
+        sw("Save and fill addresses", "", "extensions.formautofill.addresses.enabled", true),
+        sw("Save and fill payment methods", "", "extensions.formautofill.creditCards.enabled", true),
+        btn("Saved addresses and cards", "", "Manage", () => firefox("privacy-form-autofill"))]],
+    ]] },
+
+    { id: "dl", t: "Downloads and files", s: "Where files go and what opens them.", ff: "general", cols: [[
+      ["Downloads", [
+        btn("Save files to", "", "Change…", () => {
+          const fp = Components.classes["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+          fp.init(window.browsingContext, "Save files to", Ci.nsIFilePicker.modeGetFolder);
+          try { const d = Components.classes["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); d.initWithPath(get("browser.download.dir", "")); if (d.exists()) fp.displayDirectory = d; } catch (e) {}
+          fp.open(r => {
+            if (r !== Ci.nsIFilePicker.returnOK || !fp.file) return;
+            set("browser.download.folderList", 2); set("browser.download.dir", fp.file.path); draw();
+          });
+        }, { watch: ["browser.download.dir", "browser.download.folderList"], sub: async () => {
+          const { Downloads } = imp("resource://gre/modules/Downloads.sys.mjs");
+          return await Downloads.getPreferredDownloadsDirectory();
+        } }),
+        sw("Always ask where to save files", "", "browser.download.useDownloadDir", true, { inv: true }),
+        btn("Your downloads", "Everything downloaded, with search", "Open", () => win().obSheet?.openPage("downloads"))]],
+    ], [
+      ["Files", [
+        sw("Ask what to do with new kinds of files", "", "browser.download.always_ask_before_handling_new_types", false),
+        sw("Open PDFs in Output", "", "pdfjs.disabled", false, { inv: true }),
+        btn("What opens each kind of file", "", "Manage", () => firefox("applicationsGroup"))]],
+    ]] },
+
+    { id: "perf", t: "Performance", s: "How Firefox uses this computer.", ff: "general-performance", cols: [[
+      ["Performance", [
+        sw("Use recommended performance settings", "Chosen for this computer's hardware", "browser.preferences.defaultPerformanceSettings.enabled", true),
+        sw("Use hardware acceleration when available", "", "layers.acceleration.disabled", false, { inv: true, depOff: "browser.preferences.defaultPerformanceSettings.enabled" }),
+        sw("Unload tabs when memory runs low", "Tabs you haven't looked at in a while reload when you come back", "browser.tabs.unloadOnLowMemory", true)]],
+    ], []] },
+
+    { id: "sync", t: "Account and sync", s: "Your Mozilla account keeps saved sites, passwords and tabs the same everywhere.", ff: "sync", cols: [[
+      ["Mozilla account", [
+        { t: "Mozilla account", kind: "btn", s: "", syncRow: true },
+        btn("Profiles", "Each profile has its own sign-ins, history and saved sites", "Open", () => openTab("about:profiles"))]],
+    ], [
+      ["What syncs", [
+        sw("Saved sites", "", "services.sync.engine.bookmarks", true),
+        sw("History", "", "services.sync.engine.history", true),
+        sw("Open tabs", "", "services.sync.engine.tabs", true),
+        sw("Passwords", "", "services.sync.engine.passwords", true),
+        sw("Addresses", "", "services.sync.engine.addresses", true),
+        sw("Payment methods", "", "services.sync.engine.creditcards", true),
+        sw("Extensions", "", "services.sync.engine.addons", true),
+        sw("Settings", "", "services.sync.engine.prefs", true)]],
+    ]] },
+
+    { id: "adv", t: "Advanced", s: "Firefox's own pages for everything else.", ff: "", cols: [[
+      ["Firefox", [
+        btn("Firefox's full settings", "Every option, in Firefox's own page", "Open", () => firefox("")),
+        btn("Advanced preferences", "about:config: handle with care", "Open", () => openTab("about:config")),
+        btn("Troubleshooting information", "Details for fixing problems", "Open", () => openTab("about:support"))]],
+    ], [
+      ["Restart", [
+        btn("Restart Output", "Closes and reopens every window", "Restart", () => {
+          const cancel = Components.classes["@mozilla.org/supports-PRBool;1"].createInstance(Ci.nsISupportsPRBool);
+          Services.obs.notifyObservers(cancel, "quit-application-requested", "restart");
+          if (!cancel.data) Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart);
+        })]],
+    ]] },
+  ];
+
+  // ---- Drawing.
+  const watched = new Set();
+  function control(r, row) {
+    const name = r.pref;
+    const value = () => r.get ? r.get() : get(name, r.def);
+    const write = v => r.set ? r.set(v) : set(name, v);
+    if (name) watched.add(name);
+    (r.watch || []).forEach(p => watched.add(p));
+    if (r.dep) watched.add(r.dep);
+    if (r.depOff) watched.add(r.depOff);
+    const off = (name && locked(name)) || (r.dep && !get(r.dep, true)) || (r.depOff && get(r.depOff, false));
+    if (off) row.setAttribute("disabled", "");
+    if (name && locked(name)) row.querySelector(".tx span").textContent = "Set by this computer's administrator";
+    const c = el("div", "ctl");
+    switch (r.kind) {
+      case "sw": {
+        const isOn = v => r.on !== undefined ? v === r.on : r.inv ? !v : !!v;
+        const b = button("sw", [], () => {
+          if (off) return;
+          const now = isOn(value());
+          write(r.on !== undefined ? (now ? r.off : r.on) : r.inv ? now : !now);
+        });
+        b.toggleAttribute("on", isOn(value()));
+        c.append(b);
+        break;
+      }
+      case "seg": {
+        const s = el("div", "seg");
+        const v = value();
+        for (const [label, val] of r.opts) {
+          const b = button("", label, () => { if (!off) write(val); });
+          b.toggleAttribute("on", v === val);
+          s.append(b);
+        }
+        c.append(s);
+        break;
+      }
+      case "pick": {
+        const b = button("val", ["…", svg(I.chev)], async ev => {
+          if (off) return;
+          const opts = r.options ? await r.options() : r.opts, now = await value();
+          choose(ev.currentTarget || b, opts, now, write);
+        });
+        Promise.resolve(value()).then(async v => {
+          const opts = r.options ? await r.options() : r.opts;
+          const hit = opts.find(o => o[1] === v);
+          b.firstChild.textContent = hit ? hit[0] : String(v);
+        }).catch(e => log("settings: " + e));
+        c.append(b);
+        break;
+      }
+      case "btn": {
+        if (r.syncRow) { syncRow(row, c); break; }
+        const b = button("btn", typeof r.label === "string" ? r.label : "…", () => { if (!off) r.fn(); });
+        if (typeof r.label === "function") r.label().then(t => { b.textContent = t; }).catch(() => {});
+        c.append(b);
+        break;
+      }
+      case "info": {
+        const b = el("div", "val info", typeof r.value === "function" ? r.value() : r.value);
+        c.append(b);
+        break;
+      }
+    }
+    if (r.sub) r.sub().then(t => { if (t) row.querySelector(".tx span").textContent = t; }).catch(e => log("settings: " + e));
+    return c;
+  }
+  // The Mozilla account row: who is signed in, with Sync now and Sign out,
+  // or Sign in.
+  function syncRow(row, c) {
+    const UI = syncState(), st = UI?.get() || {};
+    const tx = row.querySelector(".tx");
+    const signedIn = UI && st.status === UI.STATUS_SIGNED_IN;
+    if (signedIn) {
+      tx.firstChild.textContent = st.displayName || st.email || "Mozilla account";
+      const t = st.lastSync?.getTime?.(), d = t && OB.day(t);
+      const when = t ? "Synced " + (/^(Today|Yesterday)$/.test(d) ? d.toLowerCase() : "on " + d) + " at " + OB.time(t) : "Not synced yet";
+      tx.lastChild.textContent = (st.displayName && st.email ? st.email + " · " : "") + (st.syncing ? "Syncing…" : when);
+      c.append(el("div", "seg"));
+      c.firstChild.append(
+        button("btn", "Sync now", () => sync("doSync")),
+        button("btn", "Manage", () => sync("openFxAManagePage", "sync", "preferences")),
+        button("btn", "Sign out", () => sync("disconnect", "sync", { confirm: true })));
+    } else {
+      tx.firstChild.textContent = "Mozilla account";
+      tx.lastChild.textContent = UI && st.status === UI.STATUS_LOGIN_FAILED ? "Sign in again to keep syncing"
+        : UI && st.status === UI.STATUS_NOT_VERIFIED ? "Check your email to finish signing in"
+        : "Not signed in: sign in to sync saved sites, passwords and tabs";
+      c.append(button("btn w", "Sign in", () => sync("openFxAEmailFirstPage", "sync", "preferences")));
+    }
+  }
+  // A short list under a value, to choose another.
+  function choose(anchor, opts, now, write) {
+    OB.closeMenu();
+    const r = anchor.getBoundingClientRect();
+    const items = opts.map(([label, val]) => ["", label, () => write(val)]);
+    OB.menu(r.right - 220, r.bottom + 4, items.map(i => [i[0] || "x", i[1], i[2]]));
+    const m = document.querySelector(".menu");
+    if (!m) return;
+    m.querySelectorAll("button").forEach((b, i) => {
+      b.querySelector("svg")?.remove();
+      if (opts[i][1] === now) b.classList.add("on");
+    });
+    m.style.maxHeight = (innerHeight - 16) + "px";
+    m.style.overflowY = "auto";
+    const mr = m.getBoundingClientRect();
+    if (mr.bottom > innerHeight - 8) m.style.top = Math.max(8, innerHeight - 8 - mr.height) + "px";
+  }
+  function rowEl(r) {
+    const row = el("div", "row");
+    const tx = el("div", "tx");
+    const b = el("b", null, r.t);
+    if (r.tag) b.append(el("em", "tag" + (r.tag === "New" ? " new" : ""), r.tag));
+    tx.append(b, el("span", null, r.s || ""));
+    if (!r.s) tx.lastChild.hidden = true;
+    row.append(tx);
+    try { row.append(control(r, row)); } catch (e) { log("settings: row " + r.t + ": " + e); }
+    if (r.sub || r.syncRow || (r.pref && locked(r.pref))) tx.lastChild.hidden = false;
+    return row;
+  }
+  function groupEl(h, rows) {
+    const f = el("div");
+    f.append(el("h3", null, h));
+    const l = el("div", "list");
+    rows.forEach(r => l.append(rowEl(r)));
+    f.append(l);
+    return f;
+  }
+
+  const nav = document.getElementById("sections");
+  const current = () => S.find(x => x.id === location.hash.slice(1)) || S[0];
+  function drawNav() {
+    nav.textContent = "";
+    for (const sec of S) {
+      const b = button("nv", [svg(I[sec.id]), sec.t], () => {
+        q.value = "";
+        history.replaceState(null, "", "#" + sec.id);
+        draw(); scrollTo(0, 0);
+      });
+      b.toggleAttribute("on", !q.value.trim() && sec === current());
+      nav.append(b);
+    }
+  }
+  function draw() {
+    const y = scrollY;
+    watched.clear();
+    drawNav();
+    main.textContent = "";
+    const text = q.value.trim().toLowerCase();
+    if (text) {
+      main.append(el("h2", "t", "Results"));
+      let found = 0;
+      const cols = el("div", "cols"), L = el("div"), R = el("div");
+      cols.append(L, R);
+      for (const sec of S) for (const col of sec.cols) for (const [h, rows] of col) {
+        const hits = rows.filter(r => [r.t, r.s, h, sec.t].join(" ").toLowerCase().includes(text));
+        if (!hits.length) continue;
+        (found++ % 2 ? R : L).append(groupEl(sec.t + " · " + h, hits));
+      }
+      main.append(found ? cols : el("div", "none", "Nothing in Output's settings matches. Firefox's full settings may have it."));
+      if (!found) main.append(button("full", [svg(I.out2), "Search Firefox's full settings"], () => firefox("search-results")));
+      return;
+    }
+    const sec = current();
+    main.append(el("h2", "t", sec.t), el("p", "sub", sec.s));
+    const cols = el("div", "cols");
+    for (const col of sec.cols) {
+      const c = el("div");
+      for (const [h, rows] of col) c.append(groupEl(h, rows));
+      cols.append(c);
+    }
+    main.append(cols);
+    if (sec.id !== "adv") main.append(button("full", [svg(I.out2), "Firefox's full settings"], () => firefox(sec.ff)));
+    scrollTo(0, y);
+  }
+
+  // Redrawn when any setting shown changes, here or anywhere else.
+  let soon = 0;
+  const redraw = () => { clearTimeout(soon); soon = setTimeout(draw, 60); };
+  const obs = { observe: (s, topic, name) => { if (topic !== "nsPref:changed" || watched.has(name)) redraw(); } };
+  prefs.addObserver("", obs);
+  Services.obs.addObserver(obs, "sync-ui-state:update");
+  addEventListener("unload", () => { prefs.removeObserver("", obs); Services.obs.removeObserver(obs, "sync-ui-state:update"); });
+  addEventListener("hashchange", draw);
+  document.getElementById("search").prepend(icon("search"));
+  q.addEventListener("input", () => { clearTimeout(soon); soon = setTimeout(draw, 120); });
+  addEventListener("focus", redraw);
+  draw();
+  log("settings page open: " + current().t);
+})();

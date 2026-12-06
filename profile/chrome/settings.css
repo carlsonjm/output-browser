@@ -1,0 +1,43 @@
+/* Output's Settings page: left list of sections, two columns of groups. */
+body.set { padding: 0; display: flex; min-height: 100vh; }
+.set nav { width: 300px; flex: none; padding: 36px 14px 40px 56px; position: sticky; top: 0; align-self: flex-start; }
+.set nav h1 { font-size: 28px; font-weight: 600; margin: 0 0 16px 4px; }
+.set nav .search { width: 100%; margin-bottom: 14px; }
+.nv { display: flex; width: 100%; justify-content: flex-start; height: 36px; border-radius: 18px; gap: 10px; padding: 0 13px; font-size: 13px; color: #d8dae0; background: none; margin-bottom: 3px; }
+.nv:hover { background: #242424; }
+.nv[on] { background: var(--ghost); color: #141414; font-weight: 600; }
+.set main { flex: 1; min-width: 0; padding: 36px 56px 60px 40px; max-width: 1240px; }
+.set main h2.t { font-size: 22px; font-weight: 600; color: var(--ghost); margin: 3px 4px 3px; }
+.set main p.sub { font-size: 12px; color: var(--sec); margin: 0 4px 10px; }
+.set h3 { font-size: 12px; font-weight: 600; color: var(--sec); margin: 14px 4px 6px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
+@media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .set nav { width: 220px; padding-left: 20px; } .set main { padding: 36px 20px 60px; } }
+.set .list { border-radius: 14px; padding: 3px; }
+.set .row { min-height: 42px; padding: 5px 12px; gap: 12px; border-radius: 11px; }
+.set .row:hover { background: none; }
+.set .row + .row { border-top: 1px solid #232325; border-radius: 0; }
+.set .tx b { font-size: 13px; white-space: normal; }
+.set .tx span { font-size: 11px; white-space: normal; margin-top: 1px; }
+.set .row[disabled] .tx, .set .row[disabled] .ctl { opacity: .45; }
+.tag { font-style: normal; font-size: 9px; color: #141414; background: var(--sec); border-radius: 5px; padding: 1px 5px; margin-left: 6px; font-weight: 600; vertical-align: 1px; }
+.tag.new { background: #7fc8a9; }
+.ctl { flex: none; }
+.sw { width: 38px; height: 22px; border-radius: 11px; background: #3a3a3a; position: relative; padding: 0; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: #8a8a8a; transition: left .15s; }
+.sw[on] { background: var(--ghost); }
+.sw[on]::after { left: 19px; background: #141414; }
+.set .seg { margin: 0; gap: 4px; }
+.set .seg button { flex: none; height: 26px; border-radius: 13px; background: var(--btn); padding: 0 11px; font-size: 11px; }
+.set .seg button[on] { background: var(--ghost); color: #141414; font-weight: 600; }
+.val { background: none; font-size: 12px; color: #d8dae0; height: 30px; padding: 0 4px 0 8px; border-radius: 15px; gap: 5px; }
+.val:hover { background: #2a2a2c; }
+.val svg { width: 12px; height: 12px; color: var(--sec); }
+.val.info { padding-right: 8px; }
+.val.info:hover { background: none; }
+.set .btn { height: 28px; font-size: 11px; padding: 0 13px; }
+.full { display: inline-flex; margin: 18px 4px 0; background: none; color: var(--sec); font-size: 12px; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; }
+.full:hover { background: #242424; color: var(--ghost); }
+.full svg { width: 13px; height: 13px; }
+.menu .on::after { content: "✓"; margin-left: auto; color: var(--sec); }
+.none { color: var(--sec); padding: 24px 4px; font-size: 13px; }

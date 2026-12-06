@@ -597,6 +597,7 @@
 #TabsToolbar .tab-throbber, #TabsToolbar .tab-throbber::before { background: none !important; animation: none !important; }
 #TabsToolbar .tab-icon-stack .ob-load { display: none; width: 12px; height: 12px; overflow: visible; }
 #TabsToolbar .tabbrowser-tab[ob-loading] .ob-load { display: block; }
+:root[ob-no-ring] #TabsToolbar .tabbrowser-tab .ob-load { display: none; }
 #TabsToolbar .tabbrowser-tab[ob-loading] :is(.tab-icon-image, .tab-icon-pending, .tab-throbber) { visibility: hidden !important; }
 #TabsToolbar .ob-load circle { fill: none; stroke: #f8f8ff; stroke-width: 1.75px; }
 #TabsToolbar .ob-load .ob-track { stroke-opacity: .2; }
@@ -1040,6 +1041,8 @@
 .ob-sheet .ob-z { flex: 1; height: 100%; justify-content: center; border-radius: 0; font-size: 16px; background: transparent; padding: 0; }
 .ob-sheet .ob-zval { flex: 1.3; font-size: 12px; }
 .ob-big { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--g); }
+.ob-big:has(> [hidden]) { grid-template-columns: 1fr 1fr; }
+.ob-big > [hidden] { display: none !important; }
 .ob-sheet .ob-tile { height: 60px; border-radius: var(--r); background: var(--ob-raised); padding: 9px; flex-direction: column; align-items: flex-start; justify-content: space-between; font-size: 11px; font-weight: 500; }
 .ob-sheet .ob-tile.ob-priv { background: #2a2338; }
 .ob-sheet .ob-tile.ob-priv:hover { background: #342b45; }

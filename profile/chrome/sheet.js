@@ -411,16 +411,39 @@
     } catch (e) { log("pages: " + e); }
   }
   registerPages();
-  const PAGES = { history: "chrome://outputbrowser/content/history.html", downloads: "chrome://outputbrowser/content/downloads.html" };
-  function openPage(name) {
-    const url = PAGES[name];
-    const there = gBrowser.tabs.find(t => t.linkedBrowser.currentURI?.spec === url);
-    if (there) { gBrowser.selectedTab = there; return; }
-    gBrowser.selectedTab = gBrowser.addTrustedTab(url);
+  const PAGES = { history: "chrome://outputbrowser/content/history.html", downloads: "chrome://outputbrowser/content/downloads.html",
+    settings: "chrome://outputbrowser/content/settings.html" };
+  function openPage(name, part) {
+    const url = PAGES[name], want = url + (part ? "#" + part : "");
+    const there = gBrowser.tabs.find(t => (t.linkedBrowser.currentURI?.spec || "").split("#")[0] === url);
+    if (there) {
+      gBrowser.selectedTab = there;
+      if (part && there.linkedBrowser.currentURI.spec !== want) there.linkedBrowser.loadURI(Services.io.newURI(want),
+        { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      return;
+    }
+    gBrowser.selectedTab = gBrowser.addTrustedTab(want);
   }
+  // Settings: Output's own page, in place of Firefox's. A request for one of
+  // Firefox's whole panes opens the matching section; a request for one
+  // particular part of Firefox's page (a dialog or a deep link) still opens
+  // Firefox's own page there, so nothing Firefox points to goes missing.
+  try {
+    const SECTIONS = { paneGeneral: "gen", general: "gen", paneHome: "out", home: "out", paneSearch: "srch", search: "srch",
+      panePrivacy: "lock", privacy: "lock", paneSync: "sync", sync: "sync" };
+    const firefoxPrefs = window.openPreferences;
+    if (firefoxPrefs && !window.obFirefoxPreferences) {
+      window.obFirefoxPreferences = firefoxPrefs;
+      window.openPreferences = (pane, extra) => {
+        if (!pane || SECTIONS[pane]) { openPage("settings", SECTIONS[pane] || ""); log("settings: Output's page" + (pane ? " (" + pane + ")" : "")); return; }
+        log("settings: Firefox's page at " + pane);
+        return firefoxPrefs(pane, extra);
+      };
+    }
+  } catch (e) { log("settings: " + e); }
   // The address bar names our pages (History, Downloads) instead of showing
   // their internal address; tapping into the bar shows the address as usual.
-  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads" };
+  const PAGE_NAMES = { [PAGES.history]: "History", [PAGES.downloads]: "Downloads", [PAGES.settings]: "Settings" };
   const pageName = () => PAGE_NAMES[(gBrowser.selectedBrowser?.currentURI?.spec || "").split(/[?#]/)[0]];
   function nameBar() {
     const name = pageName();
@@ -557,6 +580,7 @@
     else parts.fav.textContent = (web ? host[0] : "O").toUpperCase();
     for (const b of [parts.star, parts.translate, parts.print, parts.find]) b.disabled = !web;
     parts.popout.disabled = gBrowser.visibleTabs.length < 2;
+    parts.popout.hidden = !Services.prefs.getBoolPref("outputbrowser.tabs.popOut", true);
     showStar(); showZoom();
     parts.hist.textContent = "…"; parts.saved.textContent = "…"; parts.pw.textContent = "…";
     // Passwords for this site.

@@ -163,12 +163,14 @@
 
   // At most two extensions show in the top row, after the address; any more
   // go back into the extensions list, where they stay one tap away.
-  const MAX_SHOWN = 2;
+  // How many is a setting (none, one or two).
+  const shownMost = () => Math.max(0, Math.min(2, Services.prefs.getIntPref("outputbrowser.extensions.shown", 2)));
   function capExtensions() {
+    const MAX_SHOWN = shownMost();
     const ids = CustomizableUI.getWidgetIdsInArea("nav-bar").filter(id => id.endsWith("-browser-action"));
     const area = CustomizableUI.AREA_ADDONS || "unified-extensions-area";
     for (const id of ids.slice(MAX_SHOWN)) {
-      try { CustomizableUI.addWidgetToArea(id, area); log("extensions: " + id + " back in the list (two shown at most)"); }
+      try { CustomizableUI.addWidgetToArea(id, area); log("extensions: " + id + " back in the list (" + MAX_SHOWN + " shown at most)"); }
       catch (e) { log("extensions: cap " + id + ": " + e); }
     }
     // They sit right after the address, before the menu.
@@ -255,7 +257,14 @@
       const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
       tab.toggleAttribute("ob-light-page", lum > 0.6);
     };
+    const colourOn = () => Services.prefs.getBoolPref("outputbrowser.tabs.pageColour", true);
+    const clear = () => { for (const t of gBrowser.tabs) { t.style.removeProperty("--ob-page"); t.removeAttribute("ob-light-page"); seen.delete(t); } };
+    Services.prefs.addObserver("outputbrowser.tabs.pageColour", () => {
+      if (colourOn()) sample(gBrowser.selectedTab, "turned on in Settings"); else clear();
+      log("joined tab: page colour " + (colourOn() ? "on" : "off") + " in Settings");
+    });
     const sample = async (tab, why, again) => {
+      if (!colourOn()) return;
       const wg = tab?.linkedBrowser?.browsingContext?.currentWindowGlobal;
       if (!wg || tab !== gBrowser.selectedTab) return;
       let bmp;
@@ -441,6 +450,7 @@
       try { gBrowser.replaceTabWithWindow(tab); log("menu: popped the tab out as a pane"); } catch (e) { log("menu: pop out: " + e); }
     });
     pop.toggleAttribute("disabled", gBrowser.visibleTabs.length < 2);
+    pop.hidden = !Services.prefs.getBoolPref("outputbrowser.tabs.popOut", true);
     const ext = row("ob-extensions", "Extensions", () => setTimeout(openExtensionsList, 0));
     ext.toggleAttribute("ob-attention", !!doc.getElementById("unified-extensions-button")?.hasAttribute("attention"));
     // The star fills, and the row reads Remove from favorites, on a favorite.
@@ -1100,6 +1110,7 @@
     let pulledAt = 0;
     function pullOut(tab, how, at) {
       if (Date.now() - pulledAt < 800 || !tab.isConnected) { dropPiece(true, "not pulled out"); return; }
+      if (!Services.prefs.getBoolPref("outputbrowser.tabs.popOut", true)) { dropPiece(true, "pulling a tab out is off in Settings"); return; }
       pulledAt = Date.now();
       log("touch: tab pulled out (" + how + ", " + gBrowser.visibleTabs.length + " tabs)");
       // From here the piece is on its way out: the drag's end leaves it up.
@@ -1196,6 +1207,23 @@
     }
   }
 
+
+  // ---- Output's own settings (the Output section of Settings) that the
+  // window applies as they change.
+  function outputSettings() {
+    const P = Services.prefs, root = doc.documentElement;
+    const apply = why => {
+      root.toggleAttribute("ob-no-ring", !P.getBoolPref("outputbrowser.tabs.loadRing", true));
+      log("settings applied (" + why + "): tab row " + (P.getBoolPref("outputbrowser.tabs.shown", false) ? "shown" : "folded") +
+        ", loading ring " + (root.hasAttribute("ob-no-ring") ? "off" : "on") + ", extensions shown " + shownMost());
+    };
+    setFolded(P.getBoolPref("outputbrowser.tabs.shown", false));
+    apply("window opened");
+    const watch = (name, fn) => P.addObserver(name, () => { try { fn(); } catch (e) { log("settings: " + e); } });
+    watch("outputbrowser.tabs.shown", () => { setFolded(P.getBoolPref("outputbrowser.tabs.shown", false)); apply("tab row"); });
+    watch("outputbrowser.tabs.loadRing", () => apply("loading ring"));
+    watch("outputbrowser.extensions.shown", () => { capExtensions(); apply("extensions"); });
+  }
 
   // ---- A loading tab's ring fills with the page's real progress. It never
   // runs backwards; when the page goes quiet without saying how far along it
@@ -1915,6 +1943,7 @@
     try { measureResults(); } catch (e) { log("results edges: " + e); }
     for (const ms of [300, 1200, 3000]) setTimeout(() => fitScreen("start, " + ms + " ms"), ms);
     try { loadRings(); } catch (e) { log("load rings: " + e); }
+    try { outputSettings(); } catch (e) { log("settings: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }
     try { defaultBrowserIsOutput(); } catch (e) { log("default browser: " + e); }

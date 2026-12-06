@@ -215,7 +215,7 @@
         follow.desks = Array.isArray(doc.desktops) ? doc.desktops : null;
         follow.current = doc.current || null;
         changed = true;
-        if (follow.current && follow.current !== was) {
+        if (follow.current && follow.current !== was && Services.prefs.getBoolPref("outputbrowser.spaces.followWorkspace", true)) {
           follow.links = await linksNow();
           const sid = follow.links[follow.current];
           const list = await spaceList();
@@ -650,6 +650,11 @@
     try { return new URL(n.u).hostname.replace(/^www\./, ""); } catch (e) { return n.u; }
   }
   async function writeSaved(data, icons) {
+    // Off in Settings: Search gets nothing to show.
+    if (!Services.prefs.getBoolPref("outputbrowser.search.savedSites", true)) {
+      await IOUtils.remove(savedFile, { ignoreAbsent: true });
+      return;
+    }
     // "o": shown on the bar as its icon alone, and so in Search too.
     const shown = data.iconOnly || [];
     const plain = async l => { const out = [];
@@ -966,10 +971,10 @@
   const KINDS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed"];
   PU.observers.addListener(KINDS, onChange);
   const prefWatch = { observe: () => onChange() };
-  for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF]) Services.prefs.addObserver(k, prefWatch);
+  for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF, "outputbrowser.search.savedSites"]) Services.prefs.addObserver(k, prefWatch);
   window.addEventListener("unload", () => {
     PU.observers.removeListener(KINDS, onChange);
-    for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF]) Services.prefs.removeObserver(k, prefWatch);
+    for (const k of [CURRENT_PREF, STACKS_PREF, LIST_PREF, OPEN_PREF, "outputbrowser.search.savedSites"]) Services.prefs.removeObserver(k, prefWatch);
   }, { once: true });
   // The address bar's bookmarks surface (surface.js) reads the same places.
   // Favorites of the Space you're in, for the menus: is a page one, add it,
