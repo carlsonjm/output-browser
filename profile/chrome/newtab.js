@@ -415,7 +415,12 @@
       if (!SearchSuggestionController) throw new Error("no suggestion module");
       ctrl?.stop?.();
       ctrl = new SearchSuggestionController();
-      const r = await ctrl.fetch(text, false, engine);
+      let priv = false;
+      try { priv = imp("resource://gre/modules/PrivateBrowsingUtils.sys.mjs").PrivateBrowsingUtils.isWindowPrivate(W()); } catch (e) {}
+      // Newer Firefox takes one object; older takes the words, private, engine.
+      let r;
+      try { r = await ctrl.fetch({ searchString: text, inPrivateBrowsing: priv, engine, maxLocalResults: 2, maxRemoteResults: 8 }); }
+      catch (e) { if (!/searchString|argument/i.test(String(e))) throw e; r = await ctrl.fetch(text, priv, engine); }
       return [...(r?.local || []), ...(r?.remote || [])].map(x => typeof x === "string" ? x : x?.value).filter(Boolean)
         .filter((v, i, a) => a.indexOf(v) === i);
     } catch (e) { log("new tab: suggestions: " + e); return []; }
