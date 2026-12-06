@@ -137,7 +137,7 @@
         }, { label: async () => { const s = await shell(); let d = false; try { d = s?.isDefaultBrowser(false, false); } catch (e) {} return d ? "Output is default" : "Make default"; } }),
         btn("Import browser data", "Bookmarks, passwords and history from another browser", "Import…", () => {
           const w = win();
-          try { (w.MigrationUtils || imp("resource:///modules/MigrationUtils.sys.mjs").MigrationUtils).showMigrationWizard(w, { entrypoint: "preferences" }); }
+          try { (w.MigrationUtils || imp("resource:///modules/MigrationUtils.sys.mjs").MigrationUtils).showMigrationWizard(w, { tabModal: true, entrypoint: undefined }); }
           catch (e) { log("import: " + e); firefox("general"); }
         })]],
       ["Tabs", [

@@ -901,7 +901,8 @@
       }
       case "import": {
         const MU = window.MigrationUtils || ChromeUtils.importESModule("resource:///modules/MigrationUtils.sys.mjs").MigrationUtils;
-        MU.showMigrationWizard(window, { entrypoint: "bookmarks" });
+        // Over the page itself (a dialog on its tab), not over Firefox's settings.
+        MU.showMigrationWizard(window, { tabModal: true, entrypoint: MU.MIGRATION_ENTRYPOINTS?.BOOKMARKS_MANAGER || MU.MIGRATION_ENTRYPOINTS?.UNKNOWN });
         return true;
       }
       case "openPrivate": {
