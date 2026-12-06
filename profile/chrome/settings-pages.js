@@ -907,12 +907,12 @@
     lines.push("", "Changed settings:", ...changed.map(n => n + " = " + S().get(n, "")));
     return lines.join("\n");
   }
-  // ---- Profiles, inside Account and sync: every profile in a list; tap one
-  // to change its name, colour and picture right there. This profile's
-  // Mozilla account and what it syncs are the Account and sync page itself.
-  let openProfile = "", profileAsked = false;
-  P.pages.profiles = { sec: "sync", t: "Profiles", s: "Each profile keeps its own sign-ins, history and saved sites. Spaces sort things inside one profile.",
-    reset: () => { openProfile = ""; }, draw: async (body, ctx) => {
+  // ---- Profiles and sync: every profile in a list. Each profile's card
+  // holds everything that belongs to it: name, colour, picture, its Mozilla
+  // account and what it syncs. This window's profile is open to start with.
+  let openProfile = null, profileAsked = false;
+  P.pages.profiles = { sec: "sync", t: "Profiles and sync", s: "Each profile keeps its own sign-ins, history, saved sites and Mozilla account. Spaces sort things inside one profile.",
+    reset: () => { openProfile = null; }, draw: async (body, ctx) => {
     if (typeof OBP === "undefined") throw new Error("profiles aren't available here");
     // Arrived asking for one profile (#sync/profiles/edit=ID) or a new one.
     const ask = (location.hash.split("/")[2] || "");
@@ -920,9 +920,10 @@
       profileAsked = true;
       if (ask === "new") { const p = await OBP.create(); openProfile = p.id; }
       else if (ask.startsWith("edit=")) openProfile = ask.slice(5);
-      history.replaceState(null, "", "#sync/profiles");
+      history.replaceState(null, "", "#sync");
     }
     const ps = await OBP.list();
+    if (openProfile === null) openProfile = ps.find(p => p.current)?.id || "";
     const top = el("div", "acts");
     top.append(pill("New profile", async () => { const p = await OBP.create(); openProfile = p.id; ctx.redraw(); }, "w"));
     body.append(top);
@@ -969,8 +970,18 @@
     }, startDir("XDGPict", "Pict", "Home")));
     (p.picture ? pic : letter).classList.add("w");
     d.append(line("Name", name), line("Colour", dots), line("Picture", letter, pic));
-    if (p.current) d.append(el("p", "sub", "This profile's Mozilla account and what it syncs are on Account and sync."));
-    else d.append(el("p", "sub", "Open this profile to sign in to its Mozilla account."));
+    // Its Mozilla account and what it syncs: changed here for this window's
+    // profile; another profile's are changed from a window of that profile.
+    if (p.current) {
+      const g = el("div", "pgroups");
+      for (const [h, rows] of S().SYNC_GROUPS()) g.append(S().groupEl(h, rows));
+      d.append(g);
+    } else {
+      const acc = el("div", "fline");
+      acc.append(el("b", null, "Mozilla account"), el("span", null, "Its account and what it syncs are set in a window of this profile."),
+        pill(p.running ? "Open a window" : "Open", () => OBP.launch(p)));
+      d.append(acc);
+    }
     const a = el("div", "acts");
     if (!p.main && !p.current) a.append(sure("Delete profile…", "Delete " + p.name + " and everything in it", async () => { await OBP.remove(p); openProfile = ""; ctx.redraw(); }));
     else a.append(el("p", "sub", p.main ? "The first profile can't be deleted." : "Switch to another profile to delete this one."));

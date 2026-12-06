@@ -414,7 +414,7 @@
   const PAGES = { history: "chrome://outputbrowser/content/history.html", downloads: "chrome://outputbrowser/content/downloads.html",
     settings: "chrome://outputbrowser/content/settings.html", profiles: "chrome://outputbrowser/content/profiles.html" };
   function openPage(name, part) {
-    // Profiles live in Settings, under Account and sync.
+    // Profiles live in Settings, as Profiles and sync.
     if (name === "profiles") return openPage("settings", "sync/profiles" + (part ? "/" + part : ""));
     const url = PAGES[name], want = url + (part ? "#" + part : "");
     const there = gBrowser.tabs.find(t => (t.linkedBrowser.currentURI?.spec || "").split("#")[0] === url);

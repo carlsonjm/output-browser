@@ -171,6 +171,25 @@
 
   // ---- The sections. Groups list in two columns: [left groups, right groups].
   // A section with page: draws a page of its own (settings-pages.js).
+  // This profile's Mozilla account and what it syncs, drawn on its card in
+  // Profiles and sync.
+  const SYNC_GROUPS = () => [
+    ["Mozilla account", [
+        { t: "Mozilla account", kind: "btn", s: "", syncRow: true },
+        text("Device name", "How this computer shows on your other devices", "identity.fxaccounts.account.device.name", "", {
+          tag: "New", show: () => { const U = syncState(); return !!U && U.get().status === U.STATUS_SIGNED_IN; },
+          set: v => { try { imp("resource://gre/modules/FxAccounts.sys.mjs").getFxAccountsSingleton().device.setLocalName(v); } catch (e) { set("identity.fxaccounts.account.device.name", v); } } }),
+        btn("Connect another device", "Opens Mozilla's page for linking a phone or computer", "Connect…", () => sync("openConnectAnotherDevice", null, "preferences"),
+          { show: () => { const U = syncState(); return !!U && U.get().status === U.STATUS_SIGNED_IN; } })]],
+    ["What syncs", [
+        sw("Saved sites", "", "services.sync.engine.bookmarks", true),
+        sw("History", "", "services.sync.engine.history", true),
+        sw("Open tabs", "", "services.sync.engine.tabs", true),
+        sw("Passwords", "", "services.sync.engine.passwords", true),
+        sw("Addresses", "", "services.sync.engine.addresses", true),
+        sw("Payment methods", "", "services.sync.engine.creditcards", true),
+        sw("Extensions", "", "services.sync.engine.addons", true),
+        sw("Settings", "", "services.sync.engine.prefs", true)]]];
   const S = [
     { id: "out", t: "Output", s: "What Output adds to Firefox. Everything here can be turned off.", cols: [[
       ["Address bar", [
@@ -490,32 +509,10 @@
         go("Downloaded models", "For translation and descriptions", "models")]],
     ]] },
 
-    { id: "sync", t: "Account and sync", s: "Your Mozilla account keeps saved sites, passwords and tabs the same everywhere.", cols: [[
-      ["Mozilla account", [
-        { t: "Mozilla account", kind: "btn", s: "", syncRow: true },
-        text("Device name", "How this computer shows on your other devices", "identity.fxaccounts.account.device.name", "", {
-          tag: "New", show: () => { const U = syncState(); return !!U && U.get().status === U.STATUS_SIGNED_IN; },
-          set: v => { try { imp("resource://gre/modules/FxAccounts.sys.mjs").getFxAccountsSingleton().device.setLocalName(v); } catch (e) { set("identity.fxaccounts.account.device.name", v); } } }),
-        btn("Connect another device", "Opens Mozilla's page for linking a phone or computer", "Connect…", () => sync("openConnectAnotherDevice", null, "preferences"),
-          { show: () => { const U = syncState(); return !!U && U.get().status === U.STATUS_SIGNED_IN; } }),
-        ]],
-      ["Profile", [
-        go("Profiles", "Each profile has its own sign-ins, history and saved sites", "profiles", { sub: async () => {
-          if (typeof OBP === "undefined") return "";
-          const ps = await OBP.list(), me = ps.find(p => p.current);
-          return (me ? "This window: " + me.name + " · " : "") + ps.length + (ps.length === 1 ? " profile" : " profiles");
-        } })]],
-    ], [
-      ["What syncs", [
-        sw("Saved sites", "", "services.sync.engine.bookmarks", true),
-        sw("History", "", "services.sync.engine.history", true),
-        sw("Open tabs", "", "services.sync.engine.tabs", true),
-        sw("Passwords", "", "services.sync.engine.passwords", true),
-        sw("Addresses", "", "services.sync.engine.addresses", true),
-        sw("Payment methods", "", "services.sync.engine.creditcards", true),
-        sw("Extensions", "", "services.sync.engine.addons", true),
-        sw("Settings", "", "services.sync.engine.prefs", true)]],
-    ]] },
+    // Each profile carries its own Mozilla account and what it syncs, so this
+    // section is the list of profiles, and this profile's card holds its
+    // account and sync choices (settings-pages.js, "profiles").
+    { id: "sync", t: "Profiles and sync", s: "Each profile has its own sign-ins, history, saved sites and Mozilla account.", page: "profiles" },
 
     { id: "adv", t: "Advanced", s: "Every setting by name, and Firefox's own settings page.", cols: [[
       ["Every setting", [
@@ -719,7 +716,13 @@
 
   const nav = document.getElementById("sections");
   // The address: #section, or #section/page for a page of its own.
-  const where = () => { const [s, p] = location.hash.slice(1).split("/"); return { sec: S.find(x => x.id === s) || S[0], page: p || "" }; };
+  // A section that is a page of its own (#sync) is also reached as
+  // #sync/profiles: both draw that page, with no Back to itself.
+  const where = () => {
+    const [s, p] = location.hash.slice(1).split("/");
+    const sec = S.find(x => x.id === s) || S[0];
+    return { sec, page: p && p !== sec.page ? p : "" };
+  };
   function open(page) {
     const sec = S.find(x => x.id === OBS.pages[page]?.sec) || where().sec;
     q.value = "";
@@ -815,7 +818,7 @@
 
   // Shared with the pages of their own (settings-pages.js).
   window.OBS = Object.assign(window.OBS || {}, {
-    get, set, has, own, locked, firefox, openTab, restart, svg, I, rowEl, groupEl, draw, sw, seg, pick, btn, info, go, text, colour, S,
+    get, set, has, own, locked, firefox, openTab, restart, svg, I, rowEl, groupEl, draw, sw, seg, pick, btn, info, go, text, colour, S, SYNC_GROUPS,
     acceptLangs: () => {
       let v = "";
       try { v = prefs.getComplexValue("intl.accept_languages", Ci.nsIPrefLocalizedString).data; } catch (e) { v = get("intl.accept_languages", ""); }
