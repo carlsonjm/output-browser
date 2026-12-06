@@ -83,9 +83,11 @@
     return null;
   }
   P.startDir = startDir;
-  function pickFile(title, mode, filters, done, start) {
+  function pickFile(title, mode, filters, done, start, note) {
     const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
     fp.init(window.browsingContext, title, mode);
+    // Output's file box shows a line under the title.
+    try { if (note && fp.wrappedJSObject) fp.wrappedJSObject.note = note; } catch (e) {}
     if (start) fp.displayDirectory = start;
     for (const [name, ext] of filters || []) fp.appendFilter(name, ext);
     if (mode === Ci.nsIFilePicker.modeSave && filters?.[0]) fp.defaultString = filters[0][2] || "";
@@ -506,13 +508,13 @@
       try { const r = await imp("resource://gre/modules/LoginCSVImport.sys.mjs").LoginCSVImport.importFromCSV(f.path); log("settings: imported " + (r?.length || 0)); }
       catch (e) { log("settings: import " + e); }
       ctx.redraw();
-    }, startDir("DfltDwnld", "Home"))), pill("Export…", async () => {
+    }, startDir("DfltDwnld", "Home"), "Pick the .csv file another browser or password app saved.")), pill("Export…", async () => {
       if (!(await allowed())) return;
       const name = "Output passwords " + new Date().toISOString().slice(0, 10) + ".csv";
       pickFile("Export passwords", Ci.nsIFilePicker.modeSave, [["CSV", "*.csv", name]], async f => {
         await imp("resource://gre/modules/LoginExport.sys.mjs").LoginExport.exportAsCSV(f.path);
         log("settings: passwords exported");
-      }, startDir("XDGDocs", "Docs", "Home"));
+      }, startDir("XDGDocs", "Docs", "Home"), "Anyone who opens this file can read every password in it. Keep it somewhere safe, and delete it once you've used it.");
     }));
     body.append(top);
     const l = list();

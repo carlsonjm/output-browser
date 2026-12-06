@@ -1203,3 +1203,11 @@
    the window with the choice. */
 :root[uidensity="compact"] #nav-bar, :root[uidensity="compact"] #TabsToolbar { zoom: 0.875; }
 :root[uidensity="touch"] #nav-bar, :root[uidensity="touch"] #TabsToolbar { zoom: 1.2; }
+
+/* Output's own boxes (boxes.js): a veil over the page area with the box
+   centred on it. */
+#ob-box-shade { position: fixed; z-index: 2147483000; display: grid; place-items: center; overflow: hidden;
+  background: color-mix(in srgb, var(--k-0d0d0f, #0d0d0f) 72%, transparent); }
+:root[ob-look="light"] #ob-box-shade { background: color-mix(in srgb, #141414 28%, transparent); }
+#ob-box { border: none; border-radius: 24px; background: var(--k-1c1c1e); display: block; }
+@media (prefers-color-scheme: light) { :root[ob-look="system"] #ob-box-shade { background: color-mix(in srgb, #141414 28%, transparent); } }

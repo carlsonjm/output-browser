@@ -2182,6 +2182,8 @@
     try { Services.scriptloader.loadSubScript("resource://outputbrowser/look.js", window); } catch (e) { log("look: " + e); }
     try { lookEverywhere(); } catch (e) { log("look: " + e); }
     try { importDialogLook(); } catch (e) { log("import dialog: " + e); }
+    try { ChromeUtils.importESModule("resource://outputbrowser/boxes.sys.mjs").startBoxes(); } catch (e) { log("boxes: " + e); }
+    try { Services.scriptloader.loadSubScript("resource://outputbrowser/boxes.js", window); } catch (e) { log("boxes: " + e); }
     try { joinTabs(); } catch (e) { log("joined tab: " + e); }
     try { watchClosing(); } catch (e) { log("closing: " + e); }
     try { defaultBrowserIsOutput(); } catch (e) { log("default browser: " + e); }
