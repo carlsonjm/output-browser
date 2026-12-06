@@ -389,21 +389,28 @@
     return r;
   }
   const findIcon = () => html(el("span"), ICON.find).firstChild;
+  // The list changes once per letter, when everything for it is ready, so
+  // it never empties and refills as you type. Slow suggestions wait at most
+  // a moment before the quick rows show on their own.
   async function suggest(text) {
     const mine = ++seq;
-    scr.textContent = ""; rows = []; chosen = 0;
+    rows = [];
+    const quick = [];
     const addr = asAddress(text);
-    if (addr) scr.append(row("go", host(addr) || addr, "Go to this address", ev => open(addr, ev), html(el("span"), ICON.globe).firstChild));
-    if (engine) scr.append(row("search", text, "Search with " + engine.name, ev => searchWith(engine, text, ev), findIcon()));
-    mark(); fit();
+    if (addr) quick.push(row("go", host(addr) || addr, "Go to this address", ev => open(addr, ev), html(el("span"), ICON.globe).firstChild));
+    if (engine) quick.push(row("search", text, "Search with " + engine.name, ev => searchWith(engine, text, ev), findIcon()));
+    const show = list => { if (mine !== seq) return; scr.replaceChildren(...list); chosen = 0; mark(); fit(); };
+    const wait = setTimeout(() => show(quick), 350);
     const [sugs, hist] = await Promise.all([remote(text), fromHistory(text)]);
+    clearTimeout(wait);
     if (mine !== seq) return;
-    for (const s of sugs.filter(s => s.toLowerCase() !== text.toLowerCase()).slice(0, 6)) scr.append(row("suggest", s, "", ev => searchWith(engine, s, ev), findIcon()));
+    const all = quick.slice();
+    for (const s of sugs.filter(s => s.toLowerCase() !== text.toLowerCase()).slice(0, 6)) all.push(row("suggest", s, "", ev => searchWith(engine, s, ev), findIcon()));
     if (hist.length) {
-      scr.append(el("div", "lbl", "From your history"));
-      for (const h of hist) scr.append(row("hist", h.title || host(h.url), host(h.url), ev => open(h.url, ev), fi(h.url, h.title)));
+      all.push(el("div", "lbl", "From your history"));
+      for (const h of hist) all.push(row("hist", h.title || host(h.url), host(h.url), ev => open(h.url, ev), fi(h.url, h.title)));
     }
-    mark(); fit();
+    show(all);
   }
   async function remote(text) {
     if (!engine || !Services.prefs.getBoolPref("browser.search.suggest.enabled", true)) return [];
@@ -440,25 +447,13 @@
   // and scroll inside.
   function fit() {
     if (res.hidden) return;
-    const top = scr.getBoundingClientRect().top, once = $("once").offsetHeight;
-    const room = Math.max(120, innerHeight - top - once - 24 - 12);
+    const top = scr.getBoundingClientRect().top;
+    const room = Math.max(120, innerHeight - top - 24 - 12);
     scr.style.maxHeight = room + "px";
     scr.classList.toggle("fade", scr.scrollHeight > room + 1 && scr.scrollTop + room < scr.scrollHeight - 2);
   }
   scr.addEventListener("scroll", () => scr.classList.toggle("fade", scr.scrollTop + scr.clientHeight < scr.scrollHeight - 2), { passive: true });
   addEventListener("resize", fit);
-  async function onceRow() {
-    const o = $("once");
-    o.textContent = "This time, search with:";
-    for (const x of engines.filter(x => x.name !== engine?.name).slice(0, 6)) {
-      const b = el("button");
-      b.title = x.name;
-      b.append(await iconEl(x));
-      b.addEventListener("mousedown", e => e.preventDefault());
-      b.addEventListener("click", ev => { if (q.value.trim()) searchWith(x, q.value.trim(), ev); });
-      o.append(b);
-    }
-  }
   let soon = 0;
   function typed() {
     const t = q.value.trim();
@@ -466,7 +461,7 @@
     html(go, t ? ICON.go : ICON.find);
     go.setAttribute("aria-label", t ? "Go" : "Search");
     if (!t) { res.hidden = true; fx.classList.remove("open"); seq++; return; }
-    if (res.hidden) { res.hidden = false; fx.classList.add("open"); onceRow().then(fit); }
+    if (res.hidden) { res.hidden = false; fx.classList.add("open"); fit(); }
     clearTimeout(soon);
     soon = setTimeout(() => suggest(t), 80);
   }
