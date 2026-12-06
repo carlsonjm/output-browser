@@ -993,11 +993,12 @@
     const L = el("div"), R = el("div");
     const fix = list();
     fix.append(
-      row("Restart Output", "Reopens your windows and tabs", pill("Restart", () => S().restart())),
-      row("Clear startup cache", "Fixes an old look or old behaviour after an update", pill("Clear and restart", () => {
+      // Every step here closes the browser, so every one asks first.
+      row("Restart Output", "Reopens your windows and tabs", sure("Restart…", "Restart Output", () => S().restart(), "", "Output closes and comes back with your windows and tabs.")),
+      row("Clear startup cache", "Fixes an old look or old behaviour after an update", sure("Clear and restart…", "Clear and restart", () => {
         try { Services.appinfo.invalidateCachesOnRestart(); } catch (e) { log("settings: cache " + e); }
         S().restart();
-      })),
+      }, "", "Output closes and comes back with your windows and tabs.")),
       row("Restart with extensions off", "Firefox's Troubleshoot Mode. It also switches Output's look off, so it shows plain Firefox until you restart.",
         sure("Restart…", "Restart with extensions off", () => S().restart("safe"), "", "Output shows plain Firefox until you restart it again.")),
       row("Reset Output", "Puts every setting on these pages and Output's look back to new. Keeps saved sites, passwords, history and open tabs.",
