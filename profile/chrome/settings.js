@@ -78,6 +78,7 @@
     const cancel = Cc["@mozilla.org/supports-PRBool;1"].createInstance(Ci.nsISupportsPRBool);
     Services.obs.notifyObservers(cancel, "quit-application-requested", "restart");
     if (cancel.data) return false;
+    log("settings: restarting" + (how ? " (" + how + ")" : ""));
     if (how === "safe") Services.startup.restartInSafeMode(Ci.nsIAppStartup.eAttemptQuit);
     else Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart);
     return true;
@@ -150,7 +151,7 @@
     return [["Default" + (def ? " (" + def + ")" : ""), ""], ...[...new Set(list)].map(f => [f, f])];
   }
   const fontRow = (t, kind) => (setTimeout(() => enumFonts(kind), 0), pick(t, "", null, "", [], {
-    watch: [fontPref(kind)], options: () => fonts(kind), get: () => own(fontPref(kind)),
+    watch: [fontPref(kind)], options: () => fonts(kind), get: () => own(fontPref(kind)), inFont: kind,
     set: v => set(fontPref(kind), v || null) }));
   const SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 56, 72].map(n => [String(n), n]);
   // Firefox's AI features: each is on (available) or off (blocked), set
@@ -575,7 +576,7 @@
         const b = button("val", ["…", svg(I.chev)], async ev => {
           if (off) return;
           const opts = r.options ? await r.options() : r.opts, now = await value();
-          const at = choose(b, opts, now, v => { write(v); setTimeout(draw, 50); });
+          const at = choose(b, opts, now, v => { write(v); setTimeout(draw, 50); }, r.inFont);
           log("settings: " + r.t + " list open, " + opts.length + " choices, at " + at);
         });
         Promise.resolve(value()).then(async v => {
@@ -676,13 +677,17 @@
     }
   }
   // A short list under a value, to choose another.
-  function choose(anchor, opts, now, write) {
+  // inFont: the list is of fonts, and each name is drawn in its own font (a
+  // font with no letters of its own, such as a symbol font, falls back to
+  // that kind's ordinary type, so its name stays readable).
+  function choose(anchor, opts, now, write, inFont) {
     OB.closeMenu();
     const r = anchor.getBoundingClientRect();
     const m = OB.menu(r.right - 220, r.bottom + 4, opts.map(([label, val]) => ["x", label, () => write(val)]));
     m.querySelectorAll("button").forEach((b, i) => {
       b.querySelector("svg")?.remove();
       if (opts[i][1] === now) b.classList.add("on");
+      if (inFont && opts[i][1]) { b.style.fontFamily = JSON.stringify(opts[i][1]) + ", " + inFont; b.style.fontSize = "15px"; }
     });
     const on = m.querySelector(".on");
     if (on) m.scrollTop = on.offsetTop - m.clientHeight / 2;
