@@ -150,7 +150,9 @@
   });
   function place() {
     const c = (chev.hidden ? doc.getElementById("ob-tabs") : chev).getBoundingClientRect();
-    sheet.style.left = Math.round(c.left) + "px";
+    // The sheet's own padding sits outside the button's edge, so the search
+    // field lines up with the button and the sheet closes up to the frame.
+    sheet.style.left = Math.max(0, Math.round(c.left) - 8) + "px";
     sheet.style.top = Math.round(c.bottom + 6) + "px";
     sheet.style.maxHeight = Math.max(200, Math.round(window.innerHeight - c.bottom - 22)) + "px";
   }
