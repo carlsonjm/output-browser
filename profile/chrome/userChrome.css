@@ -292,8 +292,8 @@
   #nav-bar > .ob-wins { order: -2; padding-inline: 0 4px; flex-direction: row-reverse; }
   #nav-bar > .ob-wins::before { margin-inline: 4px 2px; }
 }
-/* The row is the button box: Firefox's own box and its maximised sizes must
-   not shrink a button, or the marks are cut at the top and bottom. */
+/* The row is the button box. Firefox hides maximise or restore by the
+   window's state; nothing here may set display, or both show. */
 .ob-wins .titlebar-buttonbox {
   appearance: none !important; height: 32px !important; min-height: 32px !important;
   max-height: none !important; align-items: center !important; overflow: visible !important;
@@ -302,7 +302,7 @@
   appearance: none !important; box-sizing: border-box !important;
   width: 32px !important; height: 32px !important; min-height: 32px !important; max-height: 32px !important;
   padding: 0 !important; margin: 0 !important; overflow: visible !important;
-  display: flex !important; align-items: center !important; justify-content: center !important;
+  align-items: center !important; justify-content: center !important;
   border-radius: 16px !important; background: none !important; color: var(--ob-sec) !important;
 }
 .ob-wins .titlebar-button:hover { color: var(--ob-ghost) !important; }
@@ -310,6 +310,9 @@
   appearance: none !important; width: 16px !important; height: 16px !important;
   min-width: 16px !important; min-height: 16px !important; max-width: 16px !important; max-height: 16px !important;
   padding: 0 !important; margin: 0 !important; flex: none !important; overflow: visible !important;
+  /* Firefox paints the desktop theme's own window icon as the background of
+     this same box (-moz-symbolic-icon); ours is the only mark drawn. */
+  background-image: none !important; background-color: transparent !important;
   -moz-context-properties: stroke; stroke: currentColor;
 }
 /* The suite's window set: one chevron down, one up, a diamond to restore,
