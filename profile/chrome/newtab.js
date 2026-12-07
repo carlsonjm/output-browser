@@ -262,6 +262,17 @@
   $("newShelf").addEventListener("click", async () => { await act({ c: "newShelf", t: "New shelf" }); W().obOpenOrganiser?.(); });
   $("openSaved").addEventListener("click", () => W().obOpenOrganiser?.());
   $("cue").addEventListener("click", () => $("shelves").scrollIntoView({ behavior: "smooth" }));
+  // The Shelves cue shows only where it clears the favorites bar (or the
+  // search field when there are no favorites) with room to spare.
+  function placeCue() {
+    const cue = $("cue"), bar = $("bar");
+    cue.style.visibility = "";
+    const above = (bar.childElementCount ? bar : $("sb")).getBoundingClientRect().bottom;
+    cue.style.visibility = cue.getBoundingClientRect().top < above + 16 ? "hidden" : "";
+  }
+  addEventListener("resize", placeCue);
+  try { new ResizeObserver(placeCue).observe($("hero")); new ResizeObserver(placeCue).observe($("bar")); } catch (e) {}
+  new MutationObserver(placeCue).observe($("bar"), { childList: true });
   // Scrolled to the shelves: a small search stays at the top.
   const mini = $("mini");
   new IntersectionObserver(([e]) => { mini.hidden = e.isIntersecting; }, { rootMargin: "-60px 0px 0px 0px" }).observe($("fx"));
